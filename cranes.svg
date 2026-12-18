@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" style="--wing:#ec948c;--light:#ffc5b6;--fold:#d66b6a;--shade:#b15a5e" viewBox="0 0 420 158" aria-hidden="true">
+                <path d="M3 98Q48 158 112 108M309 112Q364 147 415 74" stroke="#987581" fill="none" stroke-dasharray="3 6" stroke-linecap="round"/>
+                <g id="crane">
+                  <path d="M63 77 145 95 121 119Z" fill="var(--fold)"/>
+                  <path d="m111 89 48-64-14 70-18 9Z" fill="var(--wing)"/>
+                  <path d="m121 119 43-64 25 12-23-3-20 48Z" fill="var(--fold)"/>
+                  <path d="m121 119 45-55-20 48Z" fill="var(--shade)"/>
+                  <path d="M52 30 140 93 121 119Z" fill="var(--wing)"/>
+                  <path d="M52 30 121 119 105 80Z" fill="var(--light)"/>
+                  <path d="m121 119 19-26 6 19Z" fill="var(--light)"/>
+                  <path d="m164 55 2 9 23 3Z" fill="var(--shade)"/>
+                </g>
+                <use href="#crane" transform="translate(420 0) scale(-1 1)" style="--wing:#82abc7;--light:#bed9e7;--fold:#608eaf;--shade:#426b8f"/>
+                <path d="M210 55C186 38 206 30 210 42C217 29 233 40 210 55Z" fill="#df7c80"/>
+              </svg>

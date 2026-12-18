@@ -1,4 +1,6 @@
 node_modules/
 .env
+data/*.sqlite*
+data/uploads/
 data/space.json
 data/space.json.tmp

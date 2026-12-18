@@ -1,474 +1,575 @@
-const defaults = {
-  profiles: {
-    female: { id: "female", name: "小鹿", avatar: "鹿", image: "", gender: "女", role: "member", theme: "rose", background: "paper", birthday: "" },
-    male: { id: "male", name: "大树", avatar: "树", image: "", gender: "男", role: "member", theme: "rose", background: "paper", birthday: "" },
-    admin: { id: "admin", name: "我们", avatar: "♡", image: "", gender: "管理员", role: "admin", theme: "rose", background: "paper", birthday: "" },
-  },
-  dailies: [],
-  messages: [],
-  wishes: [],
+"use strict";
+const $ = id => document.getElementById(id);
+const icon = name => `<i data-lucide="${name}" aria-hidden="true"></i>`;
+const icons = () => window.lucide?.createIcons();
+const escapeText = value => String(value ?? "").replace(/[&<>"']/g, ch =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+const time = ms => new Date(ms).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const genders = ["女", "男", "保密"];
+const colors = { rose: "樱粉", ocean: "雾蓝", sage: "薄荷", lilac: "紫藤", sunset: "晚霞" };
+const textures = { paper: "柔雾", lines: "细线", blush: "渐变" };
+const moods = { "想你": "heart", "开心": "sun", "平静": "cloud", "抱抱": "hand-heart" };
+let state = null;
+let tab = "home";
+let signingUp = false;
+let toastTimer;
+let version = 0;
+let previewURL;
+let saveAction;
+
+function toast(message) {
+  clearTimeout(toastTimer);
+  $("toast").textContent = message;
+  $("toast").hidden = false;
+  toastTimer = setTimeout(() => $("toast").hidden = true, 3100);
+}
+
+async function api(route, method = "GET", body = {}) {
+  const response = await fetch("/api/" + route, {
+    method, headers: { "Content-Type": "application/json",
+      ...(state && { "X-Encounter-User": state.user.id || "admin" }) },
+    body: method === "GET" ? undefined : JSON.stringify(body),
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    if ((response.status === 401 || response.status === 412) && route !== "login" && state) signOut();
+    throw new Error(data.error || "操作失败，请重试。");
+  }
+  return data;
+}
+
+function signOut() {
+  state = null;
+  version++;
+  location.replace(location.pathname);
+}
+
+function setAuthMode(register) {
+  signingUp = register;
+  $("registration").hidden = !register;
+  $("toRegister").setAttribute("aria-pressed", String(register));
+  $("toLogin").setAttribute("aria-pressed", String(!register));
+  $("authTitle").textContent = register ? "创建你的账号" : "欢迎回来";
+  $("authCopy").textContent = register ? "注册后就可以发送或接受另一半的邀请。" : "登录后，翻开你们的生活手记。";
+  $("usernameInput").placeholder = register ? "2–32 位，可使用中文" : "请输入账号";
+  $("passwordInput").placeholder = register ? "至少 8 个字符" : "请输入密码";
+  $("passwordInput").autocomplete = register ? "new-password" : "current-password";
+  $("passwordInput").minLength = register ? 8 : 1;
+  $("passwordInput").value = "";
+  $("authSubmit").querySelector("span").textContent = register ? "注册并继续" : "登录相遇";
+  $("formError").textContent = "";
+  setPasswordVisible(false);
+}
+
+function setPasswordVisible(show) {
+  $("passwordInput").type = show ? "text" : "password";
+  $("togglePassword").setAttribute("aria-label", show ? "隐藏密码" : "显示密码");
+  $("togglePassword").innerHTML = icon(show ? "eye-off" : "eye");
+  icons();
+}
+
+$("togglePassword").onclick = () => setPasswordVisible($("passwordInput").type === "password");
+$("toLogin").onclick = () => setAuthMode(false);
+$("toRegister").onclick = () => setAuthMode(true);
+$("loginForm").onsubmit = async event => {
+  event.preventDefault();
+  if ($("authSubmit").disabled) return;
+  $("formError").textContent = "";
+  $("authSubmit").disabled = true;
+  try {
+    const body = Object.fromEntries(new FormData(event.currentTarget));
+    const next = await api(signingUp ? "register" : "login", "POST", body);
+    $("loginForm").reset();
+    render(next);
+    window.scrollTo(0,0);
+  } catch (error) { $("formError").textContent = error.message; }
+  finally { $("authSubmit").disabled = false; }
 };
 
-let state = null;
-let activeProfileId = "female";
-const sessionKey = "encounter-space-session";
-const loginView = document.querySelector("#loginView");
-const spaceView = document.querySelector("#spaceView");
-const loginForm = document.querySelector("#loginForm");
-const passwordInput = document.querySelector("#passwordInput");
-const formError = document.querySelector("#formError");
-const togglePassword = document.querySelector("#togglePassword");
-const identityName = document.querySelector("#identityName");
-const identityAvatar = document.querySelector("#identityAvatar");
-const identityGreeting = document.querySelector("#identityGreeting");
-const identityNote = document.querySelector("#identityNote");
-const logoutButton = document.querySelector("#logoutButton");
-const themeSettingsButton = document.querySelector("#themeSettingsButton");
-const moodOptions = document.querySelectorAll(".mood-option");
-const moodResult = document.querySelector("#moodResult");
-const noteForm = document.querySelector("#noteForm");
-const noteInput = document.querySelector("#noteInput");
-const messageList = document.querySelector("#messageList");
-const wishForm = document.querySelector("#wishForm");
-const wishInput = document.querySelector("#wishInput");
-const wishList = document.querySelector("#wishList");
-const wishCount = document.querySelector("#wishCount");
-const dailyForm = document.querySelector("#dailyForm");
-const dailyInput = document.querySelector("#dailyInput");
-const dailyImage = document.querySelector("#dailyImage");
-const dailyImageLabel = document.querySelector("#dailyImageLabel");
-const timelineList = document.querySelector("#timelineList");
-const profileDialog = document.querySelector("#profileDialog");
-const profileForm = document.querySelector("#profileForm");
-const profileId = document.querySelector("#profileId");
-const profileName = document.querySelector("#profileName");
-const profileAvatar = document.querySelector("#profileAvatar");
-const profileImage = document.querySelector("#profileImage");
-const profilePermission = document.querySelector("#profilePermission");
-const birthdayDialog = document.querySelector("#birthdayDialog");
-const birthdayForm = document.querySelector("#birthdayForm");
-const birthdayId = document.querySelector("#birthdayId");
-const birthdayInput = document.querySelector("#birthdayInput");
-const themeDialog = document.querySelector("#themeDialog");
-const themeForm = document.querySelector("#themeForm");
-const themeIdentity = document.querySelector("#themeIdentity");
-const themePermission = document.querySelector("#themePermission");
-
-function refreshIcons() {
-  if (window.lucide) window.lucide.createIcons();
+function avatar(person) {
+  const image = person.image ? `<img alt="" src="${escapeText(person.image)}">` : escapeText(person.avatar);
+  return `<span class="avatar ${person.theme}">${image}</span>`;
 }
 
-async function request(path, options = {}) {
-  const response = await fetch(path, { headers: { "Content-Type": "application/json", ...(options.headers || {}) }, ...options });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || "请求失败，请稍后再试");
-  return payload;
-}
-
-function mergeState(next) {
+function render(next) {
+  version++;
   state = next;
-  renderState();
+  const { user, space } = state;
+  const admin = user.role === "admin";
+  document.body.dataset.gender = user.gender || "";
+  document.body.dataset.theme = user.theme || "";
+  document.body.dataset.background = user.background || "";
+  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.body).getPropertyValue("--bg").trim();
+  $("auth").hidden = true;
+  $("signed").hidden = false;
+  $("admin").hidden = !admin;
+  $("me").hidden = $("themeSettingsButton").hidden = admin;
+  $("pair").hidden = admin || !!space;
+  $("nav").hidden = $("journal").hidden = !space;
+  if (admin) renderAdmin();
+  else {
+    $("me").innerHTML = avatar(user);
+    if (space) renderJournal();
+    else renderPair();
+  }
+  icons();
 }
 
-function activeIdentity() {
-  return state?.user?.id || "female";
+async function refresh() {
+  const startingVersion = version;
+  const result = await api("state");
+  const draft = $("page").querySelector("textarea, input");
+  if (startingVersion === version && !$("modal").open && !draft?.value) {
+    if (state && state.user.id !== result.user.id) return location.reload();
+    if (JSON.stringify(result) === JSON.stringify(state)) return;
+    const paired = state && !state.space && result.space;
+    render(result);
+    if (paired) toast("配对成功，欢迎来到你们的空间！");
+  }
 }
 
-function canEdit(id) {
-  return activeIdentity() === "admin" || activeIdentity() === id;
+async function change(route, method = "POST", body = {}) {
+  const next = await api(route, method, body);
+  if (state && state.user.id !== next.user.id) return location.reload();
+  render(next);
 }
 
-function renderState() {
-  if (!state) return;
-  const current = state.profiles[activeIdentity()] || defaults.profiles[activeIdentity()];
-  const theme = current.theme || "rose";
-  const background = current.background || "paper";
-  document.body.className = `theme-${theme} background-${background}`;
-  identityName.textContent = current.name;
-  identityGreeting.textContent = current.greeting || defaults.profiles[activeIdentity()].greeting;
-  identityNote.textContent = activeIdentity() === "admin" ? "你以网站管理员身份进入了空间" : `你以${current.name}的身份进入了空间`;
-  setAvatar(identityAvatar, current);
-  renderProfiles();
-  renderBirthdays();
-  renderMessages();
-  renderWishes();
-  renderDailies();
-  applyThemeDialogPermissions();
-  refreshIcons();
+async function busy(button, action) {
+  if (button.disabled) return;
+  button.disabled = true;
+  try { await action(); }
+  catch (error) {
+    if ($("modal").open) $("modalError").textContent = error.message;
+    else toast(error.message);
+  } finally { button.disabled = false; }
 }
 
-function setAvatar(element, profile) {
-  element.textContent = "";
-  if (profile.image) {
-    const image = document.createElement("img");
-    image.src = profile.image;
-    image.alt = `${profile.name}的头像`;
-    element.appendChild(image);
+function renderPair() {
+  $("firstName").textContent = state.user.name;
+  const invite = state.invite;
+  $("inviteBox").hidden = !invite;
+  $("createCode").className = invite ? "link" : "primary";
+  $("createCode").textContent = invite ? "换一个邀请码" : "生成邀请码";
+  $("myCode").textContent = invite?.code.match(/.{4}/g).join("-") || "";
+  $("expires").textContent = invite ? `${time(invite.expires)} 前有效 · 仅可使用一次` : "";
+}
+
+$("createCode").onclick = () => busy($("createCode"), async () => {
+  if (state.invite && !confirm("生成新邀请码后，旧码会失效。确定更换吗？")) return;
+  await change("invites");
+});
+
+$("copyCode").onclick = () => busy($("copyCode"), async () => {
+  try {
+    await navigator.clipboard.writeText($("myCode").textContent);
+    toast("邀请码已复制，请私下发给另一半。");
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents($("myCode"));
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    toast("已选中邀请码，请复制后发给另一半。");
+  }
+});
+
+$("joinForm").onsubmit = async event => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector("button");
+  const code = $("partnerCode").value.trim();
+  $("joinError").textContent = "";
+  if (button.disabled) return;
+  if (!/^[A-Fa-f0-9]{12}$/.test(code.replace(/[\s-]/g,""))) {
+    $("joinError").textContent = "请填写完整的 12 位邀请码。";
+    return;
+  }
+  if (!confirm("确认这是另一半亲自发来的邀请码吗？配对后，你们会共享一本手记。")) return;
+  button.disabled = true;
+  try { await change("join", "POST", { code }); toast("配对成功，写下第一条日常吧。"); }
+  catch (error) { $("joinError").textContent = error.message; }
+  finally { button.disabled = false; }
+};
+$("checkPair").onclick = () => busy($("checkPair"), async () => {
+  await refresh();
+  if (!state.space) toast("还在等待另一半加入。");
+});
+setInterval(() => {
+  if (state && !$("pair").hidden && !document.hidden && !$("modal").open) {
+    refresh().catch(() => {});
+  }
+}, 5000);
+
+setInterval(() => {
+  if (state?.space && !document.hidden && !$("modal").open && !$("page").contains(document.activeElement)) {
+    refresh().catch(() => {});
+  }
+}, 15000);
+
+function localToday() {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+function birthdayText(birthday) {
+  if (!birthday) return "未设置生日";
+  const now = new Date();
+  const next = new Date(now.getFullYear(), Number(birthday.slice(5,7))-1, Number(birthday.slice(8)));
+  now.setHours(0,0,0,0);
+  if (next < now) next.setFullYear(next.getFullYear() + 1);
+  const days = Math.round((next-now)/86400000);
+  return days ? `还有 ${days} 天` : "今天生日！";
+}
+
+const partner = () => Object.values(state.profiles).find(person => person.id !== state.user.id);
+const tabLink = (target, label) => `<button class="link" data-tab="${target}">${label} ${icon("arrow-up-right")}</button>`;
+const action = (name, label, glyph, style = "primary") => `<button class="${style}" data-action="${name}">${icon(glyph)} ${label}</button>`;
+
+function renderJournal() {
+  const { user, space } = state;
+  const other = partner();
+  $("couple").innerHTML = `<div class="avatars">${avatar(user)}${avatar(other)}</div>
+    <div class="couple-name"><span>${escapeText(user.name)}</span>${icon("heart")}<span>${escapeText(other.name)}</span></div>`;
+  $("days").textContent = Math.max(1, Math.round((Date.parse(localToday())-Date.parse(space.since))/86400000)+1);
+  $("since").textContent = "从 " + space.since.replaceAll("-", ".") + " 开始";
+  $("welcome").hidden = tab !== "home";
+  for (const button of $("nav").querySelectorAll("button")) {
+    if (button.dataset.tab === tab) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  }
+  $("page").innerHTML = {home:homePage,dailies:dailyPage,messages:messagePage,wishes:wishPage}[tab]();
+}
+
+function meta(record) {
+  const author = state.profiles[record.author];
+  const label = record.reported ? "已反馈" : "向管理员反馈";
+  return `<div class="meta">${avatar(author)}<div><strong>${escapeText(author.name)}</strong>
+    <time>${time(record.createdAt)}</time></div>
+    <button class="icon" data-report="${record.id}" title="${label}" aria-label="${label}" ${record.reported ? "disabled" : ""}>${icon(record.reported ? "check" : "flag")}</button></div>`;
+}
+
+function photo(entry) {
+  return entry.image ? `<img loading="lazy" src="${escapeText(entry.image)}" class="photo" alt="日常照片">` : "";
+}
+
+function posts(entries) {
+  if (!entries.length) return `<div class="empty"><img src="/cranes.svg" alt=""><h3>今天，想记住什么？</h3>
+    <p>一张晚霞的照片，一顿好吃的饭，或是一句刚刚想到的话。</p>${action("post","写第一篇日常","feather","soft")}</div>`;
+  return entries.map(entry => `<article class="post">${meta(entry)}
+    ${entry.content ? `<p>${escapeText(entry.content)}</p>` : ""}${photo(entry)}</article>`).join("");
+}
+
+function homePage() {
+  const other = partner();
+  const { user, dailies, wishes, messages } = state;
+  const rows = [user, other].map(person => `<div class="birthday">${avatar(person)}<span>${escapeText(person.name)}</span>
+    <span class="sub">${birthdayText(person.birthday)}</span></div>`).join("");
+  const last = messages[0];
+  const mood = other.mood ? `${escapeText(other.name)} 的心情 · ${escapeText(other.mood)}` : "选一个此刻的心情，让对方看到。";
+  return `<div class="dashboard">
+    <div class="stack">
+      <section class="card">
+        <div class="section-head"><h2>${icon("book-heart")}生活手记</h2>${action("post","发日常","plus")}</div>
+        ${posts(dailies.slice(0,3))}${dailies.length>3 ? tabLink("dailies","查看全部日常") : ""}
+      </section>
+      <section class="card">
+        <div class="section-head"><h2>${icon("sparkles")}一起完成</h2>${tabLink("wishes","全部心愿")}</div>
+        ${wishes.length ? wishRows(wishes.slice(0,3)) : '<p class="sub">先写下一个想和对方一起做的事吧。</p>'}
+      </section>
+    </div>
+    <aside class="stack">
+      <section class="card">
+        <div class="section-head"><h2>${icon("sun")}此刻心情</h2></div>
+        <p class="sub">${mood}</p>
+        <div class="moods">${Object.entries(moods).map(([name,glyph]) =>
+          `<button data-mood="${name}" aria-pressed="${user.mood===name}">${icon(glyph)}${name}</button>`).join("")}</div>
+        <p class="sub">${user.mood ? "我的心情 · " + escapeText(user.mood) : "你的心情会显示在对方的首页。"}</p>
+      </section>
+      <section class="card">
+        <div class="section-head"><h2>${icon("mail")}两人信箱</h2>${tabLink("messages","写留言")}</div>
+        <p class="sub">${last ? escapeText(state.profiles[last.author].name) + " · " + time(last.createdAt) : "还没有留言，给另一半留个惊喜吧。"}</p>
+        ${last ? `<p class="excerpt">${escapeText(last.content)}</p>` : ""}
+      </section>
+      <section class="card">
+        <div class="section-head"><h2>${icon("cake")}生日提醒</h2>${action("profile","设置","pencil","link")}</div>
+        ${rows}
+      </section>
+    </aside>
+  </div>`;
+}
+
+function dailyPage() {
+  return `<div class="stream">
+    <div class="section-head"><div><h1>我们的日常</h1><p class="sub">写下了 ${state.dailies.length} 篇手记</p></div>
+    ${action("post","发日常","plus")}</div>
+    <section class="card">${posts(state.dailies)}</section></div>`;
+}
+
+function messagePage() {
+  const notes = state.messages.map(note => `<article class="note ${note.author === state.user.id ? "mine" : ""}">
+      ${meta(note)}<p class="bubble">${escapeText(note.content)}</p></article>`).join("");
+  return `<div class="stream">
+    <div class="section-head"><div><h1>两人信箱</h1><p class="sub">写几句话，留给 ${escapeText(partner().name)}。</p></div>
+      ${action("mail",state.user.email ? "邮件提醒已开启" : "邮件提醒","bell","soft")}</div>
+    <section class="card">
+      <form id="noteForm"><textarea name="content" aria-label="留言" placeholder="今天想对你说……" maxlength="300" required></textarea>
+        <div class="row-buttons"><span class="sub">对方进入信箱就能看到</span><button class="primary">${icon("send")}发送留言</button></div>
+      </form>
+      ${notes || `<div class="empty">${icon("mail-open")}<h3>这里等着你们的第一封信</h3></div>`}
+    </section></div>`;
+}
+
+function wishRows(items) {
+  return items.map(item => `<div class="wish ${item.completed?"done":""}">
+    <button class="check" data-toggle="${item.id}" aria-pressed="${item.completed}" aria-label="${item.completed?"撤销完成":"标为完成"}">${item.completed?icon("check"):""}</button>
+    <p>${escapeText(item.content)}</p><button class="icon" data-remove="${item.id}" aria-label="删除心愿">${icon("x")}</button></div>`).join("");
+}
+
+function wishPage() {
+  const completed = state.wishes.filter(w => w.completed).length;
+  return `<div class="stream">
+    <div class="section-head"><div><h1>我们的心愿</h1><p class="sub">已完成 ${completed} / ${state.wishes.length} 个心愿</p></div></div>
+    <section class="card">
+      <form class="row" id="wishForm"><input name="content" maxlength="100" aria-label="心愿" placeholder="想和你一起……" required>
+        <button class="primary">${icon("plus")}添加</button></form>
+      ${wishRows(state.wishes) || `<div class="empty">${icon("sparkles")}<h3>把想做的事写下来</h3><p>看一次日出，去一座没有去过的城市。</p></div>`}
+    </section></div>`;
+}
+
+function renderAdmin() {
+  const { users, spaces, reports } = state;
+  $("metrics").innerHTML = [["注册用户",users.length],["双人空间",spaces.length],["待审核",reports.length]]
+    .map(([label,n]) => `<div class="metric">${label}<strong>${n}</strong></div>`).join("");
+  $("reports").innerHTML = reports.map(item => `<article class="report">
+    <div class="sub">${escapeText(item.reporter)} 反馈了 ${escapeText(item.author)} 的${item.kind==="messages"?"留言":"日常"} · ${time(item.createdAt)}</div>
+    <p>${escapeText(item.content)}</p>${photo(item)}
+    <button class="outline" data-decision="dismiss" data-entry="${item.id}">保留内容</button>
+    <button class="primary danger" data-decision="remove" data-entry="${item.id}">删除内容</button></article>`).join("") || '<div class="empty">暂无待处理的反馈</div>';
+  showPeople();
+}
+
+function showPeople() {
+  const search = $("search").value.trim().toLowerCase();
+  const pairs = new Map();
+  for (const user of state.users) {
+    if (!user.spaceId) continue;
+    if (!pairs.has(user.spaceId)) pairs.set(user.spaceId, []);
+    pairs.get(user.spaceId).push(user);
+  }
+  $("people").innerHTML = state.users.filter(user => (user.name + " " + user.username).toLowerCase().includes(search))
+    .map(user => {
+      const other = pairs.get(user.spaceId)?.find(person => person.id !== user.id);
+      return `<div class="person"><div><strong>${escapeText(user.name)} · ${escapeText(user.username)}</strong>
+        <small>${other ? "已与 " + escapeText(other.username) + " 配对" : "未配对"} · ${time(user.createdAt)} 注册</small></div>
+        <span>${user.disabled ? "已停用" : "正常"}</span>
+        <button class="outline" data-disable="${user.id}">${user.disabled?"恢复":"停用"}</button></div>`;
+    }).join("") || '<div class="empty">暂无用户</div>';
+}
+$("search").oninput = showPeople;
+
+function openEditor(title, fields, label, action) {
+  if ($("modal").open) $("modal").close();
+  $("fields").innerHTML = fields;
+  $("modalTitle").textContent = title;
+  $("modalError").textContent = "";
+  $("save").textContent = label || "";
+  $("save").hidden = !label;
+  saveAction = action;
+  icons();
+  $("modal").showModal();
+}
+
+$("close").onclick = () => $("modal").close();
+$("modal").onclose = () => {
+  if (previewURL) URL.revokeObjectURL(previewURL);
+  previewURL = null;
+};
+$("editor").onsubmit = event => {
+  event.preventDefault();
+  if (!saveAction) return;
+  const data = Object.fromEntries(new FormData($("editor")));
+  const action = saveAction;
+  busy($("save"), async () => {
+    $("modalError").textContent = "";
+    await action(data);
+    if (saveAction === action) $("modal").close();
+  });
+};
+
+function radio(name, values, current, title) {
+  return `<fieldset class="choices ${name==="theme" ? "colors" : ""}"><legend>${title}</legend>` +
+    Object.entries(values).map(([value,label]) => `<label>
+    <input type="radio" name="${name}" value="${value}" ${value===current?"checked":""}>
+    <span>${name==="theme" ? `<b class="${value}"></b>` : ""}${label}</span></label>`).join("") + "</fieldset>";
+}
+
+function watchFile() {
+  $("upload").onchange = event => {
+    if (previewURL) URL.revokeObjectURL(previewURL);
+    const file = event.target.files[0];
+    $("filePreview").hidden = !file;
+    if (file) {
+      previewURL = URL.createObjectURL(file);
+      $("filePreview").src = previewURL;
+    }
+  };
+}
+
+const upload = `<input id="upload" type="file" name="image" accept="image/jpeg,image/png,image/webp">
+  <img alt="预览" class="preview" id="filePreview" hidden>`;
+
+async function prepareImage(file, longestSide) {
+  if (!file?.size) return undefined;
+  if (file.size > 24 * 1024 * 1024 || !["image/jpeg","image/png","image/webp"].includes(file.type)) {
+    throw new Error("请使用不超过 24 MB 的 JPG、PNG 或 WebP 图片。");
+  }
+  const bitmap = await createImageBitmap(file).catch(() => { throw new Error("无法打开这张图片。"); });
+  const scale = Math.min(1, longestSide / Math.max(bitmap.width,bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1,Math.round(bitmap.width*scale));
+  canvas.height = Math.max(1,Math.round(bitmap.height*scale));
+  canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);
+  bitmap.close();
+  return canvas.toDataURL("image/webp", .86);
+}
+
+function editProfile() {
+  const user = state.user;
+  openEditor("个人设置", `<div class="meta">${avatar(user)}<div>登录账号 · ${escapeText(user.username)}</div></div>
+    <label for="profileName">昵称</label><input id="profileName" name="name" value="${escapeText(user.name)}" maxlength="20" required>
+    ${radio("gender",Object.fromEntries(genders.map(g=>[g,g])),user.gender,"性别")}
+    <p class="sub">修改性别会应用对应的默认配色，仍可单独调整主题。</p>
+    <label for="birthday">生日</label><input name="birthday" type="date" id="birthday" value="${user.birthday}" max="${localToday()}">
+    <label for="profileAvatar">头像文字</label><input id="profileAvatar" name="avatar" maxlength="4" value="${escapeText(user.avatar)}">
+    <label for="upload">更换头像图片</label>${upload}
+    ${user.image ? '<label><input name="clear" type="checkbox"> 移除图片，显示头像文字</label>' : ""}
+    <div class="row-buttons">${action("mail","邮箱与提醒","bell","link")}</div>`,
+    "保存资料", async data => {
+      const image = await prepareImage(data.image, 440);
+      if (!image && data.clear) data.image = "";
+      else data.image = image;
+      await change("profile","PATCH",data);
+      toast("个人资料已更新。");
+    });
+  watchFile();
+}
+
+function editTheme() {
+  const user = state.user;
+  openEditor("主题与背景", `<p class="sub">主题只影响自己的界面，换设备登录也会保留。</p>
+    ${radio("theme",colors,user.theme,"主题色")}
+    ${radio("background",textures,user.background,"背景")}`, "保存主题",
+    data => change("profile","PATCH",data));
+}
+
+function editSince() {
+  openEditor("在一起的日子", `<p class="sub">从这一天开始计算相伴天数，两个人会同时看到。</p>
+   <label for="sinceDate">在一起的第一天</label><input name="since" id="sinceDate" type="date"
+   value="${state.space.since}" max="${localToday()}" required>`,"保存纪念日",data=>change("anniversary","PATCH",data));
+}
+
+function compose() {
+  openEditor("记录日常", `<textarea name="content" id="dailyInput" aria-label="日常内容" maxlength="500" rows="5"
+    placeholder="今天有什么想和对方分享？"></textarea><label for="upload">添加照片</label>${upload}`,
+    "发布日常", async data => {
+      data.image = await prepareImage(data.image, 1920);
+      if (!data.content.trim() && !data.image) throw new Error("写几句话或添加一张照片吧。");
+      await change("dailies","POST",data);
+      toast("已记在你们的手记里。");
+    });
+  watchFile();
+}
+
+function editMail() {
+  if (state.user.email) {
+    openEditor("邮件提醒", `<p>已开启提醒 · ${escapeText(state.user.email)}</p><p class="sub">关闭后可以重新绑定其他邮箱。</p>`,
+      "关闭邮件提醒",()=>change("email","DELETE"));
+  } else if (!state.mailEnabled) {
+    openEditor("邮件提醒", '<p>网站暂未配置发信服务，留言仍会保存在你们的信箱里。</p>');
   } else {
-    element.textContent = profile.avatar || profile.name.slice(0, 1);
+    openEditor("开启邮件提醒", `<p class="sub">对方留言时，向你验证过的邮箱发送提醒。邮件不包含留言原文。</p>
+      <label for="email">个人邮箱</label><input name="email" type="email" id="email" autocomplete="email" required>
+      <label for="mailCode">验证码</label>
+      <div class="row"><input name="code" id="mailCode" inputmode="numeric" maxlength="6" required>
+        <button class="soft" type="button" id="sendMailCode">发送验证码</button></div><p class="sub" id="sent"></p>`,
+      "验证并开启",data=>change("email","POST",data));
+    $("sendMailCode").onclick = () => busy($("sendMailCode"), async () => {
+      if (!$("email").reportValidity()) return;
+      await api("email","POST",{ email:$("email").value });
+      $("sent").textContent = "验证码已发送，10 分钟内有效。";
+      $("modalError").textContent = "";
+    });
   }
 }
 
-function createAvatar(profile, className = "") {
-  const element = document.createElement("span");
-  element.className = `person-avatar ${className}`;
-  setAvatar(element, profile);
-  return element;
-}
+$("themeSettingsButton").onclick = editTheme;
+$("me").onclick = editProfile;
+$("editDate").onclick = editSince;
+$("reloadAdmin").onclick = () => busy($("reloadAdmin"),refresh);
+$("logoutButton").onclick = () => busy($("logoutButton"), async () => {
+  await api("logout","POST");
+  signOut();
+});
 
-function renderProfiles() {
-  ["female", "male"].forEach((id) => {
-    const profile = state.profiles[id] || defaults.profiles[id];
-    const avatar = document.querySelector(`[data-profile-avatar="${id}"]`);
-    const name = document.querySelector(`[data-profile-name="${id}"]`);
-    const edit = document.querySelector(`[data-edit-profile="${id}"]`);
-    if (avatar) setAvatar(avatar, profile);
-    if (name) name.textContent = profile.name;
-    if (edit) {
-      edit.hidden = !canEdit(id);
-      edit.setAttribute("aria-label", `编辑${profile.name}资料`);
+function navigate(target) {
+  if (!state?.space) return;
+  tab = target;
+  renderJournal();
+  icons();
+  window.scrollTo(0,0);
+  refresh().catch(error => toast(error.message));
+}
+$("home").onclick = () => navigate("home");
+
+document.addEventListener("click", event => {
+  const button = event.target.closest("button");
+  if (!button || !state) return;
+  const data = button.dataset;
+  if (data.tab) return navigate(data.tab);
+  if (data.action) {
+    event.preventDefault();
+    return {post:compose,profile:editProfile,mail:editMail}[data.action]();
+  }
+  if (data.mood) return busy(button,()=>change("mood","PATCH",{mood:state.user.mood===data.mood?"":data.mood}));
+  if (data.toggle) {
+    const item = state.wishes.find(wish=>wish.id===data.toggle);
+    return busy(button,()=>change("wishes/"+item.id,"PATCH",{completed:!item.completed}));
+  }
+  if (data.remove && confirm("确定从你们的心愿单里删除这一项吗？")) {
+    return busy(button,()=>change("wishes/"+data.remove,"DELETE"));
+  }
+  if (data.report && confirm("确认将这条内容提交给管理员审核吗？管理员将能查看这条内容及其附图，并可将它删除。")) {
+    return busy(button,async ()=>{
+      await change("reports","POST",{id:data.report});
+      toast("已提交管理员审核。");
+    });
+  }
+  if (data.disable) {
+    const user = state.users.find(u=>u.id===data.disable);
+    if (confirm(`确认${user.disabled?"恢复":"停用"}账号「${user.username}」吗？`)) {
+      return busy(button,()=>change("admin/users/"+user.id,"PATCH",{disabled:!user.disabled}));
     }
-  });
-}
-
-function formatTime(value) {
-  if (!value) return "刚刚";
-  return new Intl.DateTimeFormat("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
-}
-
-function profileFor(id) {
-  return state.profiles[id] || defaults.profiles[id];
-}
-
-function renderMessages() {
-  messageList.replaceChildren();
-  const messages = state.messages || [];
-  if (!messages.length) {
-    const empty = document.createElement("p");
-    empty.className = "empty-state";
-    empty.textContent = "还没有留言，把第一句话留在这里吧。";
-    messageList.appendChild(empty);
-    return;
   }
-  messages.forEach((message) => {
-    const author = profileFor(message.author);
-    const item = document.createElement("article");
-    item.className = `message-bubble ${message.author === activeIdentity() ? "mine" : "theirs"}`;
-    const avatar = createAvatar(author, message.author === "female" ? "avatar-coral" : "avatar-sage");
-    const body = document.createElement("div");
-    body.className = "message-body";
-    const meta = document.createElement("div");
-    meta.className = "message-meta";
-    meta.innerHTML = `<strong></strong><span>${formatTime(message.createdAt)}</span>`;
-    meta.querySelector("strong").textContent = author.name;
-    const content = document.createElement("p");
-    content.textContent = message.content;
-    body.append(meta, content);
-    item.append(message.author === activeIdentity() ? body : avatar, message.author === activeIdentity() ? avatar : body);
-    if (activeIdentity() === "admin") {
-      const remove = document.createElement("button");
-      remove.className = "content-delete";
-      remove.type = "button";
-      remove.dataset.deleteMessage = message.id;
-      remove.title = "管理员删除留言";
-      remove.setAttribute("aria-label", "删除留言");
-      remove.innerHTML = '<i data-lucide="trash-2"></i>';
-      item.appendChild(remove);
-    }
-    messageList.appendChild(item);
-  });
-}
-
-function renderDailies() {
-  timelineList.querySelectorAll(".remote-daily").forEach((item) => item.remove());
-  (state.dailies || []).slice().reverse().forEach((daily) => {
-    const author = profileFor(daily.author);
-    const item = document.createElement("article");
-    item.className = "timeline-item remote-daily";
-    const marker = document.createElement("div");
-    marker.className = `timeline-marker ${daily.author === "male" ? "marker-green" : ""}`;
-    marker.appendChild(createAvatar(author, daily.author === "male" ? "avatar-sage" : "avatar-coral"));
-    const content = document.createElement("div");
-    content.className = "timeline-content";
-    content.innerHTML = `<div class="timeline-meta"><span>${formatTime(daily.createdAt)}</span><span class="tag">${escapeHtml(author.name)}的日常</span></div><h3></h3><p>记录给${activeIdentity() === daily.author ? "我们的空间" : "你"}的今天。</p>`;
-    content.querySelector("h3").textContent = daily.content || "分享了一张图片";
-    if (daily.image) {
-      const image = document.createElement("img");
-      image.className = "daily-image";
-      image.src = daily.image;
-      image.alt = `${author.name}分享的日常图片`;
-      content.appendChild(image);
-    }
-    item.append(marker, content);
-    if (activeIdentity() === "admin") {
-      const remove = document.createElement("button");
-      remove.className = "content-delete daily-delete";
-      remove.type = "button";
-      remove.dataset.deleteDaily = daily.id;
-      remove.title = "管理员删除日常";
-      remove.setAttribute("aria-label", "删除日常");
-      remove.innerHTML = '<i data-lucide="trash-2"></i>';
-      item.appendChild(remove);
-    }
-    timelineList.prepend(item);
-  });
-}
-
-function daysUntilBirthday(date) {
-  if (!date) return null;
-  const today = new Date();
-  const birthday = new Date(`${today.getFullYear()}-${date.slice(5)}`);
-  birthday.setHours(0, 0, 0, 0);
-  today.setHours(0, 0, 0, 0);
-  if (birthday < today) birthday.setFullYear(today.getFullYear() + 1);
-  return Math.round((birthday - today) / 86400000);
-}
-
-function renderBirthdays() {
-  const list = document.querySelector("#birthdayList");
-  list.replaceChildren();
-  ["female", "male"].forEach((id) => {
-    const profile = profileFor(id);
-    const row = document.createElement("div");
-    row.className = "birthday-row";
-    const info = document.createElement("div");
-    info.className = "birthday-person";
-    const avatar = createAvatar(profile, id === "female" ? "avatar-coral" : "avatar-sage");
-    const copy = document.createElement("div");
-    copy.innerHTML = `<strong></strong><span></span>`;
-    copy.querySelector("strong").textContent = profile.name;
-    const days = daysUntilBirthday(profile.birthday);
-    copy.querySelector("span").textContent = profile.birthday ? (days === 0 ? "今天生日" : `还有 ${days} 天`) : "还没有设置生日";
-    info.append(avatar, copy);
-    row.append(info);
-    if (canEdit(id)) {
-      const button = document.createElement("button");
-      button.className = "edit-icon birthday-edit";
-      button.type = "button";
-      button.dataset.editBirthday = id;
-      button.title = "设置生日";
-      button.setAttribute("aria-label", `设置${profile.name}生日`);
-      button.innerHTML = '<i data-lucide="calendar-pen"></i>';
-      row.appendChild(button);
-    }
-    list.appendChild(row);
-  });
-  const reminders = ["female", "male"].map((id) => daysUntilBirthday(profileFor(id).birthday)).filter((days) => days !== null && days <= 7);
-  document.querySelector("#birthdayResult").textContent = reminders.length ? "生日快到了，别忘了准备惊喜。" : "设置生日后，这里会提醒你们。";
-}
-
-function renderWishes() {
-  wishList.replaceChildren();
-  const wishes = state.wishes || [];
-  const completed = wishes.filter((wish) => wish.completed).length;
-  wishCount.textContent = `${completed} / ${wishes.length}`;
-  if (!wishes.length) {
-    const empty = document.createElement("p");
-    empty.className = "empty-state";
-    empty.textContent = "把想一起完成的事写下来。";
-    wishList.appendChild(empty);
-    return;
+  if (data.decision && confirm(data.decision==="remove" ? "删除后双方都无法恢复，确定删除吗？" : "保留该内容并结束审核吗？")) {
+    return busy(button,()=>change("admin/reports/"+data.entry,"PATCH",{decision:data.decision}));
   }
-  wishes.forEach((wish) => {
-    const row = document.createElement("div");
-    row.className = `wish-item ${wish.completed ? "completed" : ""}`;
-    row.innerHTML = `<button class="wish-check" type="button" data-wish-toggle="${wish.id}" aria-label="标记心愿完成"><i data-lucide="check"></i></button><span class="wish-text"></span><button class="wish-delete" type="button" data-wish-delete="${wish.id}" aria-label="删除心愿"><i data-lucide="x"></i></button>`;
-    row.querySelector(".wish-text").textContent = wish.content;
-    wishList.appendChild(row);
-  });
-}
+});
 
-function openProfileEditor(id) {
-  if (!canEdit(id)) return;
-  const profile = profileFor(id);
-  profileId.value = id;
-  profileName.value = profile.name;
-  profileAvatar.value = profile.avatar || "";
-  profileImage.value = "";
-  profilePermission.textContent = activeIdentity() === "admin" ? "管理员可以编辑双方资料。" : "你只能编辑自己的资料。";
-  profileDialog.showModal();
-}
-
-function applyThemeDialogPermissions() {
-  [...themeIdentity.options].forEach((option) => {
-    option.disabled = activeIdentity() !== "admin" && option.value !== activeIdentity();
-  });
-  if (!canEdit(themeIdentity.value)) themeIdentity.value = activeIdentity();
-  const profile = profileFor(themeIdentity.value);
-  const selectedTheme = themeForm.querySelector(`input[name="theme"][value="${profile.theme || "rose"}"]`);
-  const selectedBackground = themeForm.querySelector(`input[name="background"][value="${profile.background || "paper"}"]`);
-  if (selectedTheme) selectedTheme.checked = true;
-  if (selectedBackground) selectedBackground.checked = true;
-  themePermission.textContent = activeIdentity() === "admin" ? "管理员可以为三个身份分别设置主题。" : "这里只能设置当前身份的主题。";
-}
-
-async function completeRequest(requestPromise, successMessage = "") {
-  try {
-    const next = await requestPromise;
-    if (next.profiles) mergeState(next);
-    return next;
-  } catch (error) {
-    alert(error.message);
-    throw error;
-  }
-}
-
-async function showSpace(nextState) {
-  mergeState(nextState);
-  loginView.hidden = true;
-  spaceView.hidden = false;
-  passwordInput.value = "";
-  formError.textContent = "";
-  window.localStorage.setItem(sessionKey, "server-session");
-}
-
-async function loadSession() {
-  try {
-    const next = await request("/api/state");
-    await showSpace(next);
-  } catch (_) {
-    window.localStorage.removeItem(sessionKey);
-  }
-}
-
-async function leaveSpace() {
-  try { await request("/api/logout", { method: "POST", body: "{}" }); } catch (_) { /* session may already be gone */ }
-  state = null;
-  document.body.className = "";
-  spaceView.hidden = true;
-  loginView.hidden = false;
-  passwordInput.focus();
-}
-
-loginForm.addEventListener("submit", async (event) => {
+$("page").onsubmit = event => {
   event.preventDefault();
-  try {
-    await showSpace(await request("/api/login", { method: "POST", body: JSON.stringify({ password: passwordInput.value }) }));
-  } catch (error) {
-    formError.textContent = error.message;
-    loginForm.classList.remove("shake");
-    void loginForm.offsetWidth;
-    loginForm.classList.add("shake");
-    passwordInput.select();
-  }
-});
-
-togglePassword.addEventListener("click", () => {
-  const shouldShow = passwordInput.type === "password";
-  passwordInput.type = shouldShow ? "text" : "password";
-  togglePassword.setAttribute("aria-label", shouldShow ? "隐藏密码" : "显示密码");
-  togglePassword.setAttribute("title", shouldShow ? "隐藏密码" : "显示密码");
-  togglePassword.innerHTML = `<i data-lucide="${shouldShow ? "eye-off" : "eye"}"></i>`;
-  refreshIcons();
-});
-
-logoutButton.addEventListener("click", leaveSpace);
-moodOptions.forEach((option) => option.addEventListener("click", () => {
-  moodOptions.forEach((item) => item.classList.remove("selected"));
-  option.classList.add("selected");
-  moodResult.textContent = `已把“${option.dataset.mood}”告诉对方`;
-}));
-
-document.addEventListener("click", async (event) => {
-  const profileButton = event.target.closest("[data-edit-profile]");
-  if (profileButton) openProfileEditor(profileButton.dataset.editProfile);
-  const birthdayButton = event.target.closest("[data-edit-birthday]");
-  if (birthdayButton) {
-    const id = birthdayButton.dataset.editBirthday;
-    birthdayId.value = id;
-    birthdayInput.value = profileFor(id).birthday || "";
-    birthdayDialog.showModal();
-  }
-  const toggle = event.target.closest("[data-wish-toggle]");
-  if (toggle) await completeRequest(request(`/api/wishes/${toggle.dataset.wishToggle}`, { method: "PATCH", body: JSON.stringify({ completed: !toggle.closest(".wish-item").classList.contains("completed") }) }));
-  const remove = event.target.closest("[data-wish-delete]");
-  if (remove) await completeRequest(request(`/api/wishes/${remove.dataset.wishDelete}`, { method: "DELETE", body: "{}" }));
-  const deleteMessage = event.target.closest("[data-delete-message]");
-  if (deleteMessage && activeIdentity() === "admin" && window.confirm("确定删除这条留言吗？")) {
-    await completeRequest(request(`/api/messages/${deleteMessage.dataset.deleteMessage}`, { method: "DELETE", body: "{}" }));
-  }
-  const deleteDaily = event.target.closest("[data-delete-daily]");
-  if (deleteDaily && activeIdentity() === "admin" && window.confirm("确定删除这条日常吗？")) {
-    await completeRequest(request(`/api/dailies/${deleteDaily.dataset.deleteDaily}`, { method: "DELETE", body: "{}" }));
-  }
-});
-
-noteForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const content = noteInput.value.trim();
-  if (!content) return noteInput.focus();
-  const next = await completeRequest(request("/api/messages", { method: "POST", body: JSON.stringify({ content }) }));
-  noteInput.value = "";
-  const status = document.querySelector("#messageStatus");
-  status.innerHTML = `<i data-lucide="${next.mailed ? "mail-check" : "mail"}"></i> ${next.mailed ? "已发送邮件提醒" : "留言已保存"}`;
-  refreshIcons();
-});
-
-wishForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const content = wishInput.value.trim();
-  if (!content) return wishInput.focus();
-  await completeRequest(request("/api/wishes", { method: "POST", body: JSON.stringify({ content }) }));
-  wishInput.value = "";
-});
-
-dailyForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const content = dailyInput.value.trim();
-  const image = dailyImage.files[0] ? await readFile(dailyImage.files[0]) : "";
-  if (!content && !image) return dailyInput.focus();
-  await completeRequest(request("/api/dailies", { method: "POST", body: JSON.stringify({ content, image }) }));
-  dailyInput.value = "";
-  dailyImage.value = "";
-  dailyImageLabel.textContent = "添加图片";
-});
-
-dailyImage.addEventListener("change", () => {
-  dailyImageLabel.textContent = dailyImage.files[0]?.name || "添加图片";
-});
-
-themeSettingsButton.addEventListener("click", () => {
-  applyThemeDialogPermissions();
-  themeDialog.showModal();
-});
-themeIdentity.addEventListener("change", applyThemeDialogPermissions);
-themeForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const theme = themeForm.querySelector('input[name="theme"]:checked')?.value || "rose";
-  const background = themeForm.querySelector('input[name="background"]:checked')?.value || "paper";
-  await completeRequest(request(`/api/preferences/${themeIdentity.value}`, { method: "PATCH", body: JSON.stringify({ theme, background }) }));
-  themeDialog.close();
-});
-document.querySelector("#cancelTheme").addEventListener("click", () => themeDialog.close());
-document.querySelector("#cancelProfile").addEventListener("click", () => profileDialog.close());
-document.querySelector("#cancelBirthday").addEventListener("click", () => birthdayDialog.close());
-
-profileForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const image = profileImage.files[0] ? await readFile(profileImage.files[0]) : undefined;
-  await completeRequest(request(`/api/profiles/${profileId.value}`, { method: "PATCH", body: JSON.stringify({ name: profileName.value, avatar: profileAvatar.value, image }) }));
-  profileDialog.close();
-});
-birthdayForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  await completeRequest(request(`/api/birthdays/${birthdayId.value}`, { method: "PATCH", body: JSON.stringify({ birthday: birthdayInput.value }) }));
-  birthdayDialog.close();
-});
-
-function readFile(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
+  const form = event.target;
+  const content = new FormData(form).get("content").trim();
+  if (!content) return toast("请填写内容。");
+  const message = form.id === "noteForm";
+  busy(form.querySelector("button"), async () => {
+    await change(message ? "messages" : "wishes","POST",{content});
+    toast(message ? "留言已送达信箱。" : "已加入心愿单。");
   });
-}
+};
 
-function escapeHtml(value) {
-  const element = document.createElement("div");
-  element.textContent = value;
-  return element.innerHTML;
-}
-
-loadSession();
-refreshIcons();
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden || !state || $("modal").open) return;
+  const draft = $("page").querySelector("textarea, input");
+  if (!draft?.value) refresh().catch(()=>{});
+});
+icons();
+refresh().catch(()=>{});

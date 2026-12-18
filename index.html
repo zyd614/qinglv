@@ -1,317 +1,138 @@
 <!doctype html>
 <html lang="zh-CN">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#fff1f4" />
-    <title>相遇 · 私人情侣空间</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&family=Playfair+Display:wght@500;600&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="styles.css" />
-  </head>
-  <body>
-    <div class="app-shell">
-      <aside class="side-rail" aria-label="空间导航">
-        <a class="brand" href="#" aria-label="相遇首页">
-          <span class="brand-mark"><i></i><i></i></span>
-          <span>相遇</span>
-        </a>
-
-        <div class="rail-caption">PRIVATE SPACE</div>
-        <div class="rail-lock" aria-hidden="true">
-          <i data-lucide="lock-keyhole"></i>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fcf8f6">
+  <title>相遇 · 两个人的生活手记</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/lucide.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <main id="auth" class="auth-shell">
+    <section class="cover">
+      <div class="wordmark"><img alt="" src="/mark.svg">相遇</div>
+      <div class="cover-copy">
+        <p class="kicker">A JOURNAL FOR TWO</p>
+        <h1>各自的今天，<br>我们的<span>故事。</span></h1>
+        <p>把照片、悄悄话和小小心愿，留在两个人的书里。</p>
+      </div>
+      <img class="cover-scene" src="/landscape.svg" alt="两个人坐在湖边看日落">
+      <span class="cover-sign">相遇 &nbsp; / &nbsp; MADE FOR TWO</span>
+    </section>
+    <section class="sign-in">
+      <div class="auth-body">
+        <img src="/cranes.svg" class="cranes" alt="">
+        <h2 id="authTitle">欢迎回来</h2>
+        <p class="sub" id="authCopy">登录后，翻开你们的生活手记。</p>
+        <div class="tabs" aria-label="登录或注册">
+          <button type="button" id="toLogin" aria-pressed="true">登录</button>
+          <button type="button" id="toRegister" aria-pressed="false">注册</button>
         </div>
-        <p class="rail-note">只把日常<br />留给彼此</p>
-
-        <div class="rail-footer">
-          <span class="online-dot"></span>
-          <span>安全连接</span>
-        </div>
-      </aside>
-
-      <main class="main-shell">
-        <section class="login-view" id="loginView" aria-labelledby="loginTitle">
-          <div class="login-topline">
-            <span class="eyebrow">TWO HEARTS · ONE PLACE</span>
-            <span class="topline-date">2026 / 09 / 23</span>
+        <form id="loginForm" method="post" action="/api/login">
+          <label for="usernameInput">账号</label>
+          <div class="field"><i data-lucide="user-round"></i><input id="usernameInput" name="username" placeholder="请输入账号" maxlength="32" autocapitalize="none" autocomplete="username" required></div>
+          <label for="passwordInput">密码</label>
+          <div class="field"><i data-lucide="lock-keyhole"></i><input type="password" id="passwordInput" name="password" placeholder="请输入密码" maxlength="128" autocomplete="current-password" required>
+            <button class="icon" type="button" id="togglePassword" aria-label="显示密码"><i data-lucide="eye"></i></button>
           </div>
-
-          <div class="login-layout">
-            <div class="login-intro">
-              <div class="intro-index">01 <span></span> 02</div>
-              <h1 id="loginTitle">只给<br /><em>我们</em>的空间</h1>
-              <p>输入属于你的专属密码，<br />去看看今天的我们。</p>
-              <div class="intro-stamp">
-                <span class="stamp-star">✦</span>
-                <span>EST.<br />TOGETHER</span>
-              </div>
-            </div>
-
-            <div class="login-panel">
-              <div class="panel-top">
-                <div class="panel-icon"><i data-lucide="key-round"></i></div>
-                <span class="panel-status"><span></span> 已加密</span>
-              </div>
-              <div class="panel-copy">
-                <p class="micro-label">WELCOME BACK</p>
-                <h2>进入我们的<br />小小宇宙</h2>
-                <p class="panel-description">密码会认出你是谁。</p>
-              </div>
-
-              <form class="login-form" id="loginForm">
-                <label class="field-label" for="passwordInput">专属密码</label>
-                <div class="password-field">
-                  <i data-lucide="fingerprint"></i>
-                  <input
-                    id="passwordInput"
-                    name="password"
-                    type="password"
-                    placeholder="请输入密码"
-                    autocomplete="current-password"
-                    spellcheck="false"
-                    required
-                  />
-                  <button class="icon-button input-action" id="togglePassword" type="button" aria-label="显示密码" title="显示密码">
-                    <i data-lucide="eye"></i>
-                  </button>
-                </div>
-                <p class="form-error" id="formError" role="alert" aria-live="polite"></p>
-                <button class="primary-button" type="submit">
-                  <span>进入空间</span>
-                  <i data-lucide="arrow-up-right"></i>
-                </button>
-              </form>
-
-              <div class="panel-bottom">
-                <span>仅限受邀的人访问</span>
-                <i data-lucide="shield-check"></i>
-              </div>
-            </div>
-          </div>
-
-          <footer class="login-footer">
-            <span>相遇 / PRIVATE COUPLE SPACE</span>
-            <span>KEEP THIS BETWEEN US</span>
-          </footer>
-        </section>
-
-        <section class="space-view" id="spaceView" hidden aria-labelledby="spaceTitle">
-          <header class="space-header">
-            <div>
-              <span class="eyebrow">OUR PRIVATE SPACE</span>
-              <h1 id="spaceTitle">早安，<span id="identityName">小鹿</span></h1>
-            </div>
-            <div class="header-actions">
-              <div class="last-seen"><span class="online-dot"></span><span>刚刚在线</span></div>
-              <button class="icon-button settings-button" id="themeSettingsButton" type="button" aria-label="主题与背景设置" title="主题与背景设置">
-                <i data-lucide="palette"></i>
-              </button>
-              <button class="icon-button logout-button" id="logoutButton" type="button" aria-label="退出空间" title="退出空间">
-                <i data-lucide="log-out"></i>
-              </button>
-            </div>
-          </header>
-
-          <div class="welcome-strip">
-            <div class="welcome-avatar" id="identityAvatar">鹿</div>
-            <div class="welcome-copy">
-              <span class="micro-label">TODAY'S NOTE</span>
-              <p id="identityGreeting">今天也要好好生活，然后见面。</p>
-            </div>
-            <div class="welcome-date"><strong>23</strong><span>SEP<br />WED</span></div>
-          </div>
-
-          <div class="dashboard-grid">
-            <section class="content-section timeline-section" aria-labelledby="timelineTitle">
-              <div class="section-heading">
-                <div>
-                  <span class="micro-label">A LITTLE ARCHIVE</span>
-                  <h2 id="timelineTitle">我们的日常</h2>
-                </div>
-                <button class="text-button" type="button" id="archiveButton">查看全部 <i data-lucide="arrow-up-right"></i></button>
-              </div>
-
-              <form class="daily-form" id="dailyForm">
-                <div class="daily-form-top"><i data-lucide="camera"></i><span>记录今天，也让对方看见</span></div>
-                <textarea id="dailyInput" maxlength="300" rows="2" placeholder="今天发生了什么？" aria-label="日常内容"></textarea>
-                <div class="daily-form-actions">
-                  <label class="upload-button" for="dailyImage"><i data-lucide="image-plus"></i><span id="dailyImageLabel">添加图片</span></label>
-                  <input id="dailyImage" type="file" accept="image/png,image/jpeg,image/webp" />
-                  <button class="send-button daily-submit" type="submit"><i data-lucide="send"></i><span>发布日常</span></button>
-                </div>
-              </form>
-
-              <div class="timeline-list" id="timelineList">
-                <article class="timeline-item">
-                  <div class="timeline-marker"><i data-lucide="coffee"></i></div>
-                  <div class="timeline-content">
-                    <div class="timeline-meta"><span>今天 · 08:16</span><span class="tag">早安</span></div>
-                    <h3>把第一杯咖啡留给你</h3>
-                    <p>窗外下了一点雨，想起你说过，雨天适合慢慢醒来。</p>
-                  </div>
-                </article>
-                <article class="timeline-item">
-                  <div class="timeline-marker marker-lilac"><i data-lucide="map-pin"></i></div>
-                  <div class="timeline-content">
-                    <div class="timeline-meta"><span>昨天 · 19:42</span><span class="tag tag-lilac">约定</span></div>
-                    <h3>周末去看那片海</h3>
-                    <p>路线已经收藏好了，等你选一个喜欢的傍晚。</p>
-                  </div>
-                </article>
-                <article class="timeline-item">
-                  <div class="timeline-marker marker-green"><i data-lucide="sparkles"></i></div>
-                  <div class="timeline-content">
-                    <div class="timeline-meta"><span>09 月 18 日 · 22:08</span><span class="tag tag-green">纪念</span></div>
-                    <h3>我们一起走过的第 128 天</h3>
-                    <p>日子没有很喧闹，但每一天都在慢慢变得具体。</p>
-                  </div>
-                </article>
-              </div>
-            </section>
-
-            <aside class="content-section side-section" aria-label="空间信息">
-              <div class="mini-card anniversary-card">
-                <div class="mini-card-head"><span class="micro-label">SINCE WE MET</span><i data-lucide="heart"></i></div>
-                <div class="anniversary-number">128<span> DAYS</span></div>
-                <p>距离下一次见面，还有 <strong>04</strong> 天</p>
-                <div class="progress-track"><span style="width: 76%"></span></div>
-                <div class="progress-label"><span>上一次见面</span><span>下一次见面</span></div>
-              </div>
-
-              <div class="mini-card mood-card">
-                <div class="mini-card-head"><span class="micro-label">HOW ARE YOU</span><i data-lucide="sun-medium"></i></div>
-                <p class="mood-question">此刻的心情，想让对方知道吗？</p>
-                <div class="mood-options" id="moodOptions">
-                  <button class="mood-option" type="button" data-mood="想你"><i data-lucide="heart"></i><span>想你</span></button>
-                  <button class="mood-option" type="button" data-mood="平静"><i data-lucide="cloud-sun"></i><span>平静</span></button>
-                  <button class="mood-option" type="button" data-mood="开心"><i data-lucide="sun"></i><span>开心</span></button>
-                </div>
-                <p class="mood-result" id="moodResult" aria-live="polite"></p>
-              </div>
-
-              <div class="mini-card people-card">
-                <div class="mini-card-head"><span class="micro-label">TWO OF US</span><i data-lucide="users"></i></div>
-                <div class="profile-pair" id="profilePair">
-                  <div class="profile-person" data-profile-id="female">
-                    <div class="profile-main"><span class="person-avatar avatar-coral" data-profile-avatar="female">鹿</span><span class="profile-name" data-profile-name="female">小鹿</span><span class="gender-label">女</span></div>
-                    <button class="edit-icon" type="button" data-edit-profile="female" aria-label="编辑小鹿资料" title="编辑资料"><i data-lucide="pencil"></i></button>
-                  </div>
-                  <span class="connection-line"><i data-lucide="heart"></i></span>
-                  <div class="profile-person" data-profile-id="male">
-                    <div class="profile-main"><span class="person-avatar avatar-sage" data-profile-avatar="male">树</span><span class="profile-name" data-profile-name="male">大树</span><span class="gender-label">男</span></div>
-                    <button class="edit-icon" type="button" data-edit-profile="male" aria-label="编辑大树资料" title="编辑资料"><i data-lucide="pencil"></i></button>
-                  </div>
-                </div>
-                <p class="identity-note" id="identityNote">你以小鹿的身份进入了空间</p>
-              </div>
-
-              <div class="mini-card birthday-card">
-                <div class="mini-card-head"><span class="micro-label">BIRTHDAY REMINDER</span><i data-lucide="cake"></i></div>
-                <div class="birthday-list" id="birthdayList"></div>
-                <p class="birthday-result" id="birthdayResult" aria-live="polite"></p>
-              </div>
-            </aside>
-          </div>
-
-          <section class="message-section" aria-labelledby="messageTitle">
-            <div class="section-heading">
-              <div>
-                <span class="micro-label">A MESSAGE BETWEEN US</span>
-                <h2 id="messageTitle">互相留言</h2>
-              </div>
-              <span class="message-status" id="messageStatus"><i data-lucide="mail"></i> 留言会提醒对方</span>
-            </div>
-            <div class="message-list" id="messageList"></div>
-            <form id="noteForm" class="note-form message-form">
-              <input id="noteInput" type="text" maxlength="160" placeholder="写一句话，留在这里……" aria-label="留言内容" />
-              <button class="send-button" type="submit" aria-label="发送留言" title="发送留言"><i data-lucide="send"></i></button>
-            </form>
-          </section>
-
-          <section class="wishlist-section" aria-labelledby="wishlistTitle">
-            <div class="section-heading">
-              <div>
-                <span class="micro-label">OUR WISH LIST</span>
-                <h2 id="wishlistTitle">一起完成的小心愿</h2>
-              </div>
-              <span class="wish-count" id="wishCount">0 / 0</span>
-            </div>
-            <form class="wish-form" id="wishForm">
-              <input id="wishInput" type="text" maxlength="100" placeholder="添加一个想和对方完成的心愿……" aria-label="心愿内容" />
-              <button class="add-wish-button" type="submit"><i data-lucide="plus"></i><span>添加心愿</span></button>
-            </form>
-            <div class="wish-list" id="wishList"></div>
-          </section>
-
-          <footer class="space-footer">
-            <span>相遇 / EST. 2026</span>
-            <span>MADE FOR TWO</span>
-          </footer>
-        </section>
-
-        <dialog class="edit-dialog" id="profileDialog">
-          <form method="dialog" class="dialog-card" id="profileForm">
-            <div class="dialog-header"><div><span class="micro-label">EDIT PROFILE</span><h2>修改资料</h2></div><button class="icon-button" value="cancel" aria-label="关闭"><i data-lucide="x"></i></button></div>
-            <input id="profileId" type="hidden" />
-            <label class="dialog-label" for="profileName">名字</label>
-            <input class="dialog-input" id="profileName" type="text" maxlength="20" required />
-            <label class="dialog-label" for="profileAvatar">头像文字</label>
-            <input class="dialog-input" id="profileAvatar" type="text" maxlength="2" placeholder="例如：鹿" />
-            <label class="dialog-label" for="profileImage">上传头像图片</label>
-            <input class="dialog-file" id="profileImage" type="file" accept="image/png,image/jpeg,image/webp" />
-            <p class="dialog-hint" id="profilePermission"></p>
-            <div class="dialog-actions"><button class="secondary-button" type="button" id="cancelProfile">取消</button><button class="primary-button dialog-submit" type="submit"><span>保存资料</span><i data-lucide="check"></i></button></div>
-          </form>
-        </dialog>
-
-        <dialog class="edit-dialog" id="themeDialog">
-          <form method="dialog" class="dialog-card theme-dialog-card" id="themeForm">
-            <div class="dialog-header"><div><span class="micro-label">PERSONAL SPACE STYLE</span><h2>主题与背景</h2></div><button class="icon-button" value="cancel" aria-label="关闭"><i data-lucide="x"></i></button></div>
-            <label class="dialog-label" for="themeIdentity">设置哪一个身份</label>
-            <select class="dialog-input" id="themeIdentity">
-              <option value="female">小鹿 · 女</option>
-              <option value="male">大树 · 男</option>
-              <option value="admin">我们 · 管理员</option>
-            </select>
-            <p class="dialog-hint" id="themePermission"></p>
-            <fieldset class="theme-choice-group">
-              <legend>主题色</legend>
-              <div class="theme-swatches">
-                <label class="theme-swatch theme-rose"><input type="radio" name="theme" value="rose" /><span></span><strong>樱粉</strong></label>
-                <label class="theme-swatch theme-lilac"><input type="radio" name="theme" value="lilac" /><span></span><strong>紫藤</strong></label>
-                <label class="theme-swatch theme-sage"><input type="radio" name="theme" value="sage" /><span></span><strong>薄荷</strong></label>
-                <label class="theme-swatch theme-sunset"><input type="radio" name="theme" value="sunset" /><span></span><strong>晚霞</strong></label>
-              </div>
+          <div id="registration" hidden>
+            <label for="nameInput">昵称 <small>可选，之后能修改</small></label>
+            <div class="field"><i data-lucide="signature"></i><input id="nameInput" name="name" maxlength="20" placeholder="希望对方怎么称呼你？" autocomplete="nickname"></div>
+            <fieldset class="gender">
+              <legend>性别</legend>
+              <label><input type="radio" name="gender" value="女"><span>女</span></label>
+              <label><input type="radio" name="gender" value="男"><span>男</span></label>
+              <label><input type="radio" name="gender" value="保密" checked><span>保密</span></label>
             </fieldset>
-            <fieldset class="theme-choice-group">
-              <legend>背景风格</legend>
-              <div class="background-choices">
-                <label class="background-choice"><input type="radio" name="background" value="paper" /><span class="background-preview preview-paper"></span><strong>柔雾</strong></label>
-                <label class="background-choice"><input type="radio" name="background" value="lines" /><span class="background-preview preview-lines"></span><strong>细线</strong></label>
-                <label class="background-choice"><input type="radio" name="background" value="blush" /><span class="background-preview preview-blush"></span><strong> blush</strong></label>
-              </div>
-            </fieldset>
-            <div class="dialog-actions"><button class="secondary-button" type="button" id="cancelTheme">取消</button><button class="primary-button dialog-submit" type="submit"><span>保存设置</span><i data-lucide="check"></i></button></div>
-          </form>
-        </dialog>
-        <dialog class="edit-dialog" id="birthdayDialog">
-          <form method="dialog" class="dialog-card" id="birthdayForm">
-            <div class="dialog-header"><div><span class="micro-label">BIRTHDAY REMINDER</span><h2>设置生日</h2></div><button class="icon-button" value="cancel" aria-label="关闭"><i data-lucide="x"></i></button></div>
-            <input id="birthdayId" type="hidden" />
-            <label class="dialog-label" for="birthdayInput">生日日期</label>
-            <input class="dialog-input" id="birthdayInput" type="date" required />
-            <p class="dialog-hint">生日只显示月、日，并在临近时提醒彼此。</p>
-            <div class="dialog-actions"><button class="secondary-button" type="button" id="cancelBirthday">取消</button><button class="primary-button dialog-submit" type="submit"><span>保存生日</span><i data-lucide="check"></i></button></div>
-          </form>
-        </dialog>
-      </main>
-    </div>
+          </div>
+          <p class="error" role="alert" id="formError"></p>
+          <button class="primary wide" type="submit" id="authSubmit"><span>登录相遇</span><i data-lucide="arrow-right"></i></button>
+        </form>
+        <p class="footnote"><i data-lucide="shield-check"></i> 两人分别注册，通过邀请码建立专属空间</p>
+      </div>
+    </section>
+  </main>
 
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <script src="app.js"></script>
-  </body>
+  <div id="signed" hidden>
+    <header class="top"><div class="wrap top-inner">
+      <button class="wordmark" id="home"><img src="/mark.svg" alt="">相遇</button>
+      <nav id="nav" aria-label="空间导航" hidden>
+        <button data-tab="home"><i data-lucide="house"></i>两人首页</button>
+        <button data-tab="dailies"><i data-lucide="images"></i>日常</button>
+        <button data-tab="messages"><i data-lucide="mail"></i>信箱</button>
+        <button data-tab="wishes"><i data-lucide="sparkles"></i>心愿</button>
+      </nav>
+      <div class="tools">
+        <button id="themeSettingsButton" class="icon" title="主题与背景" aria-label="主题与背景"><i data-lucide="palette"></i></button>
+        <button id="me" title="个人设置" aria-label="个人设置"></button>
+        <button id="logoutButton" class="icon" title="退出登录" aria-label="退出登录"><i data-lucide="log-out"></i></button>
+      </div>
+    </div></header>
+    <main id="pair" class="wrap pair" hidden>
+      <p class="kicker">AN INVITATION FOR TWO</p>
+      <h1><span id="firstName"></span>，邀请你的另一半</h1>
+      <p class="sub">两个人中，一人发送邀请码，另一人输入邀请码就好。</p>
+      <div class="pair-grid">
+        <section class="letter">
+          <div class="letter-top"><i data-lucide="mail"></i><span>给我最想分享日常的人</span></div>
+          <img class="cranes" alt="" src="/cranes.svg">
+          <div id="inviteBox" hidden>
+            <strong class="invite-code" id="myCode"></strong>
+            <p id="expires" class="sub"></p>
+            <button class="primary" id="copyCode"><i data-lucide="copy"></i>复制邀请码</button>
+          </div>
+          <button id="createCode" class="primary">生成邀请码</button>
+        </section>
+        <section class="join card">
+          <div class="eyeline"><i data-lucide="ticket"></i> 收到邀请</div>
+          <h2>我有对方的邀请码</h2>
+          <form id="joinForm">
+            <label for="partnerCode">对方的邀请码</label>
+            <input id="partnerCode" name="code" placeholder="XXXX-XXXX-XXXX" maxlength="30" autocomplete="off" autocapitalize="characters" required>
+            <p class="sub">配对后，两人共享资料和手记。暂不支持自助解绑，请先向另一半核对邀请码。</p>
+            <p class="error" id="joinError" role="alert"></p>
+            <button class="primary wide"><i data-lucide="heart"></i>建立双人空间</button>
+          </form>
+        </section>
+      </div>
+      <button class="soft" id="checkPair"><i data-lucide="refresh-cw"></i>刷新配对状态</button>
+    </main>
+    <main id="journal" class="wrap journal" hidden>
+      <section id="welcome" class="hero">
+        <div id="couple"></div>
+        <h1>在一起的第 <strong id="days"></strong> 天</h1>
+        <button id="editDate"><i data-lucide="calendar-heart"></i><span id="since"></span><i data-lucide="pencil"></i></button>
+      </section>
+      <section id="page"></section>
+      <footer>相遇 &nbsp; / &nbsp; MADE FOR TWO</footer>
+    </main>
+    <main id="admin" class="wrap admin" hidden>
+      <p class="kicker">ADMINISTRATION</p>
+      <div class="section-head"><h1>平台管理</h1><button id="reloadAdmin" class="soft"><i data-lucide="refresh-cw"></i>刷新</button></div>
+      <div class="metrics" id="metrics"></div>
+      <section class="card">
+        <div class="section-head"><h2>内容反馈</h2><i data-lucide="shield-check"></i></div>
+        <p class="sub">仅显示用户主动提交的单条内容。删除后，双方都将无法再查看这条记录。</p>
+        <div id="reports"></div>
+      </section>
+      <section class="card">
+        <div class="section-head"><h2>用户与配对</h2><input id="search" type="search" placeholder="搜索账号或昵称" aria-label="搜索账号或昵称"></div>
+        <div id="people"></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="modal" aria-labelledby="modalTitle">
+    <div class="section-head"><h2 id="modalTitle"></h2><button class="icon" id="close" aria-label="关闭"><i data-lucide="x"></i></button></div>
+    <form id="editor" method="dialog">
+      <div id="fields"></div>
+      <p class="error" id="modalError" role="alert"></p>
+      <button type="submit" class="primary wide" id="save">保存</button>
+    </form>
+  </dialog>
+  <div class="toast" id="toast" role="status" hidden></div>
+</body>
 </html>

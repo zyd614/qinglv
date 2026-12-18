@@ -2,8 +2,17 @@
   "name": "encounter-couple-space",
   "version": "1.0.0",
   "private": true,
-  "description": "Private shared couple space with identity login, daily posts, wishes, birthdays and email notifications.",
+  "description": "相遇 · 邀请配对与独立的双人生活手记",
+  "engines": { "node": ">=24" },
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "dependencies": { "dotenv": "^16.6.1", "nodemailer": "^7.0.6" }
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "setup": "node setup.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.6.1",
+    "lucide": "0.468.0",
+    "nodemailer": "10.6.7"
+  }
 }
