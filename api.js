@@ -1,0 +1,246 @@
+const { randomUUID } = require("node:crypto");
+const { accounts, genders, defaults } = require("./accounts");
+const { notifications } = require("./notifications");
+const { fail } = require("./database");
+
+const { Buffer } = require("node:buffer");
+
+function json(res, status, result) {
+  return Response.json(result, { status, headers: res });
+}
+
+async function bodyOf(req, limit) {
+  if (req.method === "GET" || (req.method === "DELETE" && !Number(req.headers["content-length"]))) return {};
+  if (req.headers["content-type"]?.split(";")[0].trim() !== "application/json") fail(415, "请使用 JSON。");
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req.body || []) {
+    size += chunk.length;
+    if (size > limit) fail(413, "上传内容太大。");
+    chunks.push(chunk);
+  }
+  let data;
+  try { data = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"); }
+  catch { fail(400, "请求格式不正确。"); }
+  if (!data || Array.isArray(data) || typeof data !== "object") fail(400, "请求格式不正确。");
+  return data;
+}
+
+function text(value, max, optional = false) {
+  const clean = typeof value === "string" ? value.trim() : "";
+  if (!clean && !optional) fail(400, "请填写内容。");
+  if (clean.length > max) fail(400, `最多填写 ${max} 个字符。`);
+  return clean;
+}
+
+function dateValue(value, allowFuture = false) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(value)) ||
+      new Date(value).toISOString().slice(0, 10) !== value || value < "1900-01-01" ||
+      (!allowFuture && value > new Date(Date.now() + 14 * 3600000).toISOString().slice(0, 10))) fail(400, "请填写有效的日期。");
+  return value;
+}
+
+function imageValue(value, maxBytes) {
+  if (value === "" || value === undefined) return "";
+  if (typeof value !== "string") fail(400, "图片格式不正确。");
+  const match = /^data:image\/(png|jpeg|webp);base64,([a-zA-Z0-9+/]+={0,2})$/.exec(value);
+  if (!match) fail(400, "请上传 JPG、PNG 或 WebP 图片。");
+  const data = Buffer.from(match[2], "base64");
+  if (data.length > maxBytes) fail(413, "图片太大，请先压缩。");
+  const type = match[1];
+  const magic = data.subarray(0, 12).toString("hex");
+  const valid = (type === "png" && magic.startsWith("89504e470d0a1a0a")) ||
+    (type === "jpeg" && magic.startsWith("ffd8ff")) ||
+    (type === "webp" && magic.startsWith("52494646") && magic.endsWith("57454250"));
+  if (!valid) fail(400, "图片格式不正确。");
+  return value;
+}
+
+function updateProfile(store, user, body) {
+  const before = store.one("SELECT * FROM users WHERE id=?", user.id);
+  const gender = body.gender ?? before.gender;
+  if (!genders.includes(gender)) fail(400, "请选择性别。");
+  const theme = body.theme ?? (gender === before.gender ? before.theme : defaults(gender));
+  const background = body.background ?? before.background;
+  if (!["rose", "ocean", "lilac", "sage", "sunset"].includes(theme) ||
+      !["paper", "lines", "blush"].includes(background)) fail(400, "请选择可用的主题和背景。");
+  const name = text(body.name ?? before.name, 20);
+  const birthday = body.birthday === undefined ? before.birthday : body.birthday === "" ? "" : dateValue(body.birthday);
+  const avatar = text(body.avatar ?? before.avatar, 4, true) || Array.from(name)[0];
+  const image = body.image === undefined ? before.image : imageValue(body.image, 1024 * 1024);
+  store.run(`UPDATE users SET name=?,gender=?,avatar=?,image=?,birthday=?,theme=?,background=? WHERE id=?`,
+    name, gender, avatar, image, birthday, theme, background, user.id);
+}
+
+function planFields(body) {
+  const category = body.category ?? "日常";
+  if (!["日常","旅行","美食","约会","成长","纪念"].includes(category)) fail(400, "请选择心愿分类。");
+  const due = body.due === undefined || body.due === "" ? "" : dateValue(body.due, true);
+  return [category, due];
+}
+
+function writeSpace(store, mail, user, route, method, body) {
+  const space = user.space_id;
+  if (!space) fail(403, "请先和另一半完成配对。");
+  const { run } = store;
+  if (route === "/api/anniversary" && method === "PATCH") {
+    run("UPDATE spaces SET since=? WHERE id=?", dateValue(body.since), space);
+  } else if (route === "/api/mood" && method === "PATCH") {
+    if (!["想你", "开心", "平静", "抱抱", "想见面", ""].includes(body.mood)) fail(400, "请选择心情。");
+    run("UPDATE users SET mood=? WHERE id=?", body.mood, user.id);
+  } else if (method === "POST" && /^\/api\/(dailies|messages|wishes)$/.test(route)) {
+    const kind = route.slice(5);
+    const image = kind === "dailies" ? imageValue(body.image, 4 * 1024 * 1024) : "";
+    const content = text(body.content, { dailies: 500, messages: 300, wishes: 100 }[kind], !!image);
+    const id = randomUUID();
+    store.transaction(() => {
+      run(`INSERT INTO entries(id,space_id,author,kind,content,image,created_at) VALUES(?,?,?,?,?,?,?)`,
+        id, space, user.id, kind, content, image, Date.now());
+      if (kind === "wishes") {
+        run("INSERT INTO plans(entry_id,category,due) VALUES(?,?,?)", id, ...planFields(body));
+      } else if (kind === "messages" && body.answerDay !== undefined) {
+        const prompt = store.questionFor(space);
+        if (prompt.day !== body.answerDay) fail(409, "今天的问题更新了，请刷新后再回答。");
+        const result = run(`INSERT INTO answers VALUES(?,?,?,?,?) ON CONFLICT(space_id,author,day) DO NOTHING`,
+          id, space, user.id, prompt.day, prompt.question);
+        if (!result.changes) fail(409, "今天已经回答过了，去信箱看看吧。");
+      }
+    });
+    if (kind === "messages") mail.notify(user);
+    return 201;
+  } else if (route === "/api/star" && method === "PATCH") {
+    const id = text(body.id, 40);
+    if (typeof body.starred !== "boolean") fail(400, "收藏状态无效。");
+    const item = store.one("SELECT id FROM entries WHERE id=? AND space_id=? AND kind IN ('messages','dailies')", id, space);
+    if (!item) fail(404, "内容不存在。");
+    if (body.starred) run("INSERT OR IGNORE INTO stars VALUES(?,?)", user.id, id);
+    else run("DELETE FROM stars WHERE user_id=? AND entry_id=?", user.id, id);
+  } else if (route === "/api/reports" && method === "POST") {
+    const id = text(body.id, 40);
+    const record = store.one(`SELECT id FROM entries WHERE space_id=? AND id=? AND kind IN ('dailies','messages')`, space, id);
+    if (!record) fail(404, "内容不存在。");
+    run("INSERT OR IGNORE INTO reports VALUES(?,?,?)", id, user.id, Date.now());
+  } else if (/^\/api\/wishes\/[a-f0-9-]+$/.test(route) && ["PATCH","DELETE"].includes(method)) {
+    const id = route.split("/").pop();
+    store.transaction(() => {
+      const item = store.one("SELECT completed FROM entries WHERE id=? AND space_id=? AND kind='wishes'", id, space);
+      if (!item) fail(404, "心愿不存在。");
+      if (method === "DELETE") {
+        run("DELETE FROM entries WHERE id=? AND space_id=?", id, space);
+      } else if (typeof body.completed === "boolean") {
+        if (item.completed === Number(body.completed)) return;
+        run("UPDATE entries SET completed=? WHERE id=? AND space_id=?", Number(body.completed), id, space);
+        run(`INSERT INTO plans VALUES(?,'日常','',?) ON CONFLICT(entry_id) DO UPDATE SET finished=excluded.finished`,
+          id, body.completed ? Date.now() : null);
+      } else {
+        run("UPDATE entries SET content=? WHERE id=? AND space_id=?", text(body.content,100), id, space);
+        run(`INSERT INTO plans(entry_id,category,due) VALUES(?,?,?) ON CONFLICT(entry_id)
+          DO UPDATE SET category=excluded.category,due=excluded.due`, id, ...planFields(body));
+      }
+    });
+  } else if (method === "DELETE" && /^\/api\/(dailies|messages)\//.test(route)) {
+    fail(403, "仅平台管理员可以处理已反馈的内容。");
+  } else fail(404, "未找到请求的内容。");
+  return 200;
+}
+
+function createApi(store, config, sendMail, waitUntil) {
+  const auth = accounts(store, config);
+  const mail = notifications(config, store, sendMail, waitUntil);
+  const attempts = new Map();
+  function throttle(key, limit) {
+    const now = Date.now();
+    let current = attempts.get(key);
+    if (!current || current.until < now) {
+      for (const [k, item] of attempts) if (item.until < now) attempts.delete(k);
+      current = { count: 0, until: now + 60000 };
+      attempts.set(key, current);
+    }
+    if (++current.count > limit) fail(429, "操作太频繁，请稍后再试。");
+  }
+
+  async function api(req, res, route, ip) {
+    const method = req.method;
+    if (method !== "GET") {
+      const origin = req.headers.origin;
+      if (req.headers["sec-fetch-site"] === "cross-site" ||
+          (origin && ![`http://${req.headers.host}`, `https://${req.headers.host}`, config.SITE_URL].includes(origin))) {
+        fail(403, "请从本站提交。");
+      }
+    }
+    const entering = method === "POST" && ["/api/register", "/api/login"].includes(route);
+    if (entering) throttle(ip + route, route === "/api/register" ? 12 : 40);
+    if (!entering && route !== "/api/logout" && !auth.current(req)) fail(401, "请先登录。");
+    const payload = await bodyOf(req, ["/api/dailies", "/api/profile"].includes(route) ? 6 * 1024 * 1024 : 16384);
+    const user = entering ? await auth.enter(req, res, payload, route === "/api/register") : auth.current(req);
+    // The session owns the identity. A stale tab must not write under a different account.
+    const expected = req.headers["x-encounter-user"];
+    if (!entering && expected && user && expected !== (user.admin ? "admin" : user.id)) {
+      fail(412, "当前账号已切换，请刷新页面。");
+    }
+    if (method === "POST" && route === "/api/logout") {
+      auth.logout(req, res);
+      return json(res, 200, { ok: true });
+    }
+    if (!user) fail(401, "请重新登录。");
+    const reading = method === "GET" && route === "/api/state";
+    const media = route.match(/^\/api\/(avatars|photos)\/([a-f0-9-]+)$/);
+    if (method === "GET" && media) {
+      const image = store.picture(user, media[1], media[2]);
+      res.set("Content-Type", image.slice(5, image.indexOf(";")));
+      return new Response(Buffer.from(image.slice(image.indexOf(",") + 1), "base64"), { headers: res });
+    }
+
+    if (user.admin) {
+      if (!entering && !reading) {
+        const target = route.match(/^\/api\/admin\/(users|reports)\/([a-f0-9-]+)$/);
+        if (!target || method !== "PATCH") fail(403, "管理员没有双人空间。");
+        if (target[1] === "users") {
+          if (typeof payload.disabled !== "boolean") fail(400, "请选择用户状态。");
+          store.setDisabled(target[2], payload.disabled);
+        } else store.moderate(target[2], payload.decision);
+      }
+      return json(res, 200, store.overview());
+    }
+
+    let status = entering && route === "/api/register" ? 201 : 200;
+    if (!entering && !reading) {
+      if (route.startsWith("/api/admin/")) fail(403, "需要平台管理权限。");
+      if (route === "/api/invites" && method === "POST") {
+        throttle("invite:" + user.id, 15);
+        store.invite(user.id);
+      } else if (route === "/api/join" && method === "POST") {
+        throttle("join:" + user.id, 12);
+        const code = text(payload.code, 40).toUpperCase().replace(/[\s-]/g, "");
+        store.join(user.id, code);
+      } else if (route === "/api/profile" && method === "PATCH") {
+        updateProfile(store, user, payload);
+      } else if (route === "/api/email" && method === "POST") {
+        throttle("mail:" + user.id, 10);
+        await mail.verify(user.id, payload.email, payload.code);
+      } else if (route === "/api/email" && method === "DELETE") {
+        mail.disable(user.id);
+      } else {
+        if (route === "/api/messages") throttle("message:" + user.id, 20);
+        status = writeSpace(store, mail, user, route, method, payload);
+      }
+    }
+    return json(res, status, { ...store.state(user.id), mailEnabled: !!mail.enabled });
+  }
+
+  return async function handle(req, route, ip) {
+    const headers = new Headers({
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Cross-Origin-Resource-Policy": "same-origin",
+    });
+    try {
+      return await api(req, headers, route, ip);
+    } catch (error) {
+      if (!error.status) console.error("请求失败", error.code || error.name);
+      return json(headers, error.status || 500, { error: error.status ? error.message : "服务暂时不可用。" });
+    }
+  };
+}
+
+module.exports = { createApi };

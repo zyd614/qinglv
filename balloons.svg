@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 470 220">
+<defs>
+ <linearGradient id="red" x2=".3" y2=".9"><stop stop-color="#ffb18b"/><stop offset="1" stop-color="#d65866"/></linearGradient>
+ <linearGradient id="cream" x2="0" y2="1"><stop stop-color="#fffdf0"/><stop offset="1" stop-color="#ffcc96"/></linearGradient>
+ <path id="cloud" d="M0 30Q0 15 19 16Q26-10 48 8Q78-14 85 16Q103 16 107 30Z" fill="#fffdf9"/>
+ <path id="glint" d="M0-9Q2 0 9 0Q0 2 0 9Q-2 0-9 0Q0-2 0-9" fill="#e4a454"/>
+</defs>
+<circle cx="243" cy="112" r="93" fill="#ffdbb1" opacity=".64"/>
+<use href="#cloud" transform="translate(81 54) scale(.8)"/>
+<use href="#cloud" transform="translate(313 74) scale(1.13)"/>
+<path d="M15 213C102 192 94 133 128 143S149 193 116 175C74 153 224 73 216 158C213 216 344 225 446 137" stroke="#d29789" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="5 7" fill="none"/>
+<g transform="rotate(10 348 136)">
+ <path fill="#6e9db9" d="M339 155Q292 105 326 88Q342 79 358 88Q391 102 348 155Z"/>
+ <path fill="#dbecf0" d="M341 155Q311 106 337 84L346 84Q375 105 346 155Z"/>
+ <path d="M343 155Q333 106 340 84H343Q356 99 345 155Z" fill="#85aec1"/>
+ <path d="M338 157H350L348 169H340Z" fill="#9a6b55"/>
+</g>
+<g transform="rotate(-8 227 100)">
+ <path d="M203 143L213 175M244 143 234 175M218 146 220 173M229 146 227 173" stroke="#905b48" stroke-width="2"/>
+ <path d="M209 144C190 124 150 95 157 62C173-11 278-2 289 62C295 104 251 130 239 144Z" fill="url(#red)"/>
+ <path d="M211 142C170 91 165 35 213 12Q238 8 248 17C294 54 249 119 237 143Z" fill="url(#cream)"/>
+ <path d="M218 144C196 99 205 19 219 11Q226 9 231 12C250 53 232 117 231 144Z" fill="url(#red)"/>
+ <path fill="none" stroke="#9d5154" stroke-width="2" d="M161 92Q175 108 185 99Q202 117 212 104Q226 120 238 105Q252 112 258 98Q275 103 283 87"/>
+ <path d="M209 141H240L237 149H212ZM209 169H239L235 189Q224 192 213 189Z" fill="#a56246"/>
+ <path d="M207 167H241V175H207Z" fill="#d88b5a"/>
+ <path d="M224 81C181 50 215 39 224 56C238 37 260 53 224 81" fill="#c54f59" stroke="#fff2dd" stroke-width="3"/>
+</g>
+<use href="#cloud" transform="translate(94 131) scale(.93)"/><use href="#cloud" transform="translate(260 148) scale(.75)"/>
+<use href="#glint" x="123" y="111"/><use href="#glint" x="326" y="40"/><use href="#glint" x="392" y="135"/><use href="#glint" x="175" y="27"/>
+</svg>

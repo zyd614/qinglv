@@ -7,7 +7,9 @@
   <title>相遇 · 两个人的生活手记</title>
   <link rel="icon" href="/mark.svg">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/journal.css">
   <script defer src="/lucide.js"></script>
+  <script defer src="/journal.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
@@ -125,6 +127,16 @@
     </main>
   </div>
 
+  <dialog id="viewer" aria-label="查看照片">
+    <button id="exitPhoto" class="icon" aria-label="关闭照片"><i data-lucide="x"></i></button>
+    <img id="fullPhoto" alt="日常照片">
+    <div class="photo-controls">
+      <button class="icon" id="previousPhoto" aria-label="上一张"><i data-lucide="chevron-left"></i></button>
+      <span id="photoNumber" aria-live="polite"></span>
+      <button class="icon" id="nextPhoto" aria-label="下一张"><i data-lucide="chevron-right"></i></button>
+    </div>
+    <p id="photoText"></p>
+  </dialog>
   <dialog id="modal" aria-labelledby="modalTitle">
     <div class="section-head"><h2 id="modalTitle"></h2><button class="icon" id="close" aria-label="关闭"><i data-lucide="x"></i></button></div>
     <form id="editor" method="dialog">

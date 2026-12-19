@@ -160,3 +160,83 @@ test("平台只接收被反馈的内容，管理员可审核、停用账号和�
   await admin.patch("admin/users/"+user.id,{disabled:false});
   assert.equal((await a.post("login",{username:"用户甲",password})).messages.length,1);
 });
+
+test("今日一问按北京时间更新，同一人每天只回答一次，星标仅自己可见", async t => {
+  const { today } = require("./questions");
+  const make = await site(t);
+  const a = make(), b = make(), c = make(), d = make();
+  await Promise.all([a.signup("甲甲"), b.signup("乙乙"), c.signup("丙丙"), d.signup("丁丁")]);
+  const paired = await b.post("join",{code:(await a.post("invites")).invite.code});
+  await c.post("join",{code:(await d.post("invites")).invite.code});
+  assert.equal(today(paired.space, Date.parse("2026-12-18T15:59:59Z")).day,"2026-12-18");
+  assert.equal(today(paired.space, Date.parse("2026-12-18T16:00:00Z")).day,"2026-12-19");
+  const {day,question} = paired.prompt;
+  assert.equal((await a.get()).prompt.question,question);
+  await b.post("messages",{answerDay:"2000-01-01",content:"已过期"},409);
+  const { messages } = await b.post("messages",{answerDay:day,content:"我的回答"},201);
+  assert.equal(messages[0].question,question);
+  await b.post("messages",{answerDay:day,content:"重复作答"},409);
+  await a.post("messages",{answerDay:day,content:"另一份回答"},201);
+  const id = messages[0].id;
+  await a.patch("star",{id,starred:true});
+  assert.ok((await a.get()).messages.find(m=>m.id===id).starred);
+  assert.ok(!(await b.get()).messages.find(m=>m.id===id).starred);
+  assert.equal((await a.get()).messages.length,2);
+  assert.equal((await c.get()).messages.length,0);
+  await c.patch("star",{id,starred:true},404);
+  await a.patch("star",{id,starred:false});
+  assert.ok(!(await a.get()).messages.find(m=>m.id===id).starred);
+  const photo = (await b.post("dailies",{content:"相册",image:png},201)).dailies[0];
+  assert.ok((await a.patch("star",{id:photo.id,starred:true})).dailies[0].starred);
+  assert.equal((await b.get()).dailies[0].starred,false);
+});
+
+test("心愿的计划日期、分类、完成时间和编辑权限", async t => {
+  const make = await site(t);
+  const a = make(), b = make(), c = make(), d = make();
+  await Promise.all([a.signup("AA"),b.signup("BB"),c.signup("CC"),d.signup("DD")]);
+  await b.post("join",{code:(await a.post("invites")).invite.code});
+  await c.post("join",{code:(await d.post("invites")).invite.code});
+  await a.post("wishes",{content:"错误日期",due:"2030-02-30"},400);
+  const after = await a.post("wishes",{content:"去海边",category:"旅行",due:"2030-01-03"},201);
+  assert.equal(after.wishes.length,1);
+  const route = "wishes/"+after.wishes[0].id;
+  await c.patch(route,{content:"其他空间",category:"日常"},404);
+  await a.patch(route,{content:"错误分类",category:"unknown"},400);
+  assert.equal((await a.get()).wishes[0].content,"去海边");
+  const result = await b.patch(route,{content:"坐车去海边",category:"约会",due:"2030-05-20"});
+  assert.equal(result.wishes[0].due,"2030-05-20");
+  assert.equal(result.wishes[0].category,"约会");
+  await a.patch(route,{completed:true});
+  const {wishes} = await b.get();
+  assert.ok(wishes[0].finished);
+  assert.equal(wishes[0].category,"约会");
+  assert.equal((await b.patch(route,{completed:false})).wishes[0].finished,null);
+  assert.equal((await a.del(route)).wishes.length,0);
+});
+
+test("邮件验证码在服务重新初始化后仍能验证，消息正文不进入提醒邮件",async t=>{
+  const { notifications } = require("./notifications");
+  const { openStore } = require("./local-sql");
+  const store = openStore(":memory:");
+  t.after(store.close);
+  const inbox = [];
+  const send = async (to, subject, body) => { inbox.push({to,subject,body}); };
+  for (const id of ["aa","bb"]) store.run(
+    "INSERT INTO users(id,username,password_hash,name,gender,avatar,theme,created_at) VALUES(?,?,?,?,?,?,?,?)",
+    id,id,randomUUID(),id,"保密",id,"sage",Date.now());
+  store.invite("aa");
+  store.join("bb",store.state("aa").invite.code);
+  await notifications({},store,send).verify("aa","sample@example.com");
+  const code = inbox[0].body.match(/\d{6}/)[0];
+  const handler = notifications({},store,send);
+  await assert.rejects(handler.verify("aa","other@example.com",code),{status:400});
+  await handler.verify("aa","sample@example.com",code);
+  await assert.rejects(handler.verify("aa","sample@example.com",code),{status:400});
+  handler.notify(store.member("bb"));
+  assert.equal(inbox[1].to,"sample@example.com");
+  assert.equal(inbox[1].body,"你的另一半给你留了一句话，登录相遇查看。");
+  handler.disable("aa");
+  handler.notify(store.member("bb"));
+  assert.equal(inbox.length,2);
+});

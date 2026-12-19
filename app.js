@@ -118,8 +118,8 @@ function render(next) {
 async function refresh() {
   const startingVersion = version;
   const result = await api("state");
-  const draft = $("page").querySelector("textarea, input");
-  if (startingVersion === version && !$("modal").open && !draft?.value) {
+  const draft = $("noteForm")?.querySelector("textarea");
+  if (startingVersion === version && !$("modal").open && !$("viewer").open && !draft?.value) {
     if (state && state.user.id !== result.user.id) return location.reload();
     if (JSON.stringify(result) === JSON.stringify(state)) return;
     const paired = state && !state.space && result.space;
@@ -200,7 +200,7 @@ setInterval(() => {
 }, 5000);
 
 setInterval(() => {
-  if (state?.space && !document.hidden && !$("modal").open && !$("page").contains(document.activeElement)) {
+  if (state?.space && !document.hidden && !$("modal").open && !$("viewer").open && !document.activeElement.matches("textarea, input")) {
     refresh().catch(() => {});
   }
 }, 15000);
@@ -236,103 +236,11 @@ function renderJournal() {
     if (button.dataset.tab === tab) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   }
-  $("page").innerHTML = {home:homePage,dailies:dailyPage,messages:messagePage,wishes:wishPage}[tab]();
-}
-
-function meta(record) {
-  const author = state.profiles[record.author];
-  const label = record.reported ? "已反馈" : "向管理员反馈";
-  return `<div class="meta">${avatar(author)}<div><strong>${escapeText(author.name)}</strong>
-    <time>${time(record.createdAt)}</time></div>
-    <button class="icon" data-report="${record.id}" title="${label}" aria-label="${label}" ${record.reported ? "disabled" : ""}>${icon(record.reported ? "check" : "flag")}</button></div>`;
+  renderBook();
 }
 
 function photo(entry) {
   return entry.image ? `<img loading="lazy" src="${escapeText(entry.image)}" class="photo" alt="日常照片">` : "";
-}
-
-function posts(entries) {
-  if (!entries.length) return `<div class="empty"><img src="/cranes.svg" alt=""><h3>今天，想记住什么？</h3>
-    <p>一张晚霞的照片，一顿好吃的饭，或是一句刚刚想到的话。</p>${action("post","写第一篇日常","feather","soft")}</div>`;
-  return entries.map(entry => `<article class="post">${meta(entry)}
-    ${entry.content ? `<p>${escapeText(entry.content)}</p>` : ""}${photo(entry)}</article>`).join("");
-}
-
-function homePage() {
-  const other = partner();
-  const { user, dailies, wishes, messages } = state;
-  const rows = [user, other].map(person => `<div class="birthday">${avatar(person)}<span>${escapeText(person.name)}</span>
-    <span class="sub">${birthdayText(person.birthday)}</span></div>`).join("");
-  const last = messages[0];
-  const mood = other.mood ? `${escapeText(other.name)} 的心情 · ${escapeText(other.mood)}` : "选一个此刻的心情，让对方看到。";
-  return `<div class="dashboard">
-    <div class="stack">
-      <section class="card">
-        <div class="section-head"><h2>${icon("book-heart")}生活手记</h2>${action("post","发日常","plus")}</div>
-        ${posts(dailies.slice(0,3))}${dailies.length>3 ? tabLink("dailies","查看全部日常") : ""}
-      </section>
-      <section class="card">
-        <div class="section-head"><h2>${icon("sparkles")}一起完成</h2>${tabLink("wishes","全部心愿")}</div>
-        ${wishes.length ? wishRows(wishes.slice(0,3)) : '<p class="sub">先写下一个想和对方一起做的事吧。</p>'}
-      </section>
-    </div>
-    <aside class="stack">
-      <section class="card">
-        <div class="section-head"><h2>${icon("sun")}此刻心情</h2></div>
-        <p class="sub">${mood}</p>
-        <div class="moods">${Object.entries(moods).map(([name,glyph]) =>
-          `<button data-mood="${name}" aria-pressed="${user.mood===name}">${icon(glyph)}${name}</button>`).join("")}</div>
-        <p class="sub">${user.mood ? "我的心情 · " + escapeText(user.mood) : "你的心情会显示在对方的首页。"}</p>
-      </section>
-      <section class="card">
-        <div class="section-head"><h2>${icon("mail")}两人信箱</h2>${tabLink("messages","写留言")}</div>
-        <p class="sub">${last ? escapeText(state.profiles[last.author].name) + " · " + time(last.createdAt) : "还没有留言，给另一半留个惊喜吧。"}</p>
-        ${last ? `<p class="excerpt">${escapeText(last.content)}</p>` : ""}
-      </section>
-      <section class="card">
-        <div class="section-head"><h2>${icon("cake")}生日提醒</h2>${action("profile","设置","pencil","link")}</div>
-        ${rows}
-      </section>
-    </aside>
-  </div>`;
-}
-
-function dailyPage() {
-  return `<div class="stream">
-    <div class="section-head"><div><h1>我们的日常</h1><p class="sub">写下了 ${state.dailies.length} 篇手记</p></div>
-    ${action("post","发日常","plus")}</div>
-    <section class="card">${posts(state.dailies)}</section></div>`;
-}
-
-function messagePage() {
-  const notes = state.messages.map(note => `<article class="note ${note.author === state.user.id ? "mine" : ""}">
-      ${meta(note)}<p class="bubble">${escapeText(note.content)}</p></article>`).join("");
-  return `<div class="stream">
-    <div class="section-head"><div><h1>两人信箱</h1><p class="sub">写几句话，留给 ${escapeText(partner().name)}。</p></div>
-      ${action("mail",state.user.email ? "邮件提醒已开启" : "邮件提醒","bell","soft")}</div>
-    <section class="card">
-      <form id="noteForm"><textarea name="content" aria-label="留言" placeholder="今天想对你说……" maxlength="300" required></textarea>
-        <div class="row-buttons"><span class="sub">对方进入信箱就能看到</span><button class="primary">${icon("send")}发送留言</button></div>
-      </form>
-      ${notes || `<div class="empty">${icon("mail-open")}<h3>这里等着你们的第一封信</h3></div>`}
-    </section></div>`;
-}
-
-function wishRows(items) {
-  return items.map(item => `<div class="wish ${item.completed?"done":""}">
-    <button class="check" data-toggle="${item.id}" aria-pressed="${item.completed}" aria-label="${item.completed?"撤销完成":"标为完成"}">${item.completed?icon("check"):""}</button>
-    <p>${escapeText(item.content)}</p><button class="icon" data-remove="${item.id}" aria-label="删除心愿">${icon("x")}</button></div>`).join("");
-}
-
-function wishPage() {
-  const completed = state.wishes.filter(w => w.completed).length;
-  return `<div class="stream">
-    <div class="section-head"><div><h1>我们的心愿</h1><p class="sub">已完成 ${completed} / ${state.wishes.length} 个心愿</p></div></div>
-    <section class="card">
-      <form class="row" id="wishForm"><input name="content" maxlength="100" aria-label="心愿" placeholder="想和你一起……" required>
-        <button class="primary">${icon("plus")}添加</button></form>
-      ${wishRows(state.wishes) || `<div class="empty">${icon("sparkles")}<h3>把想做的事写下来</h3><p>看一次日出，去一座没有去过的城市。</p></div>`}
-    </section></div>`;
 }
 
 function renderAdmin() {
@@ -368,6 +276,7 @@ $("search").oninput = showPeople;
 
 function openEditor(title, fields, label, action) {
   if ($("modal").open) $("modal").close();
+  $("modal").removeAttribute("data-kind");
   $("fields").innerHTML = fields;
   $("modalTitle").textContent = title;
   $("modalError").textContent = "";
@@ -403,19 +312,40 @@ function radio(name, values, current, title) {
 }
 
 function watchFile() {
-  $("upload").onchange = event => {
+  const input = $("upload");
+  const preview = $("filePreview");
+  const remove = $("removeFile");
+  const photoMode = !$("profileName");
+  const update = () => {
     if (previewURL) URL.revokeObjectURL(previewURL);
-    const file = event.target.files[0];
-    $("filePreview").hidden = !file;
-    if (file) {
-      previewURL = URL.createObjectURL(file);
-      $("filePreview").src = previewURL;
-    }
+    const file = input.files[0];
+    previewURL = file ? URL.createObjectURL(file) : null;
+    const src = previewURL || (!photoMode && !$("clearAvatar").value && state.user.image);
+    preview.hidden = !src;
+    remove.hidden = !src;
+    if (src) preview.src = src;
+    if (photoMode) $("selectPhoto").hidden = !!src;
+    else $("avatarFallback").hidden = !!src;
   };
+  input.onchange = update;
+  remove.onclick = () => {
+    if (!photoMode) $("clearAvatar").value = "yes";
+    input.value = "";
+    update();
+  };
+  if (!photoMode) {
+    $("profileAvatar").oninput = event => {
+      $("avatarFallback").textContent = event.target.value || Array.from($("profileName").value)[0] || "♡";
+    };
+  } else {
+    $("dailyInput").oninput = event => {
+      $("dailyCount").textContent = event.target.value.length + " / 500";
+    }
+  }
+  update();
 }
 
-const upload = `<input id="upload" type="file" name="image" accept="image/jpeg,image/png,image/webp">
-  <img alt="预览" class="preview" id="filePreview" hidden>`;
+const upload = '<input class="visually-hidden" id="upload" type="file" name="image" accept="image/jpeg,image/png,image/webp">';
 
 async function prepareImage(file, longestSide) {
   if (!file?.size) return undefined;
@@ -434,14 +364,19 @@ async function prepareImage(file, longestSide) {
 
 function editProfile() {
   const user = state.user;
-  openEditor("个人设置", `<div class="meta">${avatar(user)}<div>登录账号 · ${escapeText(user.username)}</div></div>
-    <label for="profileName">昵称</label><input id="profileName" name="name" value="${escapeText(user.name)}" maxlength="20" required>
+  openEditor("个人设置", `<div class="identity-editor">
+    <div class="avatar ${user.theme}"><span id="avatarFallback">${escapeText(user.avatar)}</span><img id="filePreview" alt="头像预览" hidden></div>
+    <div><b>${escapeText(user.username)}</b>
+      <div class="quick">${upload}<label class="link" for="upload">${icon("camera")}更换头像</label>
+      <input id="clearAvatar" name="clear" type="hidden" value="">
+      <button type="button" class="link" id="removeFile">移除</button></div></div></div>
+    <div class="name-fields">
+    <div><label for="profileName">昵称</label><input id="profileName" name="name" value="${escapeText(user.name)}" maxlength="20" required></div>
+    <div><label for="profileAvatar">头像文字</label><input id="profileAvatar" name="avatar" maxlength="4" value="${escapeText(user.avatar)}"></div>
+    </div>
     ${radio("gender",Object.fromEntries(genders.map(g=>[g,g])),user.gender,"性别")}
     <p class="sub">修改性别会应用对应的默认配色，仍可单独调整主题。</p>
     <label for="birthday">生日</label><input name="birthday" type="date" id="birthday" value="${user.birthday}" max="${localToday()}">
-    <label for="profileAvatar">头像文字</label><input id="profileAvatar" name="avatar" maxlength="4" value="${escapeText(user.avatar)}">
-    <label for="upload">更换头像图片</label>${upload}
-    ${user.image ? '<label><input name="clear" type="checkbox"> 移除图片，显示头像文字</label>' : ""}
     <div class="row-buttons">${action("mail","邮箱与提醒","bell","link")}</div>`,
     "保存资料", async data => {
       const image = await prepareImage(data.image, 440);
@@ -468,11 +403,17 @@ function editSince() {
 }
 
 function compose() {
-  openEditor("记录日常", `<textarea name="content" id="dailyInput" aria-label="日常内容" maxlength="500" rows="5"
-    placeholder="今天有什么想和对方分享？"></textarea><label for="upload">添加照片</label>${upload}`,
+  openEditor("记录日常", `<div class="compose-note"><textarea name="content" id="dailyInput" aria-label="日常内容" maxlength="500" rows="4"
+    placeholder="今天有什么想和对方分享？"></textarea><small id="dailyCount">0 / 500</small></div>
+    <div class="photo-zone">${upload}
+      <label id="selectPhoto" for="upload"><img src="/camera.svg" alt="">添加一张照片</label>
+      <img class="preview" id="filePreview" hidden alt="照片预览">
+      <button type="button" class="icon" aria-label="移除照片" id="removeFile" hidden>${icon("x")}</button>
+    </div>`,
     "发布日常", async data => {
       data.image = await prepareImage(data.image, 1920);
       if (!data.content.trim() && !data.image) throw new Error("写几句话或添加一张照片吧。");
+      resetDailyFilters();
       await change("dailies","POST",data);
       toast("已记在你们的手记里。");
     });
@@ -513,6 +454,7 @@ $("logoutButton").onclick = () => busy($("logoutButton"), async () => {
 function navigate(target) {
   if (!state?.space) return;
   tab = target;
+  journalUI.newPage = true;
   renderJournal();
   icons();
   window.scrollTo(0,0);
@@ -524,6 +466,7 @@ document.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button || !state) return;
   const data = button.dataset;
+  if (handleJournalClick(button, event)) return;
   if (data.tab) return navigate(data.tab);
   if (data.action) {
     event.preventDefault();
@@ -554,21 +497,20 @@ document.addEventListener("click", event => {
   }
 });
 
-$("page").onsubmit = event => {
-  event.preventDefault();
-  const form = event.target;
-  const content = new FormData(form).get("content").trim();
-  if (!content) return toast("请填写内容。");
-  const message = form.id === "noteForm";
-  busy(form.querySelector("button"), async () => {
-    await change(message ? "messages" : "wishes","POST",{content});
-    toast(message ? "留言已送达信箱。" : "已加入心愿单。");
-  });
+$("page").onsubmit = sendNote;
+$("page").addEventListener("input", journalInput);
+$("page").addEventListener("keydown", journalKeys);
+$("exitPhoto").onclick = () => $("viewer").close();
+$("previousPhoto").onclick = () => stepPhoto(-1);
+$("nextPhoto").onclick = () => stepPhoto(1);
+$("viewer").onkeydown = event => {
+  if (event.key === "ArrowLeft") stepPhoto(-1);
+  if (event.key === "ArrowRight") stepPhoto(1);
 };
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden || !state || $("modal").open) return;
-  const draft = $("page").querySelector("textarea, input");
+  const draft = $("noteForm")?.querySelector("textarea");
   if (!draft?.value) refresh().catch(()=>{});
 });
 icons();

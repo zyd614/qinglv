@@ -1,0 +1,2 @@
+# Set a unique password for the platform administrator during deployment.
+ADMIN_PASSWORD=

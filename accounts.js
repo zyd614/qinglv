@@ -39,7 +39,7 @@ function accounts(store, config) {
   function logout(req, res) {
     const digest = sessionId(req);
     if (digest) run("DELETE FROM sessions WHERE digest=?", digest);
-    res.setHeader("Set-Cookie", cookie("", 0));
+    res.set("Set-Cookie", cookie("", 0));
   }
 
   async function register(body) {
@@ -86,7 +86,7 @@ function accounts(store, config) {
     run("DELETE FROM sessions WHERE expires<=?", Date.now());
     run("INSERT INTO sessions VALUES(?,?,?,?)", hash(token), userId, userId ? null : adminKey,
       Date.now() + SESSION_AGE * 1000);
-    res.setHeader("Set-Cookie", cookie(token, SESSION_AGE));
+    res.set("Set-Cookie", cookie(token, SESSION_AGE));
     return userId ? store.member(userId) : { admin: true };
   }
   return { enter, current, logout };

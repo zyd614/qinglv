@@ -168,56 +168,21 @@ body[data-theme=ocean] .hero:after {filter:hue-rotate(206deg) saturate(.72);}
 .couple-name {gap:8px;font-weight:600;font-size:17px;min-width:0;}
 .couple-name span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:min(14vw,155px);}
 .couple-name svg {width:16px;color:var(--accent);fill:currentColor;}
-.dashboard {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(305px,1fr);gap:24px;align-items:start;}
-.stack {display:grid;min-width:0;gap:22px;}
-.stream {max-width:810px;margin:6px auto;}
-.stream>.section-head {margin-bottom:26px;}
-.stream .sub {font-size:14px;margin-top:6px;}
-.eyeline {font-weight:600;margin-bottom:13px;}
+ .eyeline {font-weight:600;margin-bottom:13px;}
 .meta {gap:11px;min-width:0;}
 .meta strong {color:var(--ink);font-size:15px;line-height:1.3;overflow-wrap:anywhere;}
 .meta time {display:block;font-size:12px;line-height:1.6;}
-.meta button {margin-left:auto;}
-.meta .icon {height:32px;width:32px;}
-.meta .icon svg {width:16px;}
-.post {padding:22px 0;border-top:1px solid var(--line);}
-.post:last-child,.report:last-child {padding-bottom:0;}
-.post>p,.report p {margin:14px 0 0;font-size:16px;line-height:1.8;white-space:pre-wrap;}
-.photo {display:block;margin-top:14px;max-width:100%;width:100%;max-height:470px;
-  border-radius:calc(var(--radius) * .68);object-fit:contain;background:var(--wash);}
-.empty {text-align:center;padding:35px 10px;border-top:1px solid var(--line);}
-.empty img {display:block;width:155px;margin:9px auto 24px;}
+.report p {margin:14px 0 0;font-size:16px;line-height:1.8;white-space:pre-wrap;}
+.photo {display:block;margin-top:14px;width:100%;max-height:470px;border-radius:15px;object-fit:contain;background:var(--wash);}
+.empty {padding:32px 18px;text-align:center;}
+.empty img {display:block;width:min(80%,198px);margin:0 auto 16px;}
 .empty p {margin:10px auto 20px;max-width:310px;color:var(--muted);font-size:14px;}
-.empty>svg {width:36px;height:36px;color:var(--accent);margin-bottom:10px;}
-.moods {display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:17px 0 12px;}
-.moods button {flex-direction:column;font-size:13px;min-height:65px;border:1px solid var(--line);border-radius:12px;color:var(--copy);gap:4px;}
-.moods button[aria-pressed=true],.moods button:hover {color:var(--accent);border-color:var(--accent);background:var(--wash);}
-.moods button[aria-pressed=true] svg {fill:var(--tint);}
-.birthday,.wish,.person {display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--line);}
-.birthday:last-child,.wish:last-child,.person:last-child {padding-bottom:0;}
-.birthday span:not(.avatar),.person>div,.wish p {min-width:0;overflow-wrap:anywhere;flex:1;}
-.birthday .sub {white-space:nowrap;flex:none!important;}
-.birthday .avatar {width:31px;height:31px;font-size:14px;}
-.wish .check {width:25px;height:25px;border:1px solid var(--line);border-radius:50%;flex:none;}
-.wish .check svg {width:16px;}
-.done .check {background:var(--accent);border-color:var(--accent);color:white;}
-.done p {text-decoration:line-through;color:var(--muted);}
-.wish .icon {width:30px;height:30px;}
-.wish .icon svg {width:16px;}
-.row {gap:9px;}
+.person {display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--line);}
+.person>div {min-width:0;overflow-wrap:anywhere;flex:1;}
+.row,.row-buttons {gap:10px;justify-content:space-between;}
+.row-buttons {flex-wrap:wrap;}
 .row input {flex:1;}
 .row button {min-height:49px;}
-#wishForm {margin-bottom:20px;}
-.excerpt {display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:6px;}
-.note {display:flex;flex-direction:column;min-width:0;gap:8px;align-items:flex-start;margin:18px 0;}
-.note.mine {align-items:flex-end;}
-.note .meta {max-width:100%;}
-.note.mine .meta {flex-direction:row-reverse;}
-.bubble {max-width:88%;border-radius:3px 16px 16px 16px;padding:12px 18px;white-space:pre-wrap;background:var(--bg);line-height:1.8;}
-.mine .bubble {background:var(--tint);border-radius:16px 3px 16px 16px;}
-#noteForm {margin-bottom:24px;padding-bottom:18px;border-bottom:1px solid var(--line);}
-#noteForm textarea {background:var(--wash);margin-bottom:11px;}
-.row-buttons {gap:12px;justify-content:space-between;flex-wrap:wrap;}
 footer {text-align:center;letter-spacing:.22em;font-size:10px;margin-top:36px;}
 .admin .card,.metrics {margin-bottom:22px;}
 .admin h1 {margin-top:10px;}
@@ -256,8 +221,6 @@ dialog .row-buttons {margin-top:12px;}
   nav {gap:2px;}
   nav button {padding:9px;}
   .tools {gap:3px;}
-  .dashboard {gap:16px;grid-template-columns:minmax(0,1.3fr) minmax(276px,1fr);}
-  .stack {gap:16px;}
   .pair-grid {gap:18px;}
   .auth-shell {grid-template-columns:minmax(0,1fr) minmax(388px,1fr);}
   .sign-in {padding-inline:32px;}
@@ -304,8 +267,6 @@ dialog .row-buttons {margin-top:12px;}
   .card {padding:18px;}
   .section-head h2 {font-size:20px;gap:7px;}
   .section-head .primary {font-size:13px;padding:9px 12px;min-height:39px;}
-  .empty {padding:22px 4px 11px;}
-  .post>p,.bubble {font-size:15px;}
   .metrics {gap:7px;}
   .metric {padding:13px;font-size:13px;}
   .metric strong {font-size:27px;}
@@ -330,5 +291,4 @@ dialog .row-buttons {margin-top:12px;}
   .gender span {padding:6px;}
   .colors b {height:19px;width:19px;}
   .row-buttons {gap:8px;}
-  .moods button {font-size:12px;}
 }

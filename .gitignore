@@ -1,5 +1,11 @@
 node_modules/
 .env
+.env.local
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.wrangler/
+dist/
 data/*.sqlite*
 data/uploads/
 data/space.json

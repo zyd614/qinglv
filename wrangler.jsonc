@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "xiangyu-journal",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "build": { "command": "node build-assets.js", "watch_dir": ["app.js", "index.html", "journal.js", "styles.css", "journal.css"] },
+  "assets": { "directory": "./dist/public", "run_worker_first": ["/api/*"] },
+  "durable_objects": {
+    "bindings": [{ "name": "JOURNAL", "class_name": "JournalDatabase" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["JournalDatabase"] }],
+  "vars": { "ADMIN_USERNAME": "admin" }
+}
