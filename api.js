@@ -1,5 +1,6 @@
 const { randomUUID } = require("node:crypto");
-const { accounts, genders, defaults } = require("./accounts");
+const { accounts, genders, defaults, normalize } = require("./accounts");
+const { operations } = require("./operations");
 const { notifications } = require("./notifications");
 const { fail } = require("./database");
 
@@ -147,6 +148,7 @@ function writeSpace(store, mail, user, route, method, body) {
 function createApi(store, config, sendMail, waitUntil) {
   const auth = accounts(store, config);
   const mail = notifications(config, store, sendMail, waitUntil);
+  const ops = operations(store,{mail,auth,text,imageValue,dateValue,storage:store.storage});
   const attempts = new Map();
   function throttle(key, limit) {
     const now = Date.now();
@@ -161,6 +163,13 @@ function createApi(store, config, sendMail, waitUntil) {
 
   async function api(req, res, route, ip) {
     const method = req.method;
+    if (method==="GET" && route==="/api/site") return json(res,200,ops.settings());
+    if (method==="GET" && /^\/api\/branding\/(logo|cover)$/.test(route)) {
+      const image=store.one("SELECT data FROM identity_images WHERE kind=?",route.split("/").pop())?.data;
+      if (!image) fail(404,"图片不存在。");
+      res.set("Content-Type",image.slice(5,image.indexOf(";")));
+      return new Response(Buffer.from(image.split(",")[1],"base64"),{headers:res});
+    }
     if (method !== "GET") {
       const origin = req.headers.origin;
       if (req.headers["sec-fetch-site"] === "cross-site" ||
@@ -169,10 +178,32 @@ function createApi(store, config, sendMail, waitUntil) {
       }
     }
     const entering = method === "POST" && ["/api/register", "/api/login"].includes(route);
+    if (route==="/api/recover" && method==="POST") {
+      throttle("recover:"+ip,10);
+      const account=await auth.recover(await bodyOf(req,16384));
+      ops.log("security",account,"重设密码");
+      return json(res,200,{ok:true});
+    }
     if (entering) throttle(ip + route, route === "/api/register" ? 12 : 40);
     if (!entering && route !== "/api/logout" && !auth.current(req)) fail(401, "请先登录。");
-    const payload = await bodyOf(req, ["/api/dailies", "/api/profile"].includes(route) ? 6 * 1024 * 1024 : 16384);
-    const user = entering ? await auth.enter(req, res, payload, route === "/api/register") : auth.current(req);
+    const payload = await bodyOf(req, ["/api/dailies", "/api/profile","/api/admin/settings"].includes(route) ? 6 * 1024 * 1024 : 16384);
+    const settings=ops.settings();
+    if (route==="/api/register" && (!settings.registration || settings.maintenance)) fail(403,"暂未开放注册。");
+    let user;
+    if (entering) {
+      const signup=route==="/api/register";
+      try {
+        user=await auth.enter(req,res,payload,signup,settings.theme==="auto"?null:settings.theme);
+      } catch (error) {
+        if (!signup && [401,403].includes(error.status)) {
+          const name=normalize(payload.username);
+          const known=name===auth.adminName || store.one("SELECT 1 FROM users WHERE username=?",name);
+          ops.log("security",known?name:"未知账号","登录失败");
+        }
+        throw error;
+      }
+      ops.log("login",user.admin?auth.adminName:user.username,signup?"注册并登录":"登录成功");
+    } else user=auth.current(req);
     // The session owns the identity. A stale tab must not write under a different account.
     const expected = req.headers["x-encounter-user"];
     if (!entering && expected && user && expected !== (user.admin ? "admin" : user.id)) {
@@ -183,32 +214,38 @@ function createApi(store, config, sendMail, waitUntil) {
       return json(res, 200, { ok: true });
     }
     if (!user) fail(401, "请重新登录。");
+    const expectedSpace=req.headers["x-encounter-space"];
+    if (!entering && expectedSpace && expectedSpace!==user.space_id) fail(412,"配对已变更，请刷新页面。");
+    if (settings.maintenance && !user.admin && !user.tier) {
+      auth.logout(req,res);
+      fail(401,"站点正在维护，请稍后再试。");
+    }
     const reading = method === "GET" && route === "/api/state";
     const media = route.match(/^\/api\/(avatars|photos)\/([a-f0-9-]+)$/);
     if (method === "GET" && media) {
-      const image = store.picture(user, media[1], media[2]);
+      const staffReport=user.tier && media[1]==="photos" && store.one("SELECT 1 FROM reports WHERE entry_id=?",media[2]);
+      const image = store.picture(staffReport ? {admin:true} : user, media[1], media[2]);
       res.set("Content-Type", image.slice(5, image.indexOf(";")));
       return new Response(Buffer.from(image.slice(image.indexOf(",") + 1), "base64"), { headers: res });
     }
 
-    if (user.admin) {
-      if (!entering && !reading) {
-        const target = route.match(/^\/api\/admin\/(users|reports)\/([a-f0-9-]+)$/);
-        if (!target || method !== "PATCH") fail(403, "管理员没有双人空间。");
-        if (target[1] === "users") {
-          if (typeof payload.disabled !== "boolean") fail(400, "请选择用户状态。");
-          store.setDisabled(target[2], payload.disabled);
-        } else store.moderate(target[2], payload.decision);
+    if (user.admin || route.startsWith("/api/admin/")) {
+      if (!user.admin && !user.tier) fail(403,"需要后台管理权限。");
+      if (!reading && !entering && !(method==="GET" && route==="/api/admin/state")) {
+        await ops.adminAction(user,route,method,payload);
       }
-      return json(res, 200, store.overview());
+      return json(res,200,ops.adminState(user));
     }
 
+    ops.track(user);
     let status = entering && route === "/api/register" ? 201 : 200;
     if (!entering && !reading) {
-      if (route.startsWith("/api/admin/")) fail(403, "需要平台管理权限。");
-      if (route === "/api/invites" && method === "POST") {
+      if (["/api/separation","/api/ranking","/api/tickets"].includes(route) && method==="POST") {
+        throttle(route+user.id,10);
+        ops.memberAction(user,route,payload);
+      } else if (route === "/api/invites" && method === "POST") {
         throttle("invite:" + user.id, 15);
-        store.invite(user.id);
+        store.invite(user.id,settings.inviteHours);
       } else if (route === "/api/join" && method === "POST") {
         throttle("join:" + user.id, 12);
         const code = text(payload.code, 40).toUpperCase().replace(/[\s-]/g, "");
@@ -216,16 +253,17 @@ function createApi(store, config, sendMail, waitUntil) {
       } else if (route === "/api/profile" && method === "PATCH") {
         updateProfile(store, user, payload);
       } else if (route === "/api/email" && method === "POST") {
+        if (!settings.mail) fail(409,"邮件提醒暂时关闭。");
         throttle("mail:" + user.id, 10);
         await mail.verify(user.id, payload.email, payload.code);
       } else if (route === "/api/email" && method === "DELETE") {
         mail.disable(user.id);
       } else {
         if (route === "/api/messages") throttle("message:" + user.id, 20);
-        status = writeSpace(store, mail, user, route, method, payload);
+        status = writeSpace(store, settings.mail ? mail : {notify(){}}, user, route, method, payload);
       }
     }
-    return json(res, status, { ...store.state(user.id), mailEnabled: !!mail.enabled });
+    return json(res, status, ops.memberState(user));
   }
 
   return async function handle(req, route, ip) {

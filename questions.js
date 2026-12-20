@@ -34,11 +34,11 @@ const prompts = [
   "今年剩下的日子里，你最想和我实现哪个心愿？",
 ];
 
-function today(space, now = Date.now()) {
+function today(space, now = Date.now(), bank = prompts) {
   const local = now + 8 * 3600000;
   const day = new Date(local).toISOString().slice(0, 10);
   const index = Math.floor(local / 86400000) + parseInt(space.id.slice(0, 6), 16);
-  return { day, question: prompts[index % prompts.length] };
+  return { day, question: bank[index % bank.length] };
 }
 
-module.exports = { today };
+module.exports = { today, prompts };

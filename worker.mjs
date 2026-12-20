@@ -26,6 +26,11 @@ export class JournalDatabase extends DurableObject {
       run: (query, ...args) => ({ changes: sql.exec(query, ...args).rowsWritten }),
       transaction: fn => ctx.storage.transactionSync(fn),
     });
+    store.storage = {
+      engine: "Cloudflare",
+      size: () => sql.databaseSize,
+      backup: () => ctx.storage.getCurrentBookmark(),
+    };
     this.api = apiModule.createApi(store, env, cloudMail(env), task => ctx.waitUntil(task));
   }
 

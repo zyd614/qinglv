@@ -1,5 +1,5 @@
 const { randomUUID, randomBytes, createHash } = require("node:crypto");
-const { today } = require("./questions");
+const { today, prompts } = require("./questions");
 
 function fail(status, message) {
   const error = new Error(message);
@@ -12,6 +12,11 @@ function hash(value) {
 }
 
 function createStore({ exec, one, all, run, transaction, close }) {
+  const membership = `CREATE TABLE IF NOT EXISTS members (
+    user_id TEXT NOT NULL REFERENCES users(id), space_id TEXT NOT NULL REFERENCES spaces(id),
+    slot INTEGER NOT NULL CHECK(slot IN (1,2)), active INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY(space_id,user_id), UNIQUE(space_id,slot)
+  ) STRICT;`;
   exec(`
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL,
@@ -35,11 +40,7 @@ function createStore({ exec, one, all, run, transaction, close }) {
     CREATE TABLE IF NOT EXISTS spaces (
       id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, since TEXT NOT NULL
     ) STRICT;
-    CREATE TABLE IF NOT EXISTS members (
-      user_id TEXT PRIMARY KEY REFERENCES users(id), space_id TEXT NOT NULL REFERENCES spaces(id),
-      slot INTEGER NOT NULL CHECK(slot IN (1,2)), UNIQUE(space_id,slot),
-      UNIQUE(space_id,user_id)
-    ) STRICT;
+    ${membership}
     CREATE TABLE IF NOT EXISTS entries (
       id TEXT PRIMARY KEY, space_id TEXT NOT NULL, author TEXT NOT NULL,
       kind TEXT NOT NULL CHECK(kind IN ('dailies','messages','wishes')),
@@ -65,10 +66,67 @@ function createStore({ exec, one, all, run, transaction, close }) {
       space_id TEXT NOT NULL, author TEXT NOT NULL, day TEXT NOT NULL, question TEXT NOT NULL,
       UNIQUE(space_id,author,day), FOREIGN KEY(space_id,author) REFERENCES members(space_id,user_id)
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS staff (
+      user_id TEXT PRIMARY KEY REFERENCES users(id), tier TEXT NOT NULL CHECK(tier IN ('manager','reviewer'))
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS configuration (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
+    CREATE TABLE IF NOT EXISTS identity_images (kind TEXT PRIMARY KEY, data TEXT NOT NULL) STRICT;
+    CREATE TABLE IF NOT EXISTS visits (
+      user_id TEXT NOT NULL REFERENCES users(id), day TEXT NOT NULL, seen INTEGER NOT NULL, PRIMARY KEY(user_id,day)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS visit_by_day ON visits(day);
+    CREATE TABLE IF NOT EXISTS events (
+      id INTEGER PRIMARY KEY, kind TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL,
+      target TEXT NOT NULL, at INTEGER NOT NULL
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS by_event ON events(kind,at);
+    CREATE TABLE IF NOT EXISTS notices (
+      id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL,
+      starts TEXT NOT NULL, ends TEXT NOT NULL, published INTEGER NOT NULL, updated INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS tickets (
+      id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), body TEXT NOT NULL,
+      reply TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, updated INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS questions (
+      id TEXT PRIMARY KEY, body TEXT UNIQUE NOT NULL, enabled INTEGER NOT NULL, scheduled TEXT NOT NULL
+    ) STRICT;
+    CREATE UNIQUE INDEX IF NOT EXISTS scheduled_question ON questions(scheduled) WHERE scheduled<>'' AND enabled=1;
+    CREATE TABLE IF NOT EXISTS separations (
+      space_id TEXT PRIMARY KEY REFERENCES spaces(id), requester TEXT NOT NULL REFERENCES users(id),
+      requested INTEGER NOT NULL, confirmed INTEGER, archived INTEGER
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS ranking_votes (
+      space_id TEXT NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY(space_id,user_id)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS recovery (
+      user_id TEXT PRIMARY KEY REFERENCES users(id), digest TEXT NOT NULL, sent INTEGER NOT NULL, tries INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS snapshots (id TEXT PRIMARY KEY, kind TEXT NOT NULL, at INTEGER NOT NULL) STRICT;
   `);
+  // Preserve all existing foreign keys, including historical entry authors, when upgrading v1.
+  if (!all("PRAGMA table_info(members)").some(column => column.name === "active")) {
+    transaction(() => {
+      exec("PRAGMA defer_foreign_keys=ON");
+      exec("CREATE TABLE membership_v1 AS SELECT user_id,space_id,slot FROM members");
+      exec("DROP TABLE members");
+      exec(membership);
+      exec("INSERT INTO members(user_id,space_id,slot) SELECT user_id,space_id,slot FROM membership_v1");
+      if (all("PRAGMA foreign_key_check").length) throw new Error("配对升级校验失败");
+      exec("DROP TABLE membership_v1");
+    });
+  }
+  exec("CREATE UNIQUE INDEX IF NOT EXISTS current_member ON members(user_id) WHERE active=1");
+  if (!one("SELECT 1 FROM configuration WHERE key='seeded'")) {
+    transaction(() => {
+      prompts.forEach((q,i)=>run("INSERT OR IGNORE INTO questions VALUES(?,?,1,'')", "q"+i, q));
+      run("INSERT INTO configuration VALUES('seeded','true')");
+    });
+  }
   function member(id) {
-    return one(`SELECT u.id, u.name, u.username, u.email, u.disabled, m.space_id
-      FROM users u LEFT JOIN members m ON m.user_id=u.id WHERE u.id=?`, id);
+    return one(`SELECT u.id,u.name,u.username,u.email,u.disabled,m.space_id,s.tier
+      FROM users u LEFT JOIN members m ON m.user_id=u.id AND m.active=1
+      LEFT JOIN staff s ON s.user_id=u.id WHERE u.id=?`, id);
   }
 
   function unpaired(id) {
@@ -77,11 +135,11 @@ function createStore({ exec, one, all, run, transaction, close }) {
     if (user.space_id) fail(409, "你已经有双人空间了。");
   }
 
-  function invite(id) {
+  function invite(id, hours=24) {
     transaction(() => {
       unpaired(id);
       const code = randomBytes(6).toString("hex").toUpperCase();
-      run("INSERT OR REPLACE INTO invites VALUES(?,?,?)", id, code, Date.now() + 86400000);
+      run("INSERT OR REPLACE INTO invites VALUES(?,?,?)", id, code, Date.now() + hours*3600000);
     });
   }
 
@@ -96,15 +154,17 @@ function createStore({ exec, one, all, run, transaction, close }) {
       const space = randomUUID();
       const since = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
       run("INSERT INTO spaces VALUES(?,?,?)", space, Date.now(), since);
-      run("INSERT INTO members VALUES(?,?,1),(?,?,2)", inviter.user_id, space, id, space);
+      run("INSERT INTO members(user_id,space_id,slot) VALUES(?,?,1),(?,?,2)", inviter.user_id, space, id, space);
       run("DELETE FROM invites WHERE user_id IN (?,?)", inviter.user_id, id);
     });
   }
 
   function questionFor(spaceId) {
-    const prompt = today({ id: spaceId });
+    const bank = all("SELECT body FROM questions WHERE enabled=1 AND scheduled='' ORDER BY rowid").map(q=>q.body);
+    const prompt = today({ id: spaceId }, Date.now(), bank.length ? bank : prompts);
     const existing = one("SELECT question FROM answers WHERE space_id=? AND day=? LIMIT 1", spaceId, prompt.day);
-    if (existing) prompt.question = existing.question;
+    const special = one("SELECT body FROM questions WHERE enabled=1 AND scheduled=?", prompt.day);
+    prompt.question = existing?.question || special?.body || prompt.question;
     return prompt;
   }
 
@@ -122,7 +182,7 @@ function createStore({ exec, one, all, run, transaction, close }) {
     }
     const space = one("SELECT id,created_at AS pairedAt,since FROM spaces WHERE id=?", spaceId);
     const people = all(`SELECT ${personColumns} FROM members m JOIN users u ON u.id=m.user_id
-      WHERE m.space_id=? ORDER BY m.slot`, spaceId);
+      WHERE m.space_id=? AND m.active=1 ORDER BY m.slot`, spaceId);
     const profiles = Object.fromEntries(people.map(person => [person.id, person]));
     const records = { dailies: [], messages: [], wishes: [] };
     const rows = all(`SELECT e.id,e.kind,e.author,e.content,e.created_at AS createdAt,e.completed,
@@ -138,15 +198,18 @@ function createStore({ exec, one, all, run, transaction, close }) {
     return { user, space, profiles, prompt: questionFor(spaceId), ...records };
   }
 
-  function overview() {
-    const users = all(`SELECT u.id,u.username,u.name,u.disabled,u.created_at AS createdAt,m.space_id AS spaceId
-      FROM users u LEFT JOIN members m ON m.user_id=u.id ORDER BY u.created_at DESC`);
-    const spaces = all("SELECT id,created_at AS pairedAt FROM spaces ORDER BY created_at DESC");
+  function overview(reviewOnly=false) {
     const reports = all(`SELECT e.id,e.kind,e.content,u.username AS author,p.username AS reporter,
         r.created_at AS createdAt,CASE WHEN e.image='' THEN '' ELSE '/api/photos/'||e.id END AS image
       FROM reports r JOIN entries e ON e.id=r.entry_id JOIN users u ON u.id=e.author
       JOIN users p ON p.id=r.reporter ORDER BY r.created_at DESC`);
-    return { user: { role: "admin" }, users, spaces, reports };
+    if (reviewOnly) return { reports };
+    const users = all(`SELECT u.id,u.username,u.name,u.disabled,u.created_at AS createdAt,m.space_id AS spaceId,
+      u.email<>'' AS verified, s.tier,(SELECT MAX(seen) FROM visits v WHERE v.user_id=u.id) AS lastSeen
+      FROM users u LEFT JOIN members m ON m.user_id=u.id AND m.active=1 LEFT JOIN staff s ON s.user_id=u.id ORDER BY u.created_at DESC`);
+    const spaces = all(`SELECT s.id,s.created_at AS pairedAt,s.since,x.requested,x.confirmed FROM spaces s
+      LEFT JOIN separations x ON x.space_id=s.id WHERE x.archived IS NULL ORDER BY s.created_at DESC`);
+    return { users, spaces, reports };
   }
 
   function picture(viewer, type, id) {
@@ -156,7 +219,7 @@ function createStore({ exec, one, all, run, transaction, close }) {
         row = one("SELECT image FROM entries JOIN reports ON reports.entry_id=entries.id WHERE entries.id=?", id);
       }
     } else if (type === "avatars") {
-      row = one(`SELECT u.image FROM users u LEFT JOIN members m ON m.user_id=u.id
+      row = one(`SELECT u.image FROM users u LEFT JOIN members m ON m.user_id=u.id AND m.active=1
         WHERE u.id=? AND (u.id=? OR m.space_id=?)`, id, viewer.id, viewer.space_id);
     } else {
       row = one("SELECT image FROM entries WHERE space_id=? AND id=? AND kind='dailies'", viewer.space_id, id);
@@ -181,6 +244,7 @@ function createStore({ exec, one, all, run, transaction, close }) {
         run("DELETE FROM sessions WHERE user_id=?", id);
         run("DELETE FROM invites WHERE user_id=?", id);
         run("DELETE FROM mail_verifications WHERE user_id=?", id);
+        run("DELETE FROM recovery WHERE user_id=?", id);
       }
     });
   }

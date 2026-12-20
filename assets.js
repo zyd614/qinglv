@@ -2,6 +2,8 @@ const assets = new Map([
   ["/", ["index.html", "text/html"]], ["/index.html", ["index.html", "text/html"]],
   ["/app.js", ["app.js", "text/javascript"]], ["/styles.css", ["styles.css", "text/css"]],
   ["/journal.js", ["journal.js", "text/javascript"]], ["/journal.css", ["journal.css", "text/css"]],
+  ["/admin.js", ["admin.js", "text/javascript"]], ["/admin.css", ["admin.css", "text/css"]],
+  ["/community.js", ["community.js", "text/javascript"]],
   ["/camera.svg", ["camera.svg", "image/svg+xml"]],
   ["/letters.svg", ["letters.svg", "image/svg+xml"]],
   ["/balloons.svg", ["balloons.svg", "image/svg+xml"]],

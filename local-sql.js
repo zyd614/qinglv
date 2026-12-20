@@ -1,4 +1,6 @@
-const { DatabaseSync } = require("node:sqlite");
+const { DatabaseSync, backup } = require("node:sqlite");
+const fs = require("node:fs");
+const path = require("node:path");
 const { createStore } = require("./database");
 
 function openStore(filename) {
@@ -23,6 +25,20 @@ function openStore(filename) {
     }
   }
 
-  return createStore({ exec: sql => db.exec(sql), one, all, run, transaction, close: () => db.close() });
+  const store=createStore({ exec: sql => db.exec(sql), one, all, run, transaction, close: () => db.close() });
+  store.storage={
+    engine:"SQLite",
+    size:()=>one("PRAGMA page_size").page_size*one("PRAGMA page_count").page_count,
+    backup: filename===":memory:" ? null : async ()=>{
+      const folder = path.join(path.dirname(filename),"backups");
+      fs.mkdirSync(folder,{recursive:true,mode:0o700});
+      const name="encounter-"+new Date().toISOString().replace(/[:.]/g,"-")+".sqlite";
+      const file=path.join(folder,name);
+      await backup(db,file);
+      fs.chmodSync(file,0o600);
+      return name;
+    }
+  };
+  return store;
 }
 module.exports = { openStore };

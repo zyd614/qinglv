@@ -8,14 +8,17 @@
   <link rel="icon" href="/mark.svg">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/journal.css">
+  <link rel="stylesheet" href="/admin.css">
   <script defer src="/lucide.js"></script>
   <script defer src="/journal.js"></script>
+  <script defer src="/admin.js"></script>
+  <script defer src="/community.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
   <main id="auth" class="auth-shell">
     <section class="cover">
-      <div class="wordmark"><img alt="" src="/mark.svg">相遇</div>
+      <div class="wordmark"><img alt="" src="/mark.svg"><span>相遇</span></div>
       <div class="cover-copy">
         <p class="kicker">A JOURNAL FOR TWO</p>
         <h1>各自的今天，<br>我们的<span>故事。</span></h1>
@@ -53,14 +56,15 @@
           <p class="error" role="alert" id="formError"></p>
           <button class="primary wide" type="submit" id="authSubmit"><span>登录相遇</span><i data-lucide="arrow-right"></i></button>
         </form>
-        <p class="footnote"><i data-lucide="shield-check"></i> 两人分别注册，通过邀请码建立专属空间</p>
+        <p class="footnote" id="accessNote"><i data-lucide="shield-check"></i> 两人分别注册，通过邀请码建立专属空间</p>
+        <button class="link" type="button" id="recoverPassword">重设密码</button>
       </div>
     </section>
   </main>
 
   <div id="signed" hidden>
     <header class="top"><div class="wrap top-inner">
-      <button class="wordmark" id="home"><img src="/mark.svg" alt="">相遇</button>
+      <button class="wordmark" id="home"><img src="/mark.svg" alt=""><span>相遇</span></button>
       <nav id="nav" aria-label="空间导航" hidden>
         <button data-tab="home"><i data-lucide="house"></i>两人首页</button>
         <button data-tab="dailies"><i data-lucide="images"></i>日常</button>
@@ -68,11 +72,14 @@
         <button data-tab="wishes"><i data-lucide="sparkles"></i>心愿</button>
       </nav>
       <div class="tools">
+        <button id="staffPortal" type="button" class="icon" hidden title="管理后台" aria-label="管理后台"><i data-lucide="shield"></i></button>
+        <button id="community" type="button" class="icon" title="消息与空间管理" aria-label="消息与空间管理"><i data-lucide="bell"></i></button>
         <button id="themeSettingsButton" class="icon" title="主题与背景" aria-label="主题与背景"><i data-lucide="palette"></i></button>
         <button id="me" title="个人设置" aria-label="个人设置"></button>
         <button id="logoutButton" class="icon" title="退出登录" aria-label="退出登录"><i data-lucide="log-out"></i></button>
       </div>
     </div></header>
+    <div id="bulletin" class="wrap" hidden></div>
     <main id="pair" class="wrap pair" hidden>
       <p class="kicker">AN INVITATION FOR TWO</p>
       <h1><span id="firstName"></span>，邀请你的另一半</h1>
@@ -94,7 +101,7 @@
           <form id="joinForm">
             <label for="partnerCode">对方的邀请码</label>
             <input id="partnerCode" name="code" placeholder="XXXX-XXXX-XXXX" maxlength="30" autocomplete="off" autocapitalize="characters" required>
-            <p class="sub">配对后，两人共享资料和手记。暂不支持自助解绑，请先向另一半核对邀请码。</p>
+            <p class="sub">配对后，两人共享资料和手记。解绑需双方确认，请先向另一半核对邀请码。</p>
             <p class="error" id="joinError" role="alert"></p>
             <button class="primary wide"><i data-lucide="heart"></i>建立双人空间</button>
           </form>
@@ -111,20 +118,7 @@
       <section id="page"></section>
       <footer>相遇 &nbsp; / &nbsp; MADE FOR TWO</footer>
     </main>
-    <main id="admin" class="wrap admin" hidden>
-      <p class="kicker">ADMINISTRATION</p>
-      <div class="section-head"><h1>平台管理</h1><button id="reloadAdmin" class="soft"><i data-lucide="refresh-cw"></i>刷新</button></div>
-      <div class="metrics" id="metrics"></div>
-      <section class="card">
-        <div class="section-head"><h2>内容反馈</h2><i data-lucide="shield-check"></i></div>
-        <p class="sub">仅显示用户主动提交的单条内容。删除后，双方都将无法再查看这条记录。</p>
-        <div id="reports"></div>
-      </section>
-      <section class="card">
-        <div class="section-head"><h2>用户与配对</h2><input id="search" type="search" placeholder="搜索账号或昵称" aria-label="搜索账号或昵称"></div>
-        <div id="people"></div>
-      </section>
-    </main>
+    <main id="admin" hidden></main>
   </div>
 
   <dialog id="viewer" aria-label="查看照片">

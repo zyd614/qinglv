@@ -7,8 +7,8 @@ const { createServer } = require("./server");
 const password = randomUUID();
 const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII=";
 
-async function site(t) {
-  const server = createServer({ DB_FILE: ":memory:", ADMIN_USERNAME: "owner", ADMIN_PASSWORD: password });
+async function site(t, options={}) {
+  const server = createServer({ DB_FILE: ":memory:", ADMIN_USERNAME: "owner", ADMIN_PASSWORD: password, ...options });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => new Promise(resolve => server.close(resolve)));
@@ -239,4 +239,211 @@ test("邮件验证码在服务重新初始化后仍能验证，消息正文不�
   handler.disable("aa");
   handler.notify(store.member("bb"));
   assert.equal(inbox.length,2);
+});
+
+test("审核员只能审核单条举报，运营管理员不能授权或修改站点；撤销后旧会话失效",async t=>{
+  const make=await site(t);
+  const owner=make(), reviewer=make(), manager=make(), member=make();
+  const r=(await reviewer.signup("审查员")).user;
+  const m=(await manager.signup("运营人员")).user;
+  const u=(await member.signup("普通账号")).user;
+  await owner.post("login",{username:"owner",password});
+  await member.get("admin/state",403);
+  await owner.patch("admin/roles/"+r.id,{tier:"reviewer"});
+  await owner.patch("admin/roles/"+m.id,{tier:"manager"});
+  await reviewer.get("state",401);
+  assert.equal((await reviewer.post("login",{username:"审查员",password})).staff,"reviewer");
+  const limited=await reviewer.get("admin/state");
+  assert.deepEqual(Object.keys(limited).sort(),["moderation","reports","user"]);
+  await reviewer.patch("admin/users/"+u.id,{disabled:true},403);
+  await reviewer.post("admin/notices",{},403);
+  await manager.post("login",{username:"运营人员",password});
+  const ops=await manager.get("admin/state");
+  assert.equal(ops.users.length,3);
+  assert.equal(ops.audit,undefined);
+  assert.equal(ops.settings,undefined);
+  await manager.patch("admin/settings",{ranking:true},403);
+  await manager.patch("admin/roles/"+u.id,{tier:"reviewer"},403);
+  await manager.patch("admin/users/"+r.id,{disabled:true},403);
+  await manager.patch("admin/users/"+u.id,{name:"新昵称"});
+  assert.equal((await member.get()).user.name,"新昵称");
+  await owner.patch("admin/roles/"+r.id,{tier:"member"});
+  await reviewer.get("admin/state",401);
+  await reviewer.post("login",{username:"审查员",password});
+  await reviewer.get("admin/state",403);
+  await owner.patch("admin/users/"+u.id,{action:"logout"});
+  await member.get("state",401);
+});
+
+test("站点开关、图片与默认主题、公告、反馈回复和指定日期的每日问题",async t=>{
+  const make=await site(t);
+  const owner=make(), a=make(), b=make();
+  await owner.post("login",{username:"owner",password});
+  await owner.patch("admin/settings",{registration:false,logo:png,theme:"ocean",inviteHours:6,title:"逢时"});
+  await a.post("register",{username:"新人",password},403);
+  assert.equal((await a.get("site")).title,"逢时");
+  assert.ok((await a.get("branding/logo")).byteLength);
+  await owner.patch("admin/settings",{registration:true});
+  assert.equal((await a.signup("第一位","女")).user.theme,"ocean");
+  await b.signup("第二位");
+  const invite=(await a.post("invites")).invite;
+  assert.ok(Math.abs(invite.expires-Date.now()-21600000)<3000);
+  const {prompt}=await b.post("join",{code:invite.code});
+  const note={kind:"节日",title:"问候",body:"今天快乐",published:false};
+  const draft=(await owner.post("admin/notices",note)).notices[0];
+  assert.equal((await a.get()).notices.length,0);
+  await owner.patch("admin/notices/"+draft.id,{...note,published:true});
+  assert.equal((await b.get()).festival,"问候");
+  await owner.del("admin/notices/"+draft.id);
+  assert.equal((await b.get()).notices.length,0);
+  const ticket=(await a.post("tickets",{body:"请问如何操作？"})).tickets[0];
+  assert.ok(ticket);
+  assert.equal((await b.get()).tickets.length,0);
+  const tid=(await owner.get()).tickets[0].id;
+  await owner.patch("admin/tickets/"+tid,{reply:"已收到"});
+  assert.equal((await a.get()).tickets[0].reply,"已收到");
+  const question={body:"今天的午饭吃了什么？",enabled:true,scheduled:prompt.day};
+  const saved=await owner.post("admin/questions",question);
+  assert.equal((await a.get()).prompt.question,question.body);
+  await a.post("messages",{content:"面条",answerDay:prompt.day},201);
+  await owner.del("admin/questions/"+saved.questions[0].id);
+  assert.equal((await b.get()).prompt.question,question.body);
+  await owner.patch("admin/settings",{maintenance:true});
+  await b.get("state",401);
+  assert.equal((await owner.get()).settings.maintenance,true);
+  await owner.patch("admin/settings",{maintenance:false});
+  assert.equal((await b.post("login",{username:"第二位",password})).space.since,prompt.day);
+});
+
+test("双方同意才上榜，解绑需双方确认与冷静期，重新配对不泄露历史",async t=>{
+  const {mkdtempSync,rmSync}=require("node:fs");
+  const {tmpdir}=require("node:os");
+  const path=require("node:path");
+  const dir=mkdtempSync(path.join(tmpdir(),"encounter-test-"));
+  const dbPath=path.join(dir,"test.sqlite");
+  const make=await site(t,{DB_FILE:dbPath});
+  const {DatabaseSync}=require("node:sqlite");
+  const db=new DatabaseSync(dbPath);
+  t.after(()=>db.close());
+  // Node runs after hooks in registration order. Windows needs both connections closed first.
+  t.after(()=>{
+    assert.equal(path.dirname(dir),path.resolve(tmpdir()));
+    assert.match(path.basename(dir),/^encounter-test-[a-zA-Z0-9]{6}$/);
+    rmSync(dir,{recursive:true,force:true,maxRetries:3});
+  });
+  const owner=make(),a=make(),b=make(),c=make();
+  await owner.post("login",{username:"owner",password});
+  await owner.patch("admin/settings",{ranking:true});
+  await a.signup("甲方");
+  await b.signup("乙方");
+  await c.signup("第三位");
+  const spaceId=(await b.post("join",{code:(await a.post("invites")).invite.code})).space.id;
+  const entry=(await b.post("dailies",{content:"仅旧空间",image:png},201)).dailies[0];
+  assert.equal((await a.post("ranking",{join:true,spaceId})).ranking.rows.length,0);
+  assert.equal((await b.post("ranking",{join:true,spaceId})).ranking.rows.length,1);
+  assert.equal((await a.post("ranking",{join:false,spaceId})).ranking.rows.length,0);
+  await a.post("separation",{spaceId,action:"request"});
+  await a.post("separation",{spaceId,action:"confirm"},409);
+  await c.post("separation",{spaceId,action:"confirm"},409);
+  await owner.patch("admin/pairs/"+spaceId,{decision:"approve"},409);
+  await b.post("separation",{spaceId,action:"confirm"});
+  await owner.patch("admin/pairs/"+spaceId,{decision:"approve"},409);
+  await a.post("separation",{spaceId,action:"cancel"});
+  await owner.patch("admin/pairs/"+spaceId,{decision:"approve"},409);
+  await a.post("separation",{spaceId,action:"request"});
+  await b.post("separation",{spaceId,action:"confirm"});
+  db.prepare("UPDATE separations SET confirmed=? WHERE space_id=?").run(Date.now()-86400010,spaceId);
+  await owner.patch("admin/pairs/"+spaceId,{decision:"approve"});
+  await b.get("state",401);
+  await a.get("state",401);
+  await a.post("login",{username:"甲方",password});
+  await a.post("join",{code:(await c.post("invites")).invite.code});
+  assert.equal((await a.get()).dailies.length,0);
+  await c.get("photos/"+entry.id,404);
+  await a.get("photos/"+entry.id,404);
+  assert.ok(db.prepare("SELECT 1 FROM entries WHERE id=?").get(entry.id));
+  const snapshots=(await owner.post("admin/backups")).storage.snapshots;
+  const snapshot=new DatabaseSync(path.join(dir,"backups",snapshots[0].id),{readOnly:true});
+  try {
+    assert.equal(snapshot.prepare("PRAGMA integrity_check").get().integrity_check,"ok");
+  } finally { snapshot.close(); }
+});
+
+test("密码重设仅使用已验证邮箱，重置码一次有效，旧会话全部退出",async t=>{
+  const {createApi}=require("./api");
+  const store=require("./local-sql").openStore(":memory:");
+  t.after(store.close);
+  const out=[];
+  const api=createApi(store,{ADMIN_USERNAME:"owner",ADMIN_PASSWORD:password},async(to,subject,body)=>out.push({to,body}));
+  function session() {
+    let cookie="";
+    return async (route,data,status=200) => {
+      const res=await api({method:data?route.startsWith("admin/")?"PATCH":"POST":"GET",
+        headers:{cookie,"content-type":"application/json"},body:data?[Buffer.from(JSON.stringify(data))]:[]},
+        "/api/"+route,"local");
+      if (res.headers.has("set-cookie")) cookie=res.headers.get("set-cookie").split(";")[0];
+      assert.equal(res.status,status);
+      return res.json();
+    };
+  }
+  const owner=session(),user=session(),other=session();
+  const username="验证用户";
+  const id=(await user("register",{username,password},201)).user.id;
+  await owner("login",{username:"owner",password});
+  await owner("admin/reset/"+id,{},409);
+  await user("email",{email:"user@example.com"});
+  await user("email",{email:"user@example.com",code:out[0].body.match(/\d{6}/)[0]});
+  const data=await owner("admin/reset/"+id,{});
+  const code=out[1].body.match(/\d{8}/)[0];
+  assert.equal(out[1].to,"user@example.com");
+  assert.ok(!JSON.stringify(data).includes(code));
+  const next={username,code,password:randomUUID()};
+  await other("recover",next);
+  await other("recover",next,400);
+  await user("state",null,401);
+  await user("login",{username,password},401);
+  await user("login",{username,password:next.password});
+});
+
+test("旧版双人空间升级后，配对、作者与照片仍保留，重复启动安全",t=>{
+  const {mkdtempSync,rmSync}=require("node:fs");
+  const path=require("node:path");
+  const temp=path.resolve(require("node:os").tmpdir());
+  const dir=mkdtempSync(path.join(temp,"encounter-upgrade-"));
+  const file=path.join(dir,"before.sqlite");
+  t.after(()=>{
+    assert.equal(path.dirname(dir),temp);
+    assert.match(path.basename(dir),/^encounter-upgrade-[a-zA-Z0-9]{6}$/);
+    rmSync(dir,{recursive:true,force:true,maxRetries:3});
+  });
+  const {DatabaseSync}=require("node:sqlite");
+  const {openStore}=require("./local-sql");
+  const db=new DatabaseSync(file);
+  try {
+    db.exec(`
+      CREATE TABLE users(id TEXT PRIMARY KEY,username TEXT UNIQUE,password_hash TEXT,name TEXT,gender TEXT,
+        avatar TEXT,image TEXT DEFAULT '',birthday TEXT,theme TEXT,background TEXT,mood TEXT,email TEXT,disabled INTEGER DEFAULT 0,created_at INTEGER);
+      CREATE TABLE spaces(id TEXT PRIMARY KEY,created_at INTEGER,since TEXT);
+      CREATE TABLE members(user_id TEXT PRIMARY KEY REFERENCES users(id),space_id TEXT REFERENCES spaces(id),
+        slot INTEGER,UNIQUE(space_id,slot),UNIQUE(space_id,user_id));
+      CREATE TABLE entries(id TEXT PRIMARY KEY,space_id TEXT,author TEXT,kind TEXT,content TEXT,image TEXT,
+        completed INTEGER,created_at INTEGER,FOREIGN KEY(space_id,author) REFERENCES members(space_id,user_id));
+      INSERT INTO users(id,name) VALUES('a','甲'),('b','乙');
+      INSERT INTO spaces VALUES('abc123',0,'2024-01-01');
+      INSERT INTO members VALUES('a','abc123',1),('b','abc123',2);
+    `);
+    db.prepare("INSERT INTO entries VALUES('test','abc123','b','dailies','旧照片',?,0,0)").run(png);
+  } finally { db.close(); }
+  for (let i=0;i<2;i++) {
+    const upgraded=openStore(file);
+    try {
+      assert.deepEqual(upgraded.all("PRAGMA foreign_key_check"),[]);
+      const after=upgraded.state("a");
+      assert.equal(after.space.id,"abc123");
+      assert.equal(after.dailies[0].author,"b");
+      assert.equal(after.dailies[0].content,"旧照片");
+      assert.equal(upgraded.picture(upgraded.member("a"),"photos","test"),png);
+      assert.equal(Object.keys(after.profiles).length,2);
+    } finally { upgraded.close(); }
+  }
 });

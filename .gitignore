@@ -8,5 +8,6 @@ node_modules/
 dist/
 data/*.sqlite*
 data/uploads/
+data/backups/
 data/space.json
 data/space.json.tmp

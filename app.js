@@ -27,6 +27,7 @@ function toast(message) {
 async function api(route, method = "GET", body = {}) {
   const response = await fetch("/api/" + route, {
     method, headers: { "Content-Type": "application/json",
+      ...(state?.space && { "X-Encounter-Space": state.space.id }),
       ...(state && { "X-Encounter-User": state.user.id || "admin" }) },
     body: method === "GET" ? undefined : JSON.stringify(body),
   });
@@ -106,8 +107,10 @@ function render(next) {
   $("me").hidden = $("themeSettingsButton").hidden = admin;
   $("pair").hidden = admin || !!space;
   $("nav").hidden = $("journal").hidden = !space;
+  document.body.classList.toggle("backoffice",admin);
   if (admin) renderAdmin();
   else {
+    renderCommunity();
     $("me").innerHTML = avatar(user);
     if (space) renderJournal();
     else renderPair();
@@ -117,6 +120,7 @@ function render(next) {
 
 async function refresh() {
   const startingVersion = version;
+  if (state?.user.role==="admin") return;
   const result = await api("state");
   const draft = $("noteForm")?.querySelector("textarea");
   if (startingVersion === version && !$("modal").open && !$("viewer").open && !draft?.value) {
@@ -243,37 +247,6 @@ function photo(entry) {
   return entry.image ? `<img loading="lazy" src="${escapeText(entry.image)}" class="photo" alt="日常照片">` : "";
 }
 
-function renderAdmin() {
-  const { users, spaces, reports } = state;
-  $("metrics").innerHTML = [["注册用户",users.length],["双人空间",spaces.length],["待审核",reports.length]]
-    .map(([label,n]) => `<div class="metric">${label}<strong>${n}</strong></div>`).join("");
-  $("reports").innerHTML = reports.map(item => `<article class="report">
-    <div class="sub">${escapeText(item.reporter)} 反馈了 ${escapeText(item.author)} 的${item.kind==="messages"?"留言":"日常"} · ${time(item.createdAt)}</div>
-    <p>${escapeText(item.content)}</p>${photo(item)}
-    <button class="outline" data-decision="dismiss" data-entry="${item.id}">保留内容</button>
-    <button class="primary danger" data-decision="remove" data-entry="${item.id}">删除内容</button></article>`).join("") || '<div class="empty">暂无待处理的反馈</div>';
-  showPeople();
-}
-
-function showPeople() {
-  const search = $("search").value.trim().toLowerCase();
-  const pairs = new Map();
-  for (const user of state.users) {
-    if (!user.spaceId) continue;
-    if (!pairs.has(user.spaceId)) pairs.set(user.spaceId, []);
-    pairs.get(user.spaceId).push(user);
-  }
-  $("people").innerHTML = state.users.filter(user => (user.name + " " + user.username).toLowerCase().includes(search))
-    .map(user => {
-      const other = pairs.get(user.spaceId)?.find(person => person.id !== user.id);
-      return `<div class="person"><div><strong>${escapeText(user.name)} · ${escapeText(user.username)}</strong>
-        <small>${other ? "已与 " + escapeText(other.username) + " 配对" : "未配对"} · ${time(user.createdAt)} 注册</small></div>
-        <span>${user.disabled ? "已停用" : "正常"}</span>
-        <button class="outline" data-disable="${user.id}">${user.disabled?"恢复":"停用"}</button></div>`;
-    }).join("") || '<div class="empty">暂无用户</div>';
-}
-$("search").oninput = showPeople;
-
 function openEditor(title, fields, label, action) {
   if ($("modal").open) $("modal").close();
   $("modal").removeAttribute("data-kind");
@@ -377,7 +350,8 @@ function editProfile() {
     ${radio("gender",Object.fromEntries(genders.map(g=>[g,g])),user.gender,"性别")}
     <p class="sub">修改性别会应用对应的默认配色，仍可单独调整主题。</p>
     <label for="birthday">生日</label><input name="birthday" type="date" id="birthday" value="${user.birthday}" max="${localToday()}">
-    <div class="row-buttons">${action("mail","邮箱与提醒","bell","link")}</div>`,
+    <div class="row-buttons">${action("mail","邮箱与提醒","bell","link")}
+      <button class="link" type="button" data-service="center">消息与空间管理</button></div>`,
     "保存资料", async data => {
       const image = await prepareImage(data.image, 440);
       if (!image && data.clear) data.image = "";
@@ -445,7 +419,7 @@ function editMail() {
 $("themeSettingsButton").onclick = editTheme;
 $("me").onclick = editProfile;
 $("editDate").onclick = editSince;
-$("reloadAdmin").onclick = () => busy($("reloadAdmin"),refresh);
+
 $("logoutButton").onclick = () => busy($("logoutButton"), async () => {
   await api("logout","POST");
   signOut();
@@ -454,6 +428,7 @@ $("logoutButton").onclick = () => busy($("logoutButton"), async () => {
 function navigate(target) {
   if (!state?.space) return;
   tab = target;
+  renderCommunity();
   journalUI.newPage = true;
   renderJournal();
   icons();
@@ -465,6 +440,9 @@ $("home").onclick = () => navigate("home");
 document.addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button || !state) return;
+  if (button.dataset.ops) return onAdminClick(button,event);
+  if (button.dataset.service) return onServiceClick(button,event);
+  if (state.user.role==="admin") return;
   const data = button.dataset;
   if (handleJournalClick(button, event)) return;
   if (data.tab) return navigate(data.tab);
@@ -486,15 +464,6 @@ document.addEventListener("click", event => {
       toast("已提交管理员审核。");
     });
   }
-  if (data.disable) {
-    const user = state.users.find(u=>u.id===data.disable);
-    if (confirm(`确认${user.disabled?"恢复":"停用"}账号「${user.username}」吗？`)) {
-      return busy(button,()=>change("admin/users/"+user.id,"PATCH",{disabled:!user.disabled}));
-    }
-  }
-  if (data.decision && confirm(data.decision==="remove" ? "删除后双方都无法恢复，确定删除吗？" : "保留该内容并结束审核吗？")) {
-    return busy(button,()=>change("admin/reports/"+data.entry,"PATCH",{decision:data.decision}));
-  }
 });
 
 $("page").onsubmit = sendNote;
@@ -514,4 +483,5 @@ document.addEventListener("visibilitychange", () => {
   if (!draft?.value) refresh().catch(()=>{});
 });
 icons();
+initCommunity();
 refresh().catch(()=>{});

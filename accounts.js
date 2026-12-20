@@ -42,13 +42,17 @@ function accounts(store, config) {
     res.set("Set-Cookie", cookie("", 0));
   }
 
-  async function register(body) {
+  function validatePassword(password) {
+    if (typeof password !== "string" || password.trim().length < 8 || password.length > 128) {
+      fail(400, "密码请使用 8–128 个字符。");
+    }
+  }
+
+  async function register(body, theme) {
     const username = normalize(body.username);
     if (!/^[\p{L}\p{N}_.-]{2,32}$/u.test(username)) fail(400, "账号需为 2–32 位，可使用中文、字母、数字、点、下划线或短横线。");
     if (username === adminName || one("SELECT 1 FROM users WHERE username=?", username)) fail(409, "这个账号已被使用，请换一个。");
-    if (typeof body.password !== "string" || body.password.trim().length < 8 || body.password.length > 128) {
-      fail(400, "密码请使用 8–128 个字符。");
-    }
+    validatePassword(body.password);
     const gender = body.gender || "保密";
     if (!genders.includes(gender)) fail(400, "请选择性别。");
     const name = typeof body.name === "string" && body.name.trim() ? body.name.trim() : username.slice(0, 20);
@@ -58,7 +62,7 @@ function accounts(store, config) {
     const id = crypto.randomUUID();
     const saved = run(`INSERT INTO users(id,username,password_hash,name,gender,avatar,theme,created_at)
       VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(username) DO NOTHING`,
-      id, username, passwordHash, name, gender, Array.from(name)[0], defaults(gender), Date.now());
+      id, username, passwordHash, name, gender, Array.from(name)[0], theme || defaults(gender), Date.now());
     if (!saved.changes) fail(409, "这个账号已被使用，请换一个。");
     return id;
   }
@@ -71,16 +75,18 @@ function accounts(store, config) {
     }
     if (adminKey && username === adminName && crypto.timingSafeEqual(
       Buffer.from(hash(password)), Buffer.from(hash(adminPassword)))) return null;
-    const user = one("SELECT id,password_hash FROM users WHERE username=?", username);
+    const user = username === adminName ? null : one("SELECT id,password_hash FROM users WHERE username=?", username);
     const [salt, expected] = user ? user.password_hash.split(":") : [dummySalt, "0".repeat(128)];
     const actual = await derive(password, salt);
     if (!crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(actual)) || !user) fail(401, "账号或密码不正确。");
-    if (store.member(user.id).disabled) fail(403, "账号已停用，请联系管理员。");
+    const latest = one("SELECT password_hash,disabled FROM users WHERE id=?",user.id);
+    if (latest.password_hash !== user.password_hash) fail(401, "请使用新密码登录。");
+    if (latest.disabled) fail(403, "账号已停用，请联系管理员。");
     return user.id;
   }
 
-  async function enter(req, res, body, signup) {
-    const userId = signup ? await register(body) : await login(body);
+  async function enter(req, res, body, signup, theme) {
+    const userId = signup ? await register(body,theme) : await login(body);
     const token = crypto.randomBytes(32).toString("hex");
     logout(req, res);
     run("DELETE FROM sessions WHERE expires<=?", Date.now());
@@ -89,7 +95,26 @@ function accounts(store, config) {
     res.set("Set-Cookie", cookie(token, SESSION_AGE));
     return userId ? store.member(userId) : { admin: true };
   }
-  return { enter, current, logout };
+  async function recover(body) {
+    validatePassword(body.password);
+    const row = one(`SELECT u.id,r.sent,r.digest,r.tries FROM users u JOIN recovery r ON r.user_id=u.id
+      WHERE username=? AND u.disabled=0`,normalize(body.username));
+    if (!row || row.tries>=5 || Date.now() - row.sent > 600000 || typeof body.code!=="string" ||
+        hash(body.code.trim())!==row.digest) {
+      if (row) run("UPDATE recovery SET tries=tries+1 WHERE user_id=?",row.id);
+      fail(400,"重置码无效或已过期。");
+    }
+    const salt=crypto.randomBytes(16).toString("hex");
+    const value=salt+":"+await derive(body.password,salt);
+    store.transaction(()=>{
+      const used=run("DELETE FROM recovery WHERE user_id=? AND digest=? AND tries<5 AND sent>?",row.id,row.digest,Date.now()-600000);
+      if (!used.changes) fail(400,"请重新申请重置码。");
+      run("UPDATE users SET password_hash=? WHERE id=?",value,row.id);
+      run("DELETE FROM sessions WHERE user_id=?",row.id);
+    });
+    return normalize(body.username);
+  }
+  return { enter, current, logout, recover, adminName };
 }
 
-module.exports = { accounts, genders, defaults };
+module.exports = { accounts, genders, defaults, normalize };
