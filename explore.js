@@ -1,0 +1,172 @@
+"use strict";
+const pageInfo=togetherCatalog.pages;
+const extraPages={}, extraActions={};
+const viewOptions={};
+const esc=value=>escapeText(value);
+const todayKey=()=>state.prompt.day;
+const daysFrom=(date,from=todayKey())=>Math.round((Date.parse(date)-Date.parse(from))/86400000);
+const addDays=(date,n)=>new Date(Date.parse(date)+n*86400000).toISOString().slice(0,10);
+const stampDay=ms=>new Date(ms+28800000).toISOString().slice(0,10);
+const daysTogether=()=>Math.max(1,1-daysFrom(state.space.since));
+const rowsOf=kind=>state.together.rows.filter(row=>row.kind===kind);
+const nameOf=id=>esc(state.profiles[id]?.name);
+const isMe=row=>row.author===state.user.id;
+const byline=row=>`${nameOf(row.author)} · ${time(row.created)}`;
+const saveTogether=(kind,body)=>change("together/"+kind,"POST",body);
+const hasLiveDraft=()=>!!document.querySelector("#drawing, #guessInput, #printView.printing");
+function currentPage() {
+  const path=location.pathname.replace(/\/index\.html$/,"/").replace(/\/?$/,"/");
+  return Object.keys(pageInfo).find(key=>pagePath(key)===path)||"home";
+}
+function routeTo(target,historyMove=false) {
+  if (!Object.hasOwn(pageInfo,target)) target="home";
+  if (!historyMove && target!==tab) history.pushState(null,"",pagePath(target));
+  tab=target;
+  journalUI.newPage=true;
+}
+function goPage(key,label=pageInfo[key][0],style="link",glyph="") {
+  return `<a class="${style}" data-page="${key}" href="${pagePath(key)}">${glyph?icon(glyph):""}${esc(label)}</a>`;
+}
+function doBtn(key,label,glyph="",style="soft",value="") {
+  return `<button type="button" class="${style}" data-do="${key}" data-value="${esc(value)}" aria-label="${esc(label)}" title="${esc(label)}">${glyph?icon(glyph):""}${style==="icon"?"":esc(label)}</button>`;
+}
+const addBtn=(key,label)=>doBtn(key,label,"plus","primary");
+const removeBtn=r=>isMe(r)?doBtn("remove","删除记录","trash-2","icon",r.id):"";
+const blank=(copy,glyph="feather")=>`<div class="quiet">${icon(glyph)}<p>${esc(copy)}</p></div>`;
+const panel=(title,body,extra="",style="")=>`<section class="paper stack ${style}"><div class="paper-head"><h2>${title}</h2>${extra}</div>${body}</section>`;
+const lineItem=(main,sub,buttons="",start="")=>`<div class="duo-line">${start}<div><b>${main}</b>${sub?`<p>${sub}</p>`:""}</div>${buttons}</div>`;
+const inputBox=(name,title,type="text",value="",attr="required maxlength=60")=>`<label>${esc(title)}<input type="${type}" name="${name}" value="${esc(value)}" ${attr}></label>`;
+const noteBox=(label="备注",name="note",max=180,required="")=>`<label>${label}<textarea name="${name}" maxlength="${max}" ${required}></textarea></label>`;
+const selectBox=(name,title,options,selected="")=>`<label>${title}<select name="${name}">${options.map(v=>{
+  const [key,value]=Array.isArray(v)?v:[v,v];
+  return `<option value="${esc(key)}" ${key===selected?"selected":""}>${esc(value)}</option>`;
+}).join("")}</select></label>`;
+const dateBox=(value=todayKey(),attr="required")=>inputBox("day","日期","date",value,attr);
+function newRecord(kind,title,fields,transform=x=>x) {
+  openEditor(title,fields,"保存",async data=>{
+    await saveTogether(kind,transform(data));
+    toast("已经记下了。");
+  });
+}
+function handleExplore(button) {
+  const {do:key,value}=button.dataset;
+  if (!Object.hasOwn(extraActions,key)) return;
+  busy(button,()=>extraActions[key](value,button));
+}
+extraActions.remove=id=>{
+  if (confirm("确定删除这条记录吗？两个人都将无法再查看。")) return saveTogether("remove",{id});
+};
+function directory(group) {
+  const featured={play:"room",record:"dailies",life:"calendar",mine:"profile"}[group];
+  const summaries={
+    record:["一起写过的日子",`${state.dailies.length} 篇手记　·　${photos().length} 张照片　·　${state.messages.length} 封信`,"camera"],
+    play:["相遇小屋",`共有 ${state.together.balance} 颗爱心，看看今天的小屋吧。`],
+    life:["接下来的日子",upcoming()[0]?.label||"把下一次见面写进日历。","balloons"],
+    mine:[state.user.name,`和 ${partner().name} 相伴的第 ${daysTogether()} 天`,"letters"]
+  };
+  const [heading,desc,image]=summaries[group];
+  const links=Object.entries(pageInfo).filter(([key,p])=>p[2]===group && key!==featured);
+  return `<section class="hub-cover paper ${group}">
+    <div><div class="ribbon">${icon(pageInfo[group][1])}${pageInfo[group][0]}</div>
+    <h1>${esc(heading)}</h1><p>${esc(desc)}</p>
+    ${goPage(featured,"进入"+pageInfo[featured][0],"primary","arrow-up-right")}</div>
+    ${image?`<img src="/${image}.svg" alt="">`:cottageScene()}</section>
+    <div class="portals">${links.map(([key,[name,glyph,,detail]],i)=>`<a href="${pagePath(key)}" data-page="${key}" class="paper portal tone-${i%5}">
+      <span>${icon(glyph)}</span><div><h3>${name}</h3><p>${detail}</p></div>${icon("chevron-right")}</a>`).join("")}</div>`;
+}
+function incoming() {
+  return rowsOf("kiss").filter(k=>!isMe(k)&&!k.reply);
+}
+function partnerNews() {
+  const labels={
+    quiz:["quiz","参加了默契挑战"],letter:["letters","寄出一封未来信"],kiss:["kiss","发来一份想念"],
+    goal:["goals","建立了存钱目标"],plan:["calendar","添加了日程"],item:["room","给小屋添了新装饰"],
+    song:["songs","分享了一首歌"],trip:["trips","点亮了一座城市"],hundred:["hundred","完成了一件小事"],
+    coupon:["coupons","送来一张兑换券"],event:["events","记下了纪念日"]
+  };
+  const activities=state.together.rows.filter(r=>!isMe(r)&&labels[r.kind]).map(r=>[r.created,...labels[r.kind]]);
+  for (const [k,copy] of [["dailies","写了一篇日常"],["messages","在信箱里留了言"],["wishes","许下了新心愿"]]) {
+    const entry=state[k].find(r=>!isMe(r));
+    if (entry) activities.push([entry.createdAt,k,copy]);
+  }
+  if (!activities.length) return "";
+  return panel(nameOf(partner().id)+" 的最近动态",activities.sort((a,b)=>b[0]-a[0]).slice(0,3)
+    .map(([at,key,copy])=>`<a class="news-row" href="${pagePath(key)}" data-page="${key}">
+      ${icon(pageInfo[key][1])}<span>${copy}</span><small>${time(at)}</small></a>`).join(""));
+}
+function ourUpdates() {
+  const list=[];
+  const kisses=incoming();
+  if (kisses.length) list.push(["kiss",`${partner().name} 给你留了 ${kisses.length} 份想念`]);
+  for (const r of rowsOf("coupon").filter(r=>r.status==="pending"&&isMe(r))) list.push(["coupons","等待兑现 · "+r.title]);
+  for (const r of rowsOf("letter").filter(r=>!isMe(r)&&r.day===todayKey())) list.push(["letters","今天可以拆信了 · "+r.title]);
+  if ([100,520,1314].includes(daysTogether())) list.push(["milestone","今天相伴 "+daysTogether()+" 天，打开纪念页"]);
+  for (const r of upcoming().filter(r=>r.diff<=r.lead)) list.push([r.type==="event"?"events":"calendar",r.label]);
+  for (const kind of state.together.turns) {
+    if (kind!==tab) list.push([kind,pageInfo[kind][0]+" · 轮到你了"]);
+  }
+  if (pastToday().length) list.push(["memories","往年今日有 "+pastToday().length+" 篇回忆，去看看"]);
+  return list;
+}
+function homeExtras() {
+  const alerts=ourUpdates(),done=state.together.tasks.filter(t=>t.author===state.user.id).length;
+  return `<div class="home-tools">
+    ${doBtn("kiss","想你一下","heart","primary")}
+    ${["dailies","messages","wishes","calendar","room"].map(k=>goPage(k,pageInfo[k][0],"home-tool",pageInfo[k][1])).join("")}
+    ${goPage("room",`今日完成 ${done} 项 · ${state.together.balance} 爱心`,"link home-tasks","sparkles")}</div>
+    ${alerts.length?`<div class="duo-alerts">${alerts.slice(0,3).map(([k,label])=>goPage(k,label,"link","bell")).join("")}
+      ${alerts.length>3?goPage("inbox","查看全部"):""}</div>`:""}
+    <div class="today-strip">${goPage("photo","今日合拍 · "+state.together.subject,"link","camera")}
+      ${goPage("quiz","默契挑战","link","messages-square")}
+      ${goPage("datebox","抽个约会","link","dices")}
+      ${goPage("review","本月回顾","link","book-heart")}</div>`;
+}
+function renderSection() {
+  if (tab==="home") return homePage();
+  const [title,glyph,parent,detail]=pageInfo[tab];
+  if (!parent) return directory(tab);
+  const crumb=`<div class="crumb">${goPage(parent,pageInfo[parent][0],"link","arrow-left")}${icon("chevron-right")}<span>${title}</span></div>`;
+  if (tab==="dailies"||tab==="album") {
+    journalUI.dailyMode=tab==="album"?"album":"timeline";
+    return crumb+dailyPage();
+  }
+  if (tab==="wishes") return crumb+wishPage();
+  if (tab==="messages") return crumb+messagePage();
+  return `${crumb}<header class="subheading"><h1>${icon(glyph)}${title}</h1><p>${detail}</p></header>${extraPages[tab]()}`;
+}
+setInterval(()=>{
+  if (state?.space && (tab==="room"||tab==="play") && !document.hidden &&
+    $("page").dataset.period!==roomTime().period) renderBook();
+},60000);
+
+function afterSection() {
+  if (arcadeKinds.includes(tab)) mountGame();
+  const count=ourUpdates().length;
+  if (tab==="room" || tab==="play") $("page").dataset.period=roomTime().period;
+  if (count) $("community").classList.add("has-alert");
+  $("community").title=count?`${count} 条双人提醒`:"消息与空间管理";
+  if (tab==="home") {
+    const key="celebrate-"+state.space.id+"-"+daysTogether();
+    if ([100,520,1314].includes(daysTogether())) {
+      try {
+        if (!localStorage.getItem(key)) {
+          localStorage.setItem(key,"seen");
+          queueMicrotask(()=>{if (tab==="home" && state?.space) navigate("milestone");});
+        }
+      } catch {}
+    }
+  }
+}
+Object.assign(extraPages,{
+  profile:()=>panel("我的名片",lineItem(esc(state.user.name),esc(state.user.username)+" · "+state.user.gender,action("profile","修改资料","pencil"),avatar(state.user))+
+    lineItem("生日",state.user.birthday||"尚未填写")+goPage("theme","更换主题","link","palette")),
+  theme:()=>panel("我的外观",`<div class="theme-preview">${Object.entries(colors).map(([v,label])=>`<button type="button" data-do="color" data-value="${v}" aria-pressed="${state.user.theme===v}"><span class="avatar ${v}">${icon("palette")}</span>${label}</button>`).join("")}</div>`+
+    doBtn("theme","背景与主题设置","settings")),
+  awards:()=>panel("相伴的证明",awardList()+(state.site.ranking||state.ranking.mine?serviceButton("rank","情侣榜单","trophy"):"")),
+  pairing:()=>panel("双人空间",lineItem(nameOf(partner().id),`从 ${state.space.since} 开始 · ${state.separation?"有一条解绑申请":"已配对"}`,serviceButton("separation","配对管理","heart-handshake"),avatar(partner()))+
+    doBtn("since","修改相伴日期","pencil","link")),
+  inbox:()=>`<div class="duo-grid">${panel("双人提醒",ourUpdates().map(([k,label])=>goPage(k,label,"link","bell")).join("")||blank("暂时没有新提醒。","bell"))}
+    ${panel("站点消息",state.notices.map(n=>lineItem(esc(n.title),esc(n.body))).join("")+state.tickets.map(t=>lineItem(esc(t.body),esc(t.reply||"等待回复"))).join("")+
+      `<div class="quick">${serviceButton("feedback","意见反馈","message-square")}${action("mail","邮箱提醒","mail","link")}</div>`)}</div>`
+});
+Object.assign(extraActions,{theme:()=>editTheme(), color:theme=>change("profile","PATCH",{theme}),since:()=>editSince()});

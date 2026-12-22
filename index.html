@@ -9,10 +9,18 @@
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/journal.css">
   <link rel="stylesheet" href="/admin.css">
+  <link rel="stylesheet" href="/explore.css">
   <script defer src="/lucide.js"></script>
   <script defer src="/journal.js"></script>
   <script defer src="/admin.js"></script>
   <script defer src="/community.js"></script>
+  <script defer src="/catalog.js"></script>
+  <script defer src="/explore.js"></script>
+  <script defer src="/life.js"></script>
+  <script defer src="/play.js"></script>
+  <script defer src="/arcade.js"></script>
+  <script defer src="/cottage.js"></script>
+  <script defer src="/keepsakes.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
@@ -66,10 +74,11 @@
     <header class="top"><div class="wrap top-inner">
       <button class="wordmark" id="home"><img src="/mark.svg" alt=""><span>相遇</span></button>
       <nav id="nav" aria-label="空间导航" hidden>
-        <button data-tab="home"><i data-lucide="house"></i>两人首页</button>
-        <button data-tab="dailies"><i data-lucide="images"></i>日常</button>
-        <button data-tab="messages"><i data-lucide="mail"></i>信箱</button>
-        <button data-tab="wishes"><i data-lucide="sparkles"></i>心愿</button>
+        <button data-tab="home"><i data-lucide="house"></i>首页</button>
+        <button data-tab="record"><i data-lucide="book-open"></i>记录</button>
+        <button data-tab="play"><i data-lucide="gamepad-2"></i>一起玩</button>
+        <button data-tab="life"><i data-lucide="coffee"></i>生活</button>
+        <button data-tab="mine"><i data-lucide="user-round"></i>我的</button>
       </nav>
       <div class="tools">
         <button id="staffPortal" type="button" class="icon" hidden title="管理后台" aria-label="管理后台"><i data-lucide="shield"></i></button>

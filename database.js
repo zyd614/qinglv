@@ -117,6 +117,27 @@ function createStore({ exec, one, all, run, transaction, close }) {
     });
   }
   exec("CREATE UNIQUE INDEX IF NOT EXISTS current_member ON members(user_id) WHERE active=1");
+  exec(`
+    CREATE TABLE IF NOT EXISTS together_log (
+      id TEXT PRIMARY KEY, space_id TEXT NOT NULL, author TEXT NOT NULL, kind TEXT NOT NULL,
+      tag TEXT, body TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL,
+      UNIQUE(space_id,kind,tag), FOREIGN KEY(space_id,author) REFERENCES members(space_id,user_id)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS together_recent ON together_log(space_id,created DESC);
+    CREATE TABLE IF NOT EXISTS heart_log (
+      space_id TEXT NOT NULL, author TEXT NOT NULL, day TEXT NOT NULL, task TEXT NOT NULL, value INTEGER NOT NULL,
+      PRIMARY KEY(space_id,author,day,task), FOREIGN KEY(space_id,author) REFERENCES members(space_id,user_id)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS photo_tasks (
+      entry_id TEXT PRIMARY KEY REFERENCES entries(id) ON DELETE CASCADE,
+      space_id TEXT NOT NULL, author TEXT NOT NULL, day TEXT NOT NULL, subject TEXT NOT NULL,
+      UNIQUE(space_id,author,day), FOREIGN KEY(space_id,author) REFERENCES members(space_id,user_id)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS game_tables (
+      space_id TEXT NOT NULL REFERENCES spaces(id), kind TEXT NOT NULL, revision INTEGER NOT NULL, data TEXT NOT NULL,
+      PRIMARY KEY(space_id,kind)
+    ) STRICT;
+  `);
   if (!one("SELECT 1 FROM configuration WHERE key='seeded'")) {
     transaction(() => {
       prompts.forEach((q,i)=>run("INSERT OR IGNORE INTO questions VALUES(?,?,1,'')", "q"+i, q));

@@ -10,7 +10,7 @@ const colors = { rose: "樱粉", ocean: "雾蓝", sage: "薄荷", lilac: "紫藤
 const textures = { paper: "柔雾", lines: "细线", blush: "渐变" };
 const moods = { "想你": "heart", "开心": "sun", "平静": "cloud", "抱抱": "hand-heart" };
 let state = null;
-let tab = "home";
+let tab = currentPage();
 let signingUp = false;
 let toastTimer;
 let version = 0;
@@ -42,7 +42,7 @@ async function api(route, method = "GET", body = {}) {
 function signOut() {
   state = null;
   version++;
-  location.replace(location.pathname);
+  location.replace("/");
 }
 
 function setAuthMode(register) {
@@ -123,7 +123,7 @@ async function refresh() {
   if (state?.user.role==="admin") return;
   const result = await api("state");
   const draft = $("noteForm")?.querySelector("textarea");
-  if (startingVersion === version && !$("modal").open && !$("viewer").open && !draft?.value) {
+  if (startingVersion === version && !$("modal").open && !$("viewer").open && !draft?.value && !hasLiveDraft()) {
     if (state && state.user.id !== result.user.id) return location.reload();
     if (JSON.stringify(result) === JSON.stringify(state)) return;
     const paired = state && !state.space && result.space;
@@ -233,11 +233,11 @@ function renderJournal() {
   const other = partner();
   $("couple").innerHTML = `<div class="avatars">${avatar(user)}${avatar(other)}</div>
     <div class="couple-name"><span>${escapeText(user.name)}</span>${icon("heart")}<span>${escapeText(other.name)}</span></div>`;
-  $("days").textContent = Math.max(1, Math.round((Date.parse(localToday())-Date.parse(space.since))/86400000)+1);
+  $("days").textContent = daysTogether();
   $("since").textContent = "从 " + space.since.replaceAll("-", ".") + " 开始";
   $("welcome").hidden = tab !== "home";
   for (const button of $("nav").querySelectorAll("button")) {
-    if (button.dataset.tab === tab) button.setAttribute("aria-current", "page");
+    if (button.dataset.tab === (pageInfo[tab][2]||tab)) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   }
   renderBook();
@@ -425,11 +425,12 @@ $("logoutButton").onclick = () => busy($("logoutButton"), async () => {
   signOut();
 });
 
-function navigate(target) {
+function navigate(target,historyMove=false) {
   if (!state?.space) return;
-  tab = target;
+  if ($("modal").open) $("modal").close();
+  if ($("viewer").open) $("viewer").close();
+  routeTo(target,historyMove);
   renderCommunity();
-  journalUI.newPage = true;
   renderJournal();
   icons();
   window.scrollTo(0,0);
@@ -437,13 +438,26 @@ function navigate(target) {
 }
 $("home").onclick = () => navigate("home");
 
+window.addEventListener("popstate",()=> {
+  if (state?.space) navigate(currentPage(),true);
+  else tab=currentPage();
+});
 document.addEventListener("click", event => {
+  const anchor=event.target.closest("a[data-page]");
+  if (anchor && state?.space && !event.ctrlKey && !event.shiftKey && !event.metaKey && !event.altKey) {
+    event.preventDefault();
+    return navigate(anchor.dataset.page);
+  }
   const button = event.target.closest("button");
   if (!button || !state) return;
   if (button.dataset.ops) return onAdminClick(button,event);
   if (button.dataset.service) return onServiceClick(button,event);
   if (state.user.role==="admin") return;
   const data = button.dataset;
+  if (data.do && state.space) {
+    event.preventDefault();
+    return handleExplore(button);
+  }
   if (handleJournalClick(button, event)) return;
   if (data.tab) return navigate(data.tab);
   if (data.action) {

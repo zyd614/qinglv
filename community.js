@@ -2,7 +2,7 @@
 
 function applyBrand(site) {
   if (!site) return;
-  document.title = site.title + " · 两个人的生活手记";
+  document.title = state?.space ? pageInfo[tab][0]+" · "+site.title : site.title + " · 两个人的生活手记";
   for (const mark of document.querySelectorAll(".wordmark")) {
     mark.querySelector("span").textContent=site.title;
     const src=site.logo || "/mark.svg";
@@ -51,7 +51,7 @@ function renderCommunity() {
   let viewed=0;
   try { viewed=Number(localStorage.getItem(seenKey)||0); } catch {}
   const unread=latest>viewed;
-  $("community").classList.toggle("has-alert",unread||!!separation);
+  $("community").classList.toggle("has-alert",unread||!!separation||!!(state.space&&ourUpdates().length));
   let message="";
   if (separation) message=separation.ready?"已确认解绑，可在处理前撤回":"你们有一条解绑申请";
   else if (unread && notices.length) message=notices[0].title;
@@ -70,7 +70,7 @@ function openCenter() {
   renderCommunity();
   const alerts=notices.map(n=>`<article class="service-item"><small>${n.kind} · ${time(n.updated)}</small>
     <h3>${escapeText(n.title)}</h3><p>${escapeText(n.body)}</p></article>`).join("");
-  openEditor("消息与空间管理",`<div class="service-links">
+  openEditor("消息与空间管理",`${space?goPage("inbox","双人提醒 · "+ourUpdates().length,"link","bell"):""}<div class="service-links">
      ${serviceButton("feedback","意见反馈","message-square")}
      ${space?serviceButton("separation","配对管理","heart-handshake"):""}
      ${space?serviceButton("achievements","相伴徽章","award"):""}
@@ -94,15 +94,18 @@ function pairingSettings() {
     ${request&&!request.mine&&!request.ready?serviceButton("confirm","同意解绑","check","primary"):""}</div>`);
 }
 
-function achievements() {
+function awardList() {
   const days=Number($("days").textContent);
   const awards=[
     ["book-heart","第一篇手记",state.dailies.length>0],["message-circle-heart","第一封信",state.messages.length>0],
     ["sparkles","心愿成真",state.wishes.some(w=>w.completed)],
     ...[100,365,520,1314].map(d=>["heart",d+" 天",days>=d]),
   ];
-  openEditor("相伴徽章",`<p class="sub">已解锁 ${awards.filter(a=>a[2]).length} / ${awards.length} 枚，按相伴天数和手记实时计算。</p>
-    <div class="awards">${awards.map(([glyph,name,earned])=>`<div class="${earned?"earned":""}">${icon(earned?glyph:"lock-keyhole")}${name}</div>`).join("")}</div>`);
+  return `<p class="sub">已解锁 ${awards.filter(a=>a[2]).length} / ${awards.length} 枚，按相伴天数和手记实时计算。</p>
+    <div class="awards">${awards.map(([glyph,name,earned])=>`<div class="${earned?"earned":""}">${icon(earned?glyph:"lock-keyhole")}${name}</div>`).join("")}</div>`;
+}
+function achievements() {
+  openEditor("相伴徽章",awardList());
 }
 
 function ranking() {

@@ -1,0 +1,234 @@
+const {randomUUID} = require("node:crypto");
+const {fail} = require("./database");
+const {togetherCatalog:catalog} = require("./catalog");
+
+const chinaDay = (now=Date.now()) => new Date(now+28800000).toISOString().slice(0,10);
+const rotation = (day,bank) => (Date.parse(day)/86400000)%bank.length;
+
+function requireValue(test, message="请检查填写的内容。", status=400) {
+  if (!test) fail(status,message);
+}
+function integer(n,min,max) {
+  requireValue(Number.isSafeInteger(n) && n>=min && n<=max);
+  return n;
+}
+function choice(value,values) {
+  requireValue(values.includes(value));
+  return value;
+}
+function cents(amount) {
+  requireValue(typeof amount==="string" && /^\d{1,8}(\.\d{1,2})?$/.test(amount),"金额需为正数，最多两位小数。");
+  const [whole,fraction=""]=amount.split(".");
+  return integer(Number(whole)*100+Number(fraction.padEnd(2,"0")),1,9999999999);
+}
+
+function award(store,user,task,day=chinaDay()) {
+  store.run("INSERT OR IGNORE INTO heart_log VALUES(?,?,?,?,?)",
+    user.space_id,user.id,day,task,catalog.rewards[task][1]);
+}
+function capturePhoto(store,user,entry,day) {
+  requireValue(day===chinaDay(),"今天的题目已变更，请刷新。",409);
+  const subject=catalog.challenges[rotation(day,catalog.challenges)];
+  const result=store.run("INSERT OR IGNORE INTO photo_tasks VALUES(?,?,?,?,?)",entry,user.space_id,user.id,day,subject);
+  requireValue(result.changes,"今天已提交照片。",409);
+  award(store,user,"photo",day);
+}
+function roomBalance(store,space) {
+  const earned=store.one("SELECT coalesce(sum(value),0) AS total FROM heart_log WHERE space_id=?",space).total;
+  const costs=store.all("SELECT body FROM together_log WHERE space_id=? AND kind='item'",space)
+    .reduce((sum,r)=>sum+JSON.parse(r.body).cost,0);
+  return {earned,balance:earned-costs};
+}
+
+function togetherState(store,data) {
+  const space=data.space.id, day=data.prompt.day;
+  const rows=store.all(`SELECT id,author,kind,body,created,updated FROM together_log
+    WHERE space_id=? ORDER BY created DESC,rowid DESC`,space)
+    .map(({body,...fields})=>({...fields,...JSON.parse(body)}));
+  const quizzes=new Map();
+  for (const row of rows) {
+    if (row.kind==="quiz") quizzes.set(row.day,1+(quizzes.get(row.day)||0));
+  }
+  for (const row of rows) {
+    if (row.kind==="letter" && row.day>day) delete row.content;
+    if (row.kind==="quiz" && quizzes.get(row.day)<2 && row.author!==data.user.id) delete row.answer;
+  }
+  const photos=store.all("SELECT entry_id AS id,day,subject,author FROM photo_tasks WHERE space_id=? ORDER BY day DESC,author",space);
+  const tasks=store.all("SELECT author,task FROM heart_log WHERE space_id=? AND day=?",space,day);
+  const growth=store.all(`SELECT task,count(*) AS n FROM heart_log WHERE space_id=? AND task IN ('water','feed') GROUP BY task`,space);
+  const turns=store.all(`SELECT kind FROM game_tables WHERE space_id=? AND json_extract(data,'$.winner')=''
+    AND json_extract(data,'$.turn')=?`,space,data.user.id).map(row=>row.kind);
+  return {rows,photos,tasks,turns,...roomBalance(store,space),growth:Object.fromEntries(growth.map(r=>[r.task,r.n])),
+    quiz:rotation(day,catalog.quiz),subject:catalog.challenges[rotation(day,catalog.challenges)]};
+}
+
+function togetherAction(store,user,kind,b,{text,dateValue}) {
+  const {one,run}=store;
+  const space=user.space_id, me=user.id, now=Date.now(), day=chinaDay(now);
+  requireValue(space,"请先完成配对。",403);
+  const date=value=>dateValue(value,true);
+  const optional=value=>text(value,180,true);
+  const title=()=>text(b.title,60);
+  const id=()=>text(b.id,48);
+  const mine=r=>requireValue(r.author===me,"只能操作自己添加的内容。",403);
+  const current=()=>requireValue(b.day===day,"日期已切换，请刷新。",409);
+  const task=name=>award(store,user,name,day);
+  function switchSeason(item) {
+    if (!catalog.seasons.includes(item)) return;
+    run(`UPDATE together_log SET body=json_set(body,'$.visible',json('false'))
+      WHERE space_id=? AND kind='item' AND tag IN ('winter','autumn','spring','summer') AND tag<>?`,space,item);
+  }
+  const owns=key=>one("SELECT id FROM together_log WHERE space_id=? AND kind='item' AND tag=?",space,key);
+  const get=(key,expected)=>{
+    const row=one("SELECT id,author,kind,body FROM together_log WHERE space_id=? AND id=?",space,key);
+    requireValue(row && (!expected || row.kind===expected),"找不到这条记录。",404);
+    return {...row,...JSON.parse(row.body)};
+  };
+  const put=(type,record,tag=null)=>{
+    const result=run("INSERT OR IGNORE INTO together_log VALUES(?,?,?,?,?,?,?,?)",
+      randomUUID(),space,me,type,tag,JSON.stringify(record),now,now);
+    requireValue(result.changes,"已记录，请刷新查看。",409);
+  };
+  const update=(row,fields)=>run("UPDATE together_log SET body=?,updated=? WHERE id=? AND space_id=?",
+    JSON.stringify({...JSON.parse(row.body),...fields}),now,row.id,space);
+  switch(kind) {
+    case "mood": {
+      const tag=me+day;
+      const row=one("SELECT id,body FROM together_log WHERE space_id=? AND kind='mood' AND tag=?",space,tag);
+      if (row) update(row,{mood:b.mood});
+      else put(kind,{day,mood:b.mood},tag);
+      break;
+    }
+    case "kiss":
+      put(kind,{message:optional(b.message)||"想你了",reply:""});
+      task(kind);
+      break;
+    case "hug": {
+      const r=get(id(),"kiss");
+      requireValue(r.author!==me,"请让另一半回应。",403);
+      requireValue(!r.reply,"已经回应过。",409);
+      update(r,{reply:text(b.reply,80)});
+      break;
+    }
+    case "letter": {
+      const target=date(b.day);
+      requireValue(target>day,"请选择明天或之后的日期。");
+      put(kind,{title:title(),content:text(b.content,2000),day:target});
+      break;
+    }
+    case "quiz": {
+      current();
+      const index=rotation(day,catalog.quiz);
+      put(kind,{day,index,answer:integer(b.answer,1,catalog.quiz[index].length-1)},me+day);
+      task("quiz");
+      break;
+    }
+    case "coupon":
+      put(kind,{title:title(),note:optional(b.note),status:"issued"});
+      break;
+    case "redeem": {
+      const r=get(id(),"coupon");
+      requireValue(r.status==="issued" && r.author!==me,"只有收券人可以申请兑换未使用的券。",409);
+      update(r,{status:"pending"});
+      break;
+    }
+    case "honor": {
+      const r=get(id(),"coupon");
+      mine(r);
+      requireValue(r.status==="pending","请先由收券人申请。",409);
+      update(r,{status:"used"});
+      break;
+    }
+    case "event":
+      put(kind,{title:title(),day:date(b.day),annual:b.annual===true,lead:integer(b.lead,0,90)});
+      break;
+    case "plan":
+      requireValue(!b.time||/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(text(b.time,5)));
+      put(kind,{title:title(),day:date(b.day),time:b.time||"",note:optional(b.note),
+        who:choice(b.who,["一起","个人"]),done:false});
+      break;
+    case "finish": {
+      const r=get(id(),"plan");
+      requireValue(!r.done,"已完成。",409);
+      if (r.who==="个人") mine(r);
+      update(r,{done:true});
+      if (r.who==="一起") task("date");
+      break;
+    }
+    case "expense":
+      put(kind,{title:title(),day:date(b.day),amount:cents(b.amount),
+        category:choice(b.category,["饮食","交通","居家","娱乐","旅行","其他"])});
+      break;
+    case "budget": {
+      const month=date(b.month+"-01").slice(0,7);
+      const r=one("SELECT id,body FROM together_log WHERE space_id=? AND kind='budget' AND tag=?",space,month);
+      const values={month,amount:cents(b.amount),trip:b.trip?cents(b.trip):0};
+      if (r) update(r,values);
+      else put(kind,values,month);
+      break;
+    }
+    case "goal":
+      put(kind,{title:title(),amount:cents(b.amount),day:b.day?date(b.day):""});
+      break;
+    case "deposit":
+      get(id(),"goal");
+      put(kind,{goal:id(),amount:cents(b.amount),note:optional(b.note)});
+      break;
+    case "trip": {
+      const photo=text(b.photo,48,true);
+      if (photo) requireValue(one("SELECT 1 FROM entries WHERE space_id=? AND kind='dailies' AND image<>'' AND id=?",space,photo),"请选择自己的相册照片。");
+      put(kind,{title:title(),day:dateValue(b.day),note:optional(b.note),photo});
+      break;
+    }
+    case "song": {
+      const url=text(b.url,500,true);
+      if (url) requireValue(URL.canParse(url) && new URL(url).protocol==="https:","请使用有效的 HTTPS 歌曲链接。");
+      put(kind,{title:title(),artist:text(b.artist,60,true),note:optional(b.note),url});
+      break;
+    }
+    case "hundred": {
+      const index=integer(b.index,0,99);
+      if (b.checked===true) {
+        put(kind,{index,day},String(index));
+        task(kind);
+      } else {
+        requireValue(b.checked===false);
+        run("DELETE FROM together_log WHERE space_id=? AND kind='hundred' AND tag=?",space,String(index));
+      }
+      break;
+    }
+    case "buy": {
+      const item=choice(b.item,Object.keys(catalog.items)), cost=catalog.items[item][1];
+      requireValue(!owns(item),"已经解锁。",409);
+      requireValue(roomBalance(store,space).balance>=cost,"爱心不足，先一起完成今天的任务吧。",409);
+      switchSeason(item);
+      put("item",{item,cost,visible:true},item);
+      break;
+    }
+    case "place": {
+      const r=get(id(),"item");
+      requireValue(typeof b.visible==="boolean");
+      if (b.visible) switchSeason(r.item);
+      update(r,{visible:b.visible});
+      break;
+    }
+    case "water": case "feed": {
+      if (kind==="feed") requireValue(owns("cat"),"请先领养橘猫。");
+      requireValue(!one("SELECT 1 FROM heart_log WHERE space_id=? AND author=? AND day=? AND task=?",space,me,day,kind),"今天已经完成了。",409);
+      task(kind);
+      break;
+    }
+    case "remove": {
+      const r=get(id());
+      choice(r.kind,["plan","event","expense","goal","deposit","trip","song"]);
+      mine(r);
+      if (r.kind==="goal") requireValue(!one(`SELECT 1 FROM together_log WHERE space_id=? AND kind='deposit'
+        AND json_extract(body,'$.goal')=?`,space,r.id),"请先分别撤销存入记录。",409);
+      run("DELETE FROM together_log WHERE space_id=? AND id=?",space,r.id);
+      break;
+    }
+    default: fail(404,"未知操作。");
+  }
+}
+
+module.exports={togetherAction,togetherState,award,capturePhoto,integer,requireValue};

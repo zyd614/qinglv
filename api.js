@@ -3,6 +3,8 @@ const { accounts, genders, defaults, normalize } = require("./accounts");
 const { operations } = require("./operations");
 const { notifications } = require("./notifications");
 const { fail } = require("./database");
+const { togetherState, togetherAction, award, capturePhoto } = require("./together");
+const { gameRequest } = require("./games");
 
 const { Buffer } = require("node:buffer");
 
@@ -88,7 +90,10 @@ function writeSpace(store, mail, user, route, method, body) {
     run("UPDATE spaces SET since=? WHERE id=?", dateValue(body.since), space);
   } else if (route === "/api/mood" && method === "PATCH") {
     if (!["想你", "开心", "平静", "抱抱", "想见面", ""].includes(body.mood)) fail(400, "请选择心情。");
-    run("UPDATE users SET mood=? WHERE id=?", body.mood, user.id);
+    store.transaction(()=>{
+      run("UPDATE users SET mood=? WHERE id=?", body.mood, user.id);
+      togetherAction(store,user,"mood",body,{text,dateValue});
+    });
   } else if (method === "POST" && /^\/api\/(dailies|messages|wishes)$/.test(route)) {
     const kind = route.slice(5);
     const image = kind === "dailies" ? imageValue(body.image, 4 * 1024 * 1024) : "";
@@ -97,7 +102,13 @@ function writeSpace(store, mail, user, route, method, body) {
     store.transaction(() => {
       run(`INSERT INTO entries(id,space_id,author,kind,content,image,created_at) VALUES(?,?,?,?,?,?,?)`,
         id, space, user.id, kind, content, image, Date.now());
-      if (kind === "wishes") {
+      if (kind === "dailies") {
+        award(store,user,"diary");
+        if (body.challenge!==undefined) {
+          if (!image) fail(400,"请添加照片。");
+          capturePhoto(store,user,id,body.challenge);
+        }
+      } else if (kind === "wishes") {
         run("INSERT INTO plans(entry_id,category,due) VALUES(?,?,?)", id, ...planFields(body));
       } else if (kind === "messages" && body.answerDay !== undefined) {
         const prompt = store.questionFor(space);
@@ -105,6 +116,7 @@ function writeSpace(store, mail, user, route, method, body) {
         const result = run(`INSERT INTO answers VALUES(?,?,?,?,?) ON CONFLICT(space_id,author,day) DO NOTHING`,
           id, space, user.id, prompt.day, prompt.question);
         if (!result.changes) fail(409, "今天已经回答过了，去信箱看看吧。");
+        award(store,user,"answer",prompt.day);
       }
     });
     if (kind === "messages") mail.notify(user);
@@ -186,7 +198,8 @@ function createApi(store, config, sendMail, waitUntil) {
     }
     if (entering) throttle(ip + route, route === "/api/register" ? 12 : 40);
     if (!entering && route !== "/api/logout" && !auth.current(req)) fail(401, "请先登录。");
-    const payload = await bodyOf(req, ["/api/dailies", "/api/profile","/api/admin/settings"].includes(route) ? 6 * 1024 * 1024 : 16384);
+    const payload = await bodyOf(req, ["/api/dailies", "/api/profile","/api/admin/settings"].includes(route) ?
+      6 * 1024 * 1024 : route==="/api/game/sketch" ? 128*1024 : 16384);
     const settings=ops.settings();
     if (route==="/api/register" && (!settings.registration || settings.maintenance)) fail(403,"暂未开放注册。");
     let user;
@@ -237,10 +250,19 @@ function createApi(store, config, sendMail, waitUntil) {
       return json(res,200,ops.adminState(user));
     }
 
+    const game=route.match(/^\/api\/game\/(gomoku|memory|sketch)$/);
+    if (game && ["GET","POST"].includes(method)) {
+      if (method==="POST") throttle(route+user.id,90);
+      const execute=()=>gameRequest(store,user,game[1],method,payload,text);
+      return json(res,200,method==="POST"?store.transaction(execute):execute());
+    }
     ops.track(user);
     let status = entering && route === "/api/register" ? 201 : 200;
     if (!entering && !reading) {
-      if (["/api/separation","/api/ranking","/api/tickets"].includes(route) && method==="POST") {
+      if (/^\/api\/together\/[a-z]+$/.test(route) && route!=="/api/together/mood" && method==="POST") {
+        throttle(route+user.id,route.endsWith("/kiss")?10:60);
+        store.transaction(()=>togetherAction(store,user,route.split("/").pop(),payload,{text,dateValue}));
+      } else if (["/api/separation","/api/ranking","/api/tickets"].includes(route) && method==="POST") {
         throttle(route+user.id,10);
         ops.memberAction(user,route,payload);
       } else if (route === "/api/invites" && method === "POST") {
@@ -263,7 +285,9 @@ function createApi(store, config, sendMail, waitUntil) {
         status = writeSpace(store, settings.mail ? mail : {notify(){}}, user, route, method, payload);
       }
     }
-    return json(res, status, ops.memberState(user));
+    const data=ops.memberState(user);
+    if (data.space) data.together=togetherState(store,data);
+    return json(res, status, data);
   }
 
   return async function handle(req, route, ip) {

@@ -447,3 +447,145 @@ test("旧版双人空间升级后，配对、作者与照片仍保留，重复�
     } finally { upgraded.close(); }
   }
 });
+
+async function couple(make,key="duo") {
+  const a=make(), b=make();
+  await a.signup(key+"a");
+  await b.signup(key+"b");
+  const {invite}=await a.post("invites");
+  const {prompt}=await b.post("join",{code:invite.code});
+  return {a,b,day:prompt.day};
+}
+const latestOf=(data,kind)=>data.together.rows.find(r=>r.kind===kind);
+
+test("每个子页面可直接访问和刷新，未登录的浏览器只能获得公共页面",async t=>{
+  const {pages}=require("./assets");
+  const server=createServer({DB_FILE:":memory:"});
+  server.listen(0,"127.0.0.1");
+  await once(server,"listening");
+  t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const url=`http://127.0.0.1:${server.address().port}`;
+  for (const [path,title] of pages) {
+    const result=await fetch(url+path);
+    assert.equal(result.status,200);
+    const html=await result.text();
+    if (path!=="/") assert.ok(html.includes(`<title>${title} · 相遇</title>`));
+    assert.ok(html.includes("loginForm"));
+  }
+  assert.equal((await fetch(url+"/play/fake/")).status,404);
+  assert.equal((await fetch(url+"/api/game/sketch")).status,401);
+  assert.equal((await fetch(url+"/together.js")).status,404);
+});
+
+test("未来信件到期才返回正文，默契挑战双人提交前隐藏另一方答案",async t=>{
+  const make=await site(t);
+  const {a,b,day}=await couple(make);
+  const tomorrow=new Date(Date.parse(day)+86400000).toISOString().slice(0,10);
+  await a.post("together/letter",{title:"见面",day,content:"今天"},400);
+  const send=await a.post("together/letter",{title:"见面",day:tomorrow,content:"开封后可见"});
+  assert.ok(!JSON.stringify(send).includes("开封后可见"));
+  assert.ok(!JSON.stringify(await b.get()).includes("开封后可见"));
+  await a.post("together/quiz",{day,answer:2});
+  assert.equal(latestOf(await b.get(),"quiz").answer,undefined);
+  await a.post("together/quiz",{day,answer:3},409);
+  const reveal=await b.post("together/quiz",{day,answer:1});
+  assert.deepEqual(reveal.together.rows.filter(r=>r.kind==="quiz").map(r=>r.answer).sort(),[1,2]);
+  const time=Date.now();
+  t.mock.method(Date,"now",()=>time+86400000);
+  assert.equal(latestOf(await b.get(),"letter").content,"开封后可见");
+  await b.post("together/quiz",{day,answer:3},409);
+});
+
+test("想念、兑换、日程与账本仅在当前空间流转，金额以分保存",async t=>{
+  const make=await site(t);
+  const {a,b,day}=await couple(make);
+  const {a:c}=await couple(make,"other");
+  const id=latestOf(await a.post("together/coupon",{title:"晚餐券"}),"coupon").id;
+  await a.post("together/redeem",{id},409);
+  await c.post("together/redeem",{id},404);
+  await b.post("together/redeem",{id});
+  await b.post("together/honor",{id},403);
+  await a.post("together/honor",{id});
+  await a.post("together/honor",{id},409);
+  const kiss=latestOf(await a.post("together/kiss"),"kiss");
+  await a.post("together/hug",{id:kiss.id,reply:"你好"},403);
+  await b.post("together/hug",{id:kiss.id,reply:"抱抱"});
+  assert.equal(latestOf(await a.get(),"kiss").reply,"抱抱");
+  const plan=latestOf(await a.post("together/plan",{day,title:"春游",who:"一起"}),"plan");
+  await c.post("together/finish",{id:plan.id},404);
+  const finish=await b.post("together/finish",{id:plan.id});
+  assert.equal(finish.together.balance,4);
+  await a.post("together/expense",{title:"午餐",amount:"2.555",day,category:"饮食"},400);
+  const expense=latestOf(await b.post("together/expense",{title:"晚餐",amount:"19.99",day,category:"饮食"}),"expense");
+  assert.equal(expense.amount,1999);
+  await a.post("together/remove",{id:expense.id},403);
+  const goal=latestOf(await a.post("together/goal",{title:"旅行",amount:"1000"}),"goal");
+  await c.post("together/deposit",{id:goal.id,amount:"30"},404);
+  await b.post("together/deposit",{id:goal.id,amount:"88.88"});
+  await a.post("together/remove",{id:goal.id},409);
+  assert.equal((await c.get()).together.rows.length,0);
+  await a.post("together/song",{title:"歌",url:"javascript:alert(1)"},400);
+  await a.patch("mood",{mood:"平静"});
+  await a.patch("mood",{mood:"开心"});
+  const history=(await b.get()).together.rows.filter(r=>r.kind==="mood");
+  assert.equal(history.length,1);
+  assert.equal(history[0].mood,"开心");
+});
+
+test("合拍限制每天每人一张，重复写入不扣爱心或重复发放奖励",async t=>{
+  const make=await site(t);
+  const {a,b,day}=await couple(make);
+  await a.post("together/buy",{item:"cat"},409);
+  await a.post("together/feed",{},400);
+  await a.post("dailies",{challenge:day,image:png},201);
+  await a.post("dailies",{challenge:day,image:png},409);
+  const pair=await b.post("dailies",{challenge:day,image:png},201);
+  assert.equal(pair.together.photos.length,2);
+  assert.equal(pair.dailies.length,2);
+  assert.equal(pair.together.balance,8);
+  const cats=await Promise.all([a,b].map(p=>p.post("together/buy",{item:"cat"},[200,409])));
+  assert.deepEqual(cats.sort(),[200,409]);
+  assert.equal((await b.get()).together.balance,2);
+  await a.post("together/feed");
+  await a.post("together/feed",{},409);
+  await a.post("together/hundred",{index:100,checked:true},400);
+  await a.post("together/hundred",{index:8,checked:true});
+  await b.post("together/hundred",{index:8,checked:false});
+  const again=await a.post("together/hundred",{index:8,checked:true});
+  assert.equal(again.together.balance,5);
+  assert.equal(again.together.growth.feed,1);
+  const {a:c}=await couple(make,"other");
+  await c.post("together/trip",{title:"厦门",day,photo:pair.dailies[0].id},400);
+  await c.get("photos/"+pair.dailies[0].id,404);
+});
+
+test("双人游戏隔离、过期回合拒绝、五子棋胜负判定与猜词保密",async t=>{
+  const make=await site(t);
+  const {a,b}=await couple(make);
+  const {a:c}=await couple(make,"other");
+  const path="game/gomoku";
+  const start={action:"start",revision:0};
+  await a.post(path,start);
+  assert.equal((await c.get(path)).game,null);
+  await b.post(path,{revision:1,index:2},409);
+  await a.post(path,{revision:0,index:2},409);
+  let revision=1;
+  for (let i=0;i<4;i++) {
+    await a.post(path,{revision:revision++,index:i*16});
+    await b.post(path,{revision:revision++,index:10+i*15});
+  }
+  const win=await a.post(path,{revision,index:64});
+  assert.equal(win.game.winner,(await a.get()).user.id);
+  await b.post(path,{revision:revision+1,index:124},409);
+  await a.post("game/sketch",start);
+  await a.post("game/sketch",{revision:1,drawing:[[1,30,40,70,80]],word:"谜底"});
+  assert.ok(!JSON.stringify(await b.get("game/sketch")).includes("谜底"));
+  const solved=await b.post("game/sketch",{revision:2,guess:"谜底"});
+  assert.equal(solved.game.word,"谜底");
+  const game=await a.post("game/memory",start);
+  assert.ok(game.game.deck.every(card=>card===null));
+  await a.post("game/memory",{revision:1,index:10});
+  const visible=await b.get("game/memory");
+  assert.equal(visible.game.deck.filter(card=>card!==null).length,1);
+  await a.post("game/memory",{revision:2,index:10},409);
+});

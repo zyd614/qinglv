@@ -3,7 +3,7 @@ const path = require("node:path");
 const http = require("node:http");
 const { openStore } = require("./local-sql");
 const { fail } = require("./database");
-const { assets } = require("./assets");
+const { assets, pages, htmlFor } = require("./assets");
 const { createApi } = require("./api");
 
 function smtp(config) {
@@ -40,11 +40,12 @@ function createServer(config = process.env) {
         res.writeHead(result.status, Object.fromEntries(result.headers));
         return res.end(Buffer.from(await result.arrayBuffer()));
       }
-      const asset = assets.get(route);
+      const page=route.replace(/\/index\.html$/,"/").replace(/\/?$/,"/");
+      const asset = assets.get(route) || (pages.has(page) && assets.get("/"));
       if (!asset || !["GET","HEAD"].includes(req.method)) fail(404, "页面不存在。");
       const data = await fs.promises.readFile(path.join(__dirname, asset[0]));
       res.writeHead(200, { "Content-Type": asset[1] + "; charset=utf-8" });
-      res.end(data);
+      res.end(asset[0]==="index.html"?htmlFor(page,data.toString()):data);
     } catch (error) {
       if (!error.status) console.error("请求失败", error.code || error.name);
       if (!res.headersSent) {

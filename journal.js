@@ -40,7 +40,9 @@ function renderBook() {
   const fromEnd = log ? log.scrollHeight - log.scrollTop - log.clientHeight : 0;
   const previousScroll = log?.scrollTop || 0;
   $("journal").dataset.page = tab;
-  $("page").innerHTML = {home:homePage,dailies:dailyPage,messages:messagePage,wishes:wishPage}[tab]();
+  document.title=pageInfo[tab][0]+" · "+state.site.title;
+  $("page").innerHTML = renderSection();
+  afterSection();
   if (tab === "messages") {
     const pane = $("conversation");
     pane.scrollTop = journalUI.newPage || journalUI.mailBottom || fromEnd < 60 ? pane.scrollHeight : previousScroll;
@@ -107,7 +109,7 @@ function homePage() {
   const note = messages.find(item => item.author===other.id && !item.question);
   const pending = wishes.filter(wish => !wish.completed);
   const next = pending.filter(w => w.due).sort((a,b)=>a.due.localeCompare(b.due))[0] || pending[0];
-  return `<div class="home-grid">
+  return homeExtras()+`<div class="home-grid">
     <div class="home-column">
       <section class="home-diary">
         <div class="paper-head"><h2>最近的日常</h2><div class="quick">${tabLink("dailies","全部")}${action("post","写日常","plus")}</div></div>
@@ -121,7 +123,7 @@ function homePage() {
       </section>
     </div>
     <aside class="home-column">
-      ${promptCard()}${moodCard()}
+      ${promptCard()}${moodCard()}${partnerNews()}
       <section class="paper upcoming">
         <div class="paper-head"><h2>一起期待</h2>${cmd("profile","设置生日","pencil","icon")}</div>
         ${[user,other].map(p=>`<div class="occasion">${icon("cake-slice")}
@@ -231,7 +233,7 @@ function showPhoto(id) {
 }
 
 function visiblePhotos() {
-  return tab === "dailies" && journalUI.dailyMode === "album" ?
+  return tab === "album" ?
     filteredDays().filter(item=>item.image) : photos();
 }
 
@@ -369,7 +371,7 @@ function answerPrompt() {
       if (!data.content.trim()) throw new Error("请填写你的回答。");
       const result = await api("messages","POST",{content:data.content,answerDay:day});
       clearMailFilter("answers");
-      tab = "messages";
+      routeTo("messages");
       render(result);
       window.scrollTo(0,0);
     });
@@ -494,8 +496,8 @@ function handleJournalClick(button,event) {
       break;
     case "calendar": journalUI.calendarOpen=!journalUI.calendarOpen; break;
     case "resetDiary": resetDailyFilters(); break;
-    case "album": resetDailyFilters(); journalUI.dailyMode="album"; break;
-    case "dailyMode": journalUI.dailyMode=value; break;
+    case "album": resetDailyFilters(); navigate("album"); return true;
+    case "dailyMode": navigate(value==="album"?"album":"dailies"); return true;
     case "wishMode": journalUI.wishMode=value; break;
     case "resetWishes": resetWishFilters(); break;
     case "addWish": case "editWish": editWish(value); return true;

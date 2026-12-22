@@ -5,7 +5,7 @@
   "compatibility_date": "2026-06-01",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
-  "build": { "command": "node build-assets.js", "watch_dir": ["app.js", "index.html", "journal.js", "styles.css", "journal.css","admin.js","community.js","admin.css"] },
+  "build": { "command": "node build-assets.js", "watch_dir": ["app.js", "index.html", "journal.js", "styles.css", "journal.css","admin.js","community.js","admin.css","catalog.js","explore.js","life.js","play.js","arcade.js","cottage.js","keepsakes.js","explore.css"] },
   "assets": { "directory": "./dist/public", "run_worker_first": ["/api/*"] },
   "durable_objects": {
     "bindings": [{ "name": "JOURNAL", "class_name": "JournalDatabase" }]
