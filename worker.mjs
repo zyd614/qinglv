@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import storeModule from "./database.js";
 import apiModule from "./api.js";
+import archives from "./archives.js";
 
 function cloudMail(env) {
   if (!env.RESEND_API_KEY || !env.MAIL_FROM) return null;
@@ -31,7 +32,14 @@ export class JournalDatabase extends DurableObject {
       size: () => sql.databaseSize,
       backup: () => ctx.storage.getCurrentBookmark(),
     };
+    store.media=env.MEDIA;
+    store.vault=env.VAULT;
+    this.jobs=store.maintenance=archives.maintenance(store);
     this.api = apiModule.createApi(store, env, cloudMail(env), task => ctx.waitUntil(task));
+  }
+
+  async maintain() {
+    await this.jobs();
   }
 
   async fetch(request) {
@@ -51,6 +59,9 @@ export class JournalDatabase extends DurableObject {
 }
 
 export default {
+  async scheduled(_event,env) {
+    await env.JOURNAL.getByName("platform").maintain();
+  },
   fetch(request, env) {
     if (!new URL(request.url).pathname.startsWith("/api/")) return new Response("Not found", { status: 404 });
     return env.JOURNAL.getByName("platform").fetch(request);

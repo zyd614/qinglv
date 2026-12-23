@@ -5,6 +5,8 @@ const assets = new Map([
   ["/journal.js", ["journal.js", "text/javascript"]], ["/journal.css", ["journal.css", "text/css"]],
   ["/admin.js", ["admin.js", "text/javascript"]], ["/admin.css", ["admin.css", "text/css"]],
   ["/community.js", ["community.js", "text/javascript"]],
+  ["/account-tools.js", ["account-tools.js", "text/javascript"]],
+  ["/fflate.js", ["node_modules/fflate/umd/index.js", "text/javascript"]],
   ...["catalog","explore","life","play","arcade","cottage","keepsakes"].map(key=>["/"+key+".js",[key+".js","text/javascript"]]),
   ["/explore.css", ["explore.css","text/css"]],
   ["/camera.svg", ["camera.svg", "image/svg+xml"]],

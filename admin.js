@@ -101,7 +101,7 @@ function pageActions() {
 }
 
 function renderPanel() {
-  const pages={overview:opsOverview,settings:opsSettings,appearance:opsAppearance,storage:opsStorage};
+  const pages={overview:opsOverview,settings:opsSettings,appearance:opsAppearance,storage:storagePanel};
   $("adminPanel").innerHTML=pages[office.page]?.()||listPage();
   if ($("opsQuery")) $("opsQuery").oninput=event=>{
     office.query=event.target.value;
@@ -337,17 +337,6 @@ function bytes(n) {
   const i=Math.min(3,Math.floor(Math.log(n)/Math.log(1024)));
   return (n/1024**i).toFixed(i?2:0)+" "+["B","KiB","MiB","GiB"][i];
 }
-function opsStorage() {
-  const s=state.storage;
-  const cloud=s.engine==="Cloudflare";
-  const values=Object.fromEntries(s.counts.map(c=>[c.kind,c.n]));
-  const items=[["数据库大小",bytes(s.bytes)],["图片存储量（编码后）",bytes(s.images.bytes)],["图片总数",s.images.amount],["日常",values.dailies||0],["留言",values.messages||0],["心愿",values.wishes||0]];
-  return `<div class="ops-split">${opsBox("存储统计",items.map(([k,v])=>`<div class="ops-detail">${k}<b>${v}</b></div>`).join(""),labelStatus(s.engine,"blue"))}
-    ${opsBox(cloud?"时间点恢复":"本机备份",`<p class="ops-hint">${cloud?"创建恢复点会保存 Cloudflare SQLite 的恢复书签。书签受平台恢复时间窗口限制，不能替代离线备份。":"备份保存在服务器数据库目录的 backups 文件夹中。它包含隐私数据和登录状态，请妥善保管并定期复制到安全位置。"}</p>
-    <p class="ops-hint">后台仅显示备份记录，不提供下载私人内容或直接覆盖数据库的入口。</p>`)}</div>
-    ${opsBox("最近创建的记录",s.snapshots.map(snap=>`<div class="ops-detail"><time>${officeDate(snap.at)}</time><code>${txt(snap.id)}</code></div>`).join("")||adminBlank("还没有备份记录"))}`;
-}
-
 async function saveSettings(event) {
   event.preventDefault();
   const form=event.currentTarget;
@@ -450,6 +439,12 @@ function onAdminClick(button,event) {
   if (op==="prev"||op==="next") {office.index+=op==="next"?1:-1;renderList();window.scrollTo(0,0);return;}
   if (op==="range") {office.period=Number(key);renderPanel();return;}
   if (op==="export") return exportUsers();
+  if (op==="setQuota") {
+    const row=state.storage.spaces.find(s=>s.id===key);
+    return openEditor("调整相册额度",`<p class="sub">当前已用 ${bytes(row.used)}。额度降低到已用量以下时，暂停新增照片，原图保留。</p>
+      ${inputBox("miB","相册总额度（MiB）","number",row.capacity/1048576,'required min="1" max="102400" step="1"')}`,
+      "保存额度",data=>updateOffice("quota/"+key,"PATCH",{miB:Number(data.miB)}));
+  }
   if (["role","editNotice","editQuestion","manage","reply"].includes(op)) return officeEditor(op,key);
   if (op==="flip") {
     const q=state.questions.find(q=>q.id===key);
@@ -463,8 +458,11 @@ function onAdminClick(button,event) {
     approve:["解除这对情侣的配对并封存原空间，双方将退出登录","pairs/"+key,{decision:"approve"}],
     reject:["驳回解绑申请并保留原有配对","pairs/"+key,{decision:"reject"}],
     dismiss:["保留原内容并结束审核","reports/"+key,{decision:"dismiss"}],
-    removeReport:["永久删除这一条被举报的内容","reports/"+key,{decision:"remove"}],
+    removeReport:["将这条被举报的内容移至回收站，保留 7 天","reports/"+key,{decision:"remove"}],
     remove:["删除当前记录",office.page+"/"+key,{},"DELETE"],
+    restorePost:["恢复原空间中的这条内容","restore/"+key,{},"POST"],
+    archiveNow:["创建独立 R2 云备份","archive",{},"POST"],
+    migrateImages:["校验并迁移下一批旧图片","migrate",{},"POST"],
     backup:["创建一条数据库备份记录","backups",{},"POST"],
   };
   const entry=actions[op];

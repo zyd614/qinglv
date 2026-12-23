@@ -1,0 +1,118 @@
+"use strict";
+const recycledNames={goal:"存钱目标",deposit:"存入记录",expense:"账单",song:"歌曲",plan:"日程",trip:"足迹",
+  event:"纪念日",wishes:"心愿",messages:"留言",dailies:"日常"};
+function personalControls() {
+  return `<div class="data-actions">
+    ${doBtn("personalZip","导出我的数据","download","primary")}
+    ${doBtn("clearPersonal","清理个人资料","eraser","outline")}
+    ${doBtn("closeAccount","注销账号","user-round-x","outline warn")}
+    </div><p class="sub">操作前需要验证当前密码。历史配对封存后无法自行导出，请在解绑前保存需要的记录。</p>`;
+}
+function privacyPage() {
+  const {album,recycle}=state.privacy;
+  const percent=100*album.used/album.limit;
+  const quota=`<div class="amount-panel"><div class="paper-head"><b>${album.count} 张照片</b><b>${percent.toFixed(1)}%</b></div>
+    ${progress(album.used,album.limit)}<p>${bytes(album.used)} / ${bytes(album.limit)} · 剩余 ${bytes(Math.max(0,album.limit-album.used))}</p></div>
+    <p class="sub">双方共享日常照片与每日合拍的额度，头像单独计算。额度用完不影响阅读或写文字。</p>
+    ${goPage("album","打开相册","link","images")}`;
+  const deleted=recycle.map(r=>lineItem(esc(r.label),`${recycledNames[r.kind]} · ${time(r.expires)} 前可恢复`,
+    doBtn("restoreMine","恢复","rotate-ccw","soft",r.id))).join("");
+  return `<div class="duo-grid"><section class="stack">${panel("双人相册",quota)}
+    ${panel("我的账号",personalControls())}</section>
+    ${panel("我的回收站",`<p class="sub">保留 7 天，只能恢复你创建的心愿和生活记录。被审核删除的日常与留言需联系站长处理。</p>`+
+      (deleted||blank("暂无可恢复的记录。","archive-restore")))}</div>`;
+}
+extraPages.privacy=privacyPage;
+document.getElementById("unpairedPrivacy").onclick=()=>openEditor("我的数据与账号",personalControls());
+function verifyBox(task,info,action,confirm=false) {
+  const fields=`<p class="sub">${info}</p>
+    ${inputBox("password","当前密码","password","","required autocomplete=current-password maxlength=128")}
+    ${confirm?inputBox("confirm","请输入「"+task+"」确认","text","","required autocomplete=off"):""}`;
+  openEditor(task,fields,task,async data=>{
+    if (confirm && data.confirm!==task) throw new Error("请按提示输入确认文字。");
+    await action(data);
+  });
+}
+async function downloadPersonal(data) {
+  const me=state.user.id;
+  const pack=await api("privacy/export","POST",data);
+  const parts=[];
+  let error,ended=false;
+  const archive=new fflate.Zip((err,chunk,final)=>{
+    if (err) error=err;
+    else parts.push(new Blob([chunk]));
+    ended=final;
+  });
+  const add=(name,bytes)=>{
+    const entry=new fflate.ZipPassThrough(name);
+    archive.add(entry);
+    entry.push(bytes,true);
+    if (error) throw error;
+  };
+  const media=[pack.profile,...pack.album].filter(row=>row.image);
+  const headers={"X-Encounter-User":me};
+  if (pack.space) headers["X-Encounter-Space"]=pack.space.id;
+  for (const [i,row] of media.entries()) {
+    if (!$("modal").open) return;
+    $("save").textContent=`正在整理图片 ${i+1} / ${media.length}`;
+    const response=await fetch(row.image,{headers});
+    const ext=response.headers.get("content-type")?.match(/^image\/(png|jpeg|webp)/)?.[1];
+    if (!response.ok||!ext) throw new Error("有图片未能读取，请重新导出。");
+    row.image=`images/${row.id}.${ext}`;
+    add(row.image,new Uint8Array(await response.arrayBuffer()));
+  }
+  add("my-data.json",fflate.strToU8(JSON.stringify(pack,null,2)));
+  archive.end();
+  if (error || !ended) throw new Error("打包失败，请重新导出。");
+  const link=document.createElement("a");
+  link.download="相遇-个人数据-"+localToday()+".zip";
+  link.href=URL.createObjectURL(new Blob(parts,{type:"application/zip"}));
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  toast("已生成私人数据包，请妥善保管。");
+}
+Object.assign(extraActions,{
+  restoreMine:id=>change("privacy/restore","POST",{id}),
+  personalZip:()=>verifyBox("导出我的数据","将在浏览器本地生成未加密的 ZIP，包含个人资料、头像、反馈及当前空间中你发布的日常、照片、留言、心愿和互动。未到期信件不包含正文。",downloadPersonal),
+  clearPersonal:()=>verifyBox("清理资料","将清除你的头像、邮箱、生日、心情与历史、收藏、反馈和邀请码，同时退出榜单。保留账号、昵称和双人手记。这项操作不进入回收站。",
+    async data=>{await change("privacy/clear","POST",data);toast("资料已清理。");},true),
+  closeAccount:()=>{
+    if (state.space) return openEditor("注销前先解除配对",`<p class="sub">请先导出资料，然后完成解绑。双方确认后有 24 小时冷静期，待管理员批准后可重新登录注销。</p>
+      <div class="data-actions">${doBtn("personalZip","导出我的数据","download","primary")}${serviceButton("separation","配对管理","heart-handshake")}</div>`);
+    verifyBox("注销账号","当前账号将永久失效，所有设备退出登录。个人资料、你在历史空间发布的内容和相关游戏进度将清除，原伴侣的独立记录保留。历史关联仅保留匿名编号。备份有保留期，不会同步立即清除。",
+      async data=>{await api("privacy/close","POST",data);signOut();},true);
+  }
+});
+
+function storagePanel() {
+  const s=state.storage,cloud=s.engine==="Cloudflare";
+  const jobStatus=(key,title)=>{
+    const entry=s.jobs.find(row=>row.name===key);
+    const label=entry?.error?"失败":entry?.succeeded?officeDate(entry.succeeded):"等待首次运行";
+    return `<div class="ops-detail">${title}${labelStatus(label,entry?.error?"red":entry?.succeeded?"green":"gray")}</div>`+
+      (entry?.error?`<p class="ops-hint">${esc(entry.error)}</p>`:"");
+  };
+  const cards=[["数据库",bytes(s.bytes)],["照片和头像",bytes(s.images.bytes)],["已存入 R2",s.images.objects+" 张"],
+    [cloud?"等待迁移":"本地图片",s.images.inline+" 张"],["待清理文件",s.pending+" 个"]];
+  const summary=cards.map(([k,v])=>`<div class="ops-detail">${k}<b>${v}</b></div>`).join("");
+  const jobs=jobStatus("daily","每日备份")+jobStatus("clean","过期清理")+
+    (s.objects?jobStatus("migrate","照片迁移")+jobStatus("archive","手动云备份"):"");
+  const quotas=s.spaces.map(row=>{
+    const people=state.users.filter(u=>u.spaceId===row.id).map(u=>u.name);
+    const label=people.length?people.join(" 与 "):"已封存空间";
+    return `<div class="quota-row"><div><strong>${esc(label)}</strong><small>${esc(row.id.slice(0,8))} · ${row.count} 张</small></div>
+      <div>${progress(row.used,row.capacity)}<small>${bytes(row.used)} / ${bytes(row.capacity)}</small></div>
+      ${row.archived?labelStatus("已封存","gray"):opsBtn("setQuota","调整额度","settings",row.id,"ops-btn muted")}</div>`;
+  }).join("");
+  const trash=s.recycle.map(r=>`<div class="ops-detail"><span>${recycledNames[r.kind]} · ${esc(r.space.slice(0,8))}
+    <small>${officeDate(r.removed)} 移除 · ${officeDate(r.expires)} 到期</small></span>${opsBtn("restorePost","恢复","rotate-ccw",r.id,"ops-btn muted")}</div>`).join("");
+  const backups=s.snapshots.map(r=>`<details class="backup-detail"><summary>${officeDate(r.at)} · ${esc(r.kind==="R2"?"R2 云备份":r.kind)}</summary><code>${esc(r.id)}</code></details>`).join("");
+  return `<div class="ops-split">${opsBox("文件存储",summary+
+      (s.objects&&s.images.inline?opsBtn("migrateImages","迁移下一批旧照片","cloud-upload"):""),
+      labelStatus(s.objects?"R2 双份存储":cloud?"R2 未连接":"本地 SQLite",cloud&&!s.objects?"red":"blue"))}
+    ${opsBox("维护任务",jobs+`<p class="ops-hint">${cloud?"按北京时间每日 03:15 备份，失败后逐小时重试。恢复书签和独立云备份分开保存。":"服务器运行时每日备份至 backups 目录。请另存副本到安全位置。"}</p>`,
+    s.objects?opsBtn("archiveNow","立即云备份","database-backup"):"")}</div>
+    ${opsBox("相册额度",`<p class="ops-hint">新空间默认 ${s.defaultMiB} MiB，按照片原始文件字节数计量。调低额度不会删除现有照片。</p>${quotas||adminBlank("还没有配对空间")}`)}
+    ${opsBox("审核回收站",`<p class="ops-hint">保留 7 天。恢复将使原空间重新看到该条记录，未通过审核的违规内容请勿恢复。</p>${trash||adminBlank("暂无记录")}`)}
+    ${opsBox("备份与恢复书签",`<p class="ops-hint">自动备份保留 30 天。展开记录可复制文件名或书签。整库恢复需先在独立环境校验。</p>`+(backups||adminBlank("还没有备份记录")))}`;
+}

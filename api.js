@@ -5,6 +5,9 @@ const { notifications } = require("./notifications");
 const { fail } = require("./database");
 const { togetherState, togetherAction, award, capturePhoto } = require("./together");
 const { gameRequest } = require("./games");
+const {stageMedia,acceptMedia,retire,unpack,readMedia,checkSpace}=require("./media");
+const {stashEntry,restore}=require("./recycling");
+const {privateStatus,personalExport,clearPersonal,closeAccount}=require("./privacy");
 
 const { Buffer } = require("node:buffer");
 
@@ -59,7 +62,7 @@ function imageValue(value, maxBytes) {
   return value;
 }
 
-function updateProfile(store, user, body) {
+function updateProfile(store, user, body, uploaded) {
   const before = store.one("SELECT * FROM users WHERE id=?", user.id);
   const gender = body.gender ?? before.gender;
   if (!genders.includes(gender)) fail(400, "请选择性别。");
@@ -70,7 +73,11 @@ function updateProfile(store, user, body) {
   const name = text(body.name ?? before.name, 20);
   const birthday = body.birthday === undefined ? before.birthday : body.birthday === "" ? "" : dateValue(body.birthday);
   const avatar = text(body.avatar ?? before.avatar, 4, true) || Array.from(name)[0];
-  const image = body.image === undefined ? before.image : imageValue(body.image, 1024 * 1024);
+  const image = uploaded===undefined ? before.image : uploaded;
+  if (image!==before.image) {
+    acceptMedia(store,image);
+    retire(store,before.image);
+  }
   store.run(`UPDATE users SET name=?,gender=?,avatar=?,image=?,birthday=?,theme=?,background=? WHERE id=?`,
     name, gender, avatar, image, birthday, theme, background, user.id);
 }
@@ -82,7 +89,7 @@ function planFields(body) {
   return [category, due];
 }
 
-function writeSpace(store, mail, user, route, method, body) {
+function writeSpace(store, mail, user, route, method, body,uploaded) {
   const space = user.space_id;
   if (!space) fail(403, "请先和另一半完成配对。");
   const { run } = store;
@@ -96,10 +103,14 @@ function writeSpace(store, mail, user, route, method, body) {
     });
   } else if (method === "POST" && /^\/api\/(dailies|messages|wishes)$/.test(route)) {
     const kind = route.slice(5);
-    const image = kind === "dailies" ? imageValue(body.image, 4 * 1024 * 1024) : "";
+    const image = kind === "dailies" ? uploaded||"" : "";
     const content = text(body.content, { dailies: 500, messages: 300, wishes: 100 }[kind], !!image);
     const id = randomUUID();
     store.transaction(() => {
+      if (image) {
+        checkSpace(store,space,unpack(image).size);
+        acceptMedia(store,image);
+      }
       run(`INSERT INTO entries(id,space_id,author,kind,content,image,created_at) VALUES(?,?,?,?,?,?,?)`,
         id, space, user.id, kind, content, image, Date.now());
       if (kind === "dailies") {
@@ -139,6 +150,7 @@ function writeSpace(store, mail, user, route, method, body) {
       const item = store.one("SELECT completed FROM entries WHERE id=? AND space_id=? AND kind='wishes'", id, space);
       if (!item) fail(404, "心愿不存在。");
       if (method === "DELETE") {
+        stashEntry(store,id);
         run("DELETE FROM entries WHERE id=? AND space_id=?", id, space);
       } else if (typeof body.completed === "boolean") {
         if (item.completed === Number(body.completed)) return;
@@ -234,12 +246,21 @@ function createApi(store, config, sendMail, waitUntil) {
       fail(401,"站点正在维护，请稍后再试。");
     }
     const reading = method === "GET" && route === "/api/state";
+    function recheck() {
+      const latest=auth.current(req);
+      if (!latest || latest.id!==user.id || latest.space_id!==user.space_id || latest.tier!==user.tier ||
+          latest.admin!==user.admin) fail(412,"会话或配对已变更，请重新登录。");
+    }
     const media = route.match(/^\/api\/(avatars|photos)\/([a-f0-9-]+)$/);
     if (method === "GET" && media) {
       const staffReport=user.tier && media[1]==="photos" && store.one("SELECT 1 FROM reports WHERE entry_id=?",media[2]);
-      const image = store.picture(staffReport ? {admin:true} : user, media[1], media[2]);
-      res.set("Content-Type", image.slice(5, image.indexOf(";")));
-      return new Response(Buffer.from(image.slice(image.indexOf(",") + 1), "base64"), { headers: res });
+      const authorized=()=>store.picture(staffReport ? {admin:true} : user, media[1], media[2]);
+      const image=authorized();
+      const file=await readMedia(store,image);
+      recheck();
+      if (authorized()!==image) fail(404,"图片已更新。");
+      res.set("Content-Type",file.type);
+      return new Response(file.bytes,{headers:res});
     }
 
     if (user.admin || route.startsWith("/api/admin/")) {
@@ -259,7 +280,35 @@ function createApi(store, config, sendMail, waitUntil) {
     ops.track(user);
     let status = entering && route === "/api/register" ? 201 : 200;
     if (!entering && !reading) {
-      if (/^\/api\/together\/[a-z]+$/.test(route) && route!=="/api/together/mood" && method==="POST") {
+      let uploaded;
+      const isProfile=route==="/api/profile" && method==="PATCH";
+      if (payload.image!==undefined && (isProfile || (route==="/api/dailies" && method==="POST"))) {
+        const raw=imageValue(payload.image,(isProfile?1:4)*1024*1024);
+        if (raw) {
+          throttle("upload:"+user.id,20);
+          if (!isProfile) checkSpace(store,user.space_id,unpack(raw).size);
+          uploaded=await stageMedia(store,raw);
+          recheck();
+        } else uploaded="";
+      }
+      if (route==="/api/privacy/restore" && method==="POST") {
+        restore(store,user,text(payload.id,40));
+      } else if (method==="POST" && /^\/api\/privacy\/(export|clear|close)$/.test(route)) {
+        throttle("privacy:"+user.id,6);
+        await auth.verifySelf(user,payload.password);
+        recheck();
+        if (route.endsWith("/export")) return json(res,200,personalExport(store,user));
+        const closing=route.endsWith("/close");
+        if (payload.confirm!==(closing?"注销账号":"清理资料")) fail(400,"请按提示输入确认文字。");
+        store.transaction(()=>{
+          if (closing) closeAccount(store,user);
+          else clearPersonal(store,user);
+        });
+        if (closing) {
+          auth.logout(req,res);
+          return json(res,200,{closed:true});
+        }
+      } else if (/^\/api\/together\/[a-z]+$/.test(route) && route!=="/api/together/mood" && method==="POST") {
         throttle(route+user.id,route.endsWith("/kiss")?10:60);
         store.transaction(()=>togetherAction(store,user,route.split("/").pop(),payload,{text,dateValue}));
       } else if (["/api/separation","/api/ranking","/api/tickets"].includes(route) && method==="POST") {
@@ -273,7 +322,7 @@ function createApi(store, config, sendMail, waitUntil) {
         const code = text(payload.code, 40).toUpperCase().replace(/[\s-]/g, "");
         store.join(user.id, code);
       } else if (route === "/api/profile" && method === "PATCH") {
-        updateProfile(store, user, payload);
+        store.transaction(()=>updateProfile(store,user,payload,uploaded));
       } else if (route === "/api/email" && method === "POST") {
         if (!settings.mail) fail(409,"邮件提醒暂时关闭。");
         throttle("mail:" + user.id, 10);
@@ -282,10 +331,11 @@ function createApi(store, config, sendMail, waitUntil) {
         mail.disable(user.id);
       } else {
         if (route === "/api/messages") throttle("message:" + user.id, 20);
-        status = writeSpace(store, settings.mail ? mail : {notify(){}}, user, route, method, payload);
+        status = writeSpace(store, settings.mail ? mail : {notify(){}}, user, route, method, payload,uploaded);
       }
     }
     const data=ops.memberState(user);
+    data.privacy=privateStatus(store,store.member(user.id));
     if (data.space) data.together=togetherState(store,data);
     return json(res, status, data);
   }

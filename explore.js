@@ -54,7 +54,7 @@ function handleExplore(button) {
   busy(button,()=>extraActions[key](value,button));
 }
 extraActions.remove=id=>{
-  if (confirm("确定删除这条记录吗？两个人都将无法再查看。")) return saveTogether("remove",{id});
+  if (confirm("确定移到回收站吗？你可以在 7 天内恢复。")) return saveTogether("remove",{id});
 };
 function directory(group) {
   const featured={play:"room",record:"dailies",life:"calendar",mine:"profile"}[group];
@@ -159,7 +159,7 @@ function afterSection() {
 }
 Object.assign(extraPages,{
   profile:()=>panel("我的名片",lineItem(esc(state.user.name),esc(state.user.username)+" · "+state.user.gender,action("profile","修改资料","pencil"),avatar(state.user))+
-    lineItem("生日",state.user.birthday||"尚未填写")+goPage("theme","更换主题","link","palette")),
+    lineItem("生日",state.user.birthday||"尚未填写")+goPage("theme","更换主题","link","palette")+goPage("privacy","数据与隐私","link","shield-check")),
   theme:()=>panel("我的外观",`<div class="theme-preview">${Object.entries(colors).map(([v,label])=>`<button type="button" data-do="color" data-value="${v}" aria-pressed="${state.user.theme===v}"><span class="avatar ${v}">${icon("palette")}</span>${label}</button>`).join("")}</div>`+
     doBtn("theme","背景与主题设置","settings")),
   awards:()=>panel("相伴的证明",awardList()+(state.site.ranking||state.ranking.mine?serviceButton("rank","情侣榜单","trophy"):"")),

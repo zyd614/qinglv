@@ -224,6 +224,7 @@ function togetherAction(store,user,kind,b,{text,dateValue}) {
       mine(r);
       if (r.kind==="goal") requireValue(!one(`SELECT 1 FROM together_log WHERE space_id=? AND kind='deposit'
         AND json_extract(body,'$.goal')=?`,space,r.id),"请先分别撤销存入记录。",409);
+      require("./recycling").stashMoment(store,space,r.id);
       run("DELETE FROM together_log WHERE space_id=? AND id=?",space,r.id);
       break;
     }

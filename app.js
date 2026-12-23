@@ -454,7 +454,7 @@ document.addEventListener("click", event => {
   if (button.dataset.service) return onServiceClick(button,event);
   if (state.user.role==="admin") return;
   const data = button.dataset;
-  if (data.do && state.space) {
+  if (data.do && (state.space || ["personalZip","clearPersonal","closeAccount"].includes(data.do))) {
     event.preventDefault();
     return handleExplore(button);
   }
@@ -469,7 +469,7 @@ document.addEventListener("click", event => {
     const item = state.wishes.find(wish=>wish.id===data.toggle);
     return busy(button,()=>change("wishes/"+item.id,"PATCH",{completed:!item.completed}));
   }
-  if (data.remove && confirm("确定从你们的心愿单里删除这一项吗？")) {
+  if (data.remove && confirm("确定移到回收站吗？创建人可以在 7 天内恢复。")) {
     return busy(button,()=>change("wishes/"+data.remove,"DELETE"));
   }
   if (data.report && confirm("确认将这条内容提交给管理员审核吗？管理员将能查看这条内容及其附图，并可将它删除。")) {

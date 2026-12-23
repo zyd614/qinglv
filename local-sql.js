@@ -29,6 +29,14 @@ function openStore(filename) {
   store.storage={
     engine:"SQLite",
     size:()=>one("PRAGMA page_size").page_size*one("PRAGMA page_count").page_count,
+    prune:()=>{
+      const folder=path.join(path.dirname(filename),"backups");
+      for (const row of all("SELECT id FROM snapshots WHERE kind='SQLite · 自动' AND at<?",Date.now()-30*86400000)) {
+        if (!/^encounter-[0-9TZ-]+\.sqlite$/.test(row.id)) continue;
+        fs.rmSync(path.join(folder,row.id),{force:true});
+        run("DELETE FROM snapshots WHERE id=?",row.id);
+      }
+    },
     backup: filename===":memory:" ? null : async ()=>{
       const folder = path.join(path.dirname(filename),"backups");
       fs.mkdirSync(folder,{recursive:true,mode:0o700});

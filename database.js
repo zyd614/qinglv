@@ -137,6 +137,25 @@ function createStore({ exec, one, all, run, transaction, close }) {
       space_id TEXT NOT NULL REFERENCES spaces(id), kind TEXT NOT NULL, revision INTEGER NOT NULL, data TEXT NOT NULL,
       PRIMARY KEY(space_id,kind)
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS space_limits (
+      space_id TEXT PRIMARY KEY REFERENCES spaces(id), capacity INTEGER NOT NULL CHECK(capacity>0)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS recycle (
+      id TEXT PRIMARY KEY, space_id TEXT NOT NULL, author TEXT NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL,
+      image TEXT NOT NULL, removed INTEGER NOT NULL, expires INTEGER NOT NULL,
+      FOREIGN KEY(space_id,author) REFERENCES members(space_id,user_id)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS recycle_expiry ON recycle(expires);
+    CREATE INDEX IF NOT EXISTS recycle_space ON recycle(space_id);
+    CREATE TABLE IF NOT EXISTS media_cleanup (
+      ref TEXT PRIMARY KEY, active_until INTEGER NOT NULL, mirror_until INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS storage_jobs (
+      name TEXT PRIMARY KEY, attempted INTEGER NOT NULL, succeeded INTEGER, error TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS closed_accounts (
+      id TEXT PRIMARY KEY REFERENCES users(id), closed INTEGER NOT NULL
+    ) STRICT;
   `);
   if (!one("SELECT 1 FROM configuration WHERE key='seeded'")) {
     transaction(() => {
@@ -147,7 +166,7 @@ function createStore({ exec, one, all, run, transaction, close }) {
   function member(id) {
     return one(`SELECT u.id,u.name,u.username,u.email,u.disabled,m.space_id,s.tier
       FROM users u LEFT JOIN members m ON m.user_id=u.id AND m.active=1
-      LEFT JOIN staff s ON s.user_id=u.id WHERE u.id=?`, id);
+      LEFT JOIN staff s ON s.user_id=u.id WHERE u.id=? AND u.id NOT IN (SELECT id FROM closed_accounts)`, id);
   }
 
   function unpaired(id) {
@@ -227,7 +246,8 @@ function createStore({ exec, one, all, run, transaction, close }) {
     if (reviewOnly) return { reports };
     const users = all(`SELECT u.id,u.username,u.name,u.disabled,u.created_at AS createdAt,m.space_id AS spaceId,
       u.email<>'' AS verified, s.tier,(SELECT MAX(seen) FROM visits v WHERE v.user_id=u.id) AS lastSeen
-      FROM users u LEFT JOIN members m ON m.user_id=u.id AND m.active=1 LEFT JOIN staff s ON s.user_id=u.id ORDER BY u.created_at DESC`);
+      FROM users u LEFT JOIN members m ON m.user_id=u.id AND m.active=1 LEFT JOIN staff s ON s.user_id=u.id
+      WHERE u.id NOT IN (SELECT id FROM closed_accounts) ORDER BY u.created_at DESC`);
     const spaces = all(`SELECT s.id,s.created_at AS pairedAt,s.since,x.requested,x.confirmed FROM spaces s
       LEFT JOIN separations x ON x.space_id=s.id WHERE x.archived IS NULL ORDER BY s.created_at DESC`);
     return { users, spaces, reports };
@@ -249,10 +269,13 @@ function createStore({ exec, one, all, run, transaction, close }) {
     return row.image;
   }
 
-  function moderate(entryId, decision) {
+  function moderate(entryId, decision, archive) {
     transaction(() => {
       if (!one("SELECT 1 FROM reports WHERE entry_id=?", entryId)) fail(404, "这条反馈已处理。");
-      if (decision === "remove") run("DELETE FROM entries WHERE id=?", entryId);
+      if (decision === "remove") {
+        archive(entryId);
+        run("DELETE FROM entries WHERE id=?", entryId);
+      }
       else if (decision === "dismiss") run("DELETE FROM reports WHERE entry_id=?", entryId);
       else fail(400, "请选择处理方式。");
     });

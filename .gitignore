@@ -9,5 +9,11 @@ dist/
 data/*.sqlite*
 data/uploads/
 data/backups/
+data/restore/
+data/vault/
+*.dpapi
+*.sqlite
+*.sqlite-*
+archives/*.jsonl
 data/space.json
 data/space.json.tmp

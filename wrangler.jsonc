@@ -5,11 +5,14 @@
   "compatibility_date": "2026-06-01",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
-  "build": { "command": "node build-assets.js", "watch_dir": ["app.js", "index.html", "journal.js", "styles.css", "journal.css","admin.js","community.js","admin.css","catalog.js","explore.js","life.js","play.js","arcade.js","cottage.js","keepsakes.js","explore.css"] },
+  "keep_vars": true,
+  "build": { "command": "node build-assets.js", "watch_dir": ["app.js", "index.html", "journal.js", "styles.css", "journal.css","admin.js","community.js","admin.css","catalog.js","explore.js","life.js","play.js","arcade.js","cottage.js","keepsakes.js","account-tools.js","explore.css"] },
   "assets": { "directory": "./dist/public", "run_worker_first": ["/api/*"] },
   "durable_objects": {
     "bindings": [{ "name": "JOURNAL", "class_name": "JournalDatabase" }]
   },
+  "r2_buckets": [{ "binding": "MEDIA" }, { "binding": "VAULT" }],
+  "triggers": { "crons": ["15 * * * *"] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["JournalDatabase"] }],
   "vars": { "ADMIN_USERNAME": "admin" }
 }

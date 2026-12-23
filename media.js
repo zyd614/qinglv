@@ -1,0 +1,139 @@
+"use strict";
+const {randomUUID}=require("node:crypto");
+const {Buffer}=require("node:buffer");
+const {fail,hash}=require("./database");
+
+const DAY=86400000, MIB=1024*1024, DEFAULT_MB=256;
+const sizeSQL=`CASE WHEN image='' THEN 0 WHEN image LIKE 'r2:%' THEN CAST(substr(image,4) AS INTEGER)
+ ELSE (length(image)-instr(image,','))/4*3 - CASE WHEN substr(image,-2)='==' THEN 2
+ WHEN substr(image,-1)='=' THEN 1 ELSE 0 END END`;
+const allImages=`SELECT image FROM entries WHERE image<>'' UNION ALL SELECT image FROM users WHERE image<>''
+  UNION ALL SELECT image FROM recycle WHERE image<>''`;
+function usage(store,space) {
+  const row=store.one(`SELECT coalesce(sum(${sizeSQL}),0) AS used,count(*) AS count
+    FROM entries WHERE space_id=? AND image<>''`,space);
+  return {...row,limit:store.one("SELECT capacity FROM space_limits WHERE space_id=?",space)?.capacity??DEFAULT_MB*MIB};
+}
+function checkSpace(store,space,bytes) {
+  if (!space) fail(403,"请先完成配对。");
+  const {used,limit}=usage(store,space);
+  if (used+bytes>limit) fail(413,"双人相册额度不足，已有照片可以正常查看。请联系站长调整额度。");
+}
+function storageStats(store) {
+  const images=store.one(`SELECT count(*) AS amount,coalesce(sum(${sizeSQL}),0) AS bytes,
+    count(CASE WHEN image LIKE 'r2:%' THEN 1 END) AS objects,
+    count(CASE WHEN image LIKE 'data:%' THEN 1 END) AS inline
+    FROM (${allImages})`);
+  const spaces=store.all(`SELECT s.id,coalesce(l.capacity,?) AS capacity,coalesce(t.used,0) AS used,
+    coalesce(t.n,0) AS count, x.archived FROM spaces s LEFT JOIN space_limits l ON s.id=l.space_id
+    LEFT JOIN separations x ON s.id=x.space_id LEFT JOIN
+    (SELECT space_id,count(*) AS n,sum(${sizeSQL}) AS used FROM entries WHERE image<>'' GROUP BY space_id) t
+    ON s.id=t.space_id ORDER BY used DESC,s.created_at DESC`,DEFAULT_MB*MIB);
+  return {images,spaces,defaultMiB:DEFAULT_MB,objects:!!(store.media&&store.vault),
+    jobs:store.all("SELECT * FROM storage_jobs"),
+    pending:store.one("SELECT count(*) AS n FROM media_cleanup WHERE active_until>0").n,
+    recycle:store.all(`SELECT id,kind,space_id AS space,removed,expires FROM recycle
+      WHERE expires>? AND kind IN ('dailies','messages') ORDER BY removed DESC`,Date.now())};
+}
+function setQuota(store,id,miB) {
+  if (!Number.isInteger(miB)||miB<1||miB>102400) fail(400,"请填写 1 至 102400 之间的整数。");
+  if (!store.one("SELECT 1 FROM spaces WHERE id=?",id)) fail(404,"空间不存在。");
+  store.run("INSERT OR REPLACE INTO space_limits VALUES(?,?)",id,miB*MIB);
+}
+function unpack(image) {
+  if (image.startsWith("r2:")) {
+    const match=/^r2:(\d+):(png|jpeg|webp):([a-f0-9-]{36}):([a-f0-9]{64})$/.exec(image);
+    if (!match) fail(500,"图片引用异常。");
+    const [,size,type,id,digest]=match;
+    return {size:Number(size),type:"image/"+type,key:`media/${id}-${digest}`,digest};
+  }
+  const split=image.indexOf(",");
+  const bytes=Buffer.from(image.slice(split+1),"base64");
+  return {size:bytes.length,bytes,type:image.slice(5,image.indexOf(";"))};
+}
+async function checkedGet(bucket,file) {
+  const result=await bucket.get(file.key);
+  if (!result) return null;
+  const bytes=Buffer.from(await result.arrayBuffer());
+  return bytes.length===file.size && hash(bytes)===file.digest ? bytes : null;
+}
+async function checkedPut(bucket,file,bytes) {
+  await bucket.put(file.key,bytes,{httpMetadata:{contentType:file.type,cacheControl:"private, no-store"}});
+  if (!await checkedGet(bucket,file)) throw new Error("Media verification failed");
+}
+async function readMedia(store,image) {
+  const file=unpack(image);
+  if (file.bytes) return file;
+  if (!store.media||!store.vault) fail(503,"图片存储未连接，请联系站长。");
+  let bytes=await checkedGet(store.media,file).catch(()=>null);
+  if (!bytes) {
+    bytes=await checkedGet(store.vault,file).catch(()=>null);
+    if (!bytes) fail(503,"图片暂不可用，请稍后重试。");
+    // Serve a verified mirror without rewriting a potentially retired object.
+  }
+  return {type:file.type,bytes};
+}
+function retire(store,image) {
+  if (!image?.startsWith("r2:")) return;
+  store.run("INSERT OR REPLACE INTO media_cleanup VALUES(?,?,?)",image,Date.now(),Date.now()+31*DAY);
+}
+async function stageMedia(store,image) {
+  if (!image || !store.media && !store.vault && store.storage.engine!=="Cloudflare") return image;
+  if (!store.media||!store.vault) fail(503,"请先连接照片和备份存储。");
+  const {bytes,type}=unpack(image);
+  const ref=`r2:${bytes.length}:${type.slice(6)}:${randomUUID()}:${hash(bytes)}`;
+  const file=unpack(ref);
+  // A crash before the SQL commit must leave a reclaimable upload, not a permanent orphan.
+  store.run("INSERT INTO media_cleanup VALUES(?,?,?)",ref,Date.now()+3600000,Date.now()+3600000);
+  try {
+    await checkedPut(store.vault,file,bytes);
+    await checkedPut(store.media,file,bytes);
+    return ref;
+  } catch {
+    fail(503,"两份图片未能全部保存，请稍后重试。");
+  }
+}
+function acceptMedia(store,image) {
+  if (image?.startsWith("r2:")&&!store.run("DELETE FROM media_cleanup WHERE ref=? AND active_until>?",image,Date.now()).changes)
+    fail(409,"图片上传已过期，请重新选择。");
+}
+async function migrateImages(store,max=12) {
+  if (!store.media||!store.vault) fail(409,"当前没有连接两份对象存储。");
+  let moved=0;
+  for (const table of ["users","entries","recycle"]) {
+    const ids=store.all(`SELECT id FROM ${table} WHERE image LIKE 'data:%' LIMIT ?`,max-moved);
+    for (const {id} of ids) {
+      const before=store.one(`SELECT image FROM ${table} WHERE id=?`,id)?.image;
+      if (!before?.startsWith("data:")) continue;
+      const ref=await stageMedia(store,before);
+      store.transaction(()=>{
+        const update=store.run(`UPDATE ${table} SET image=? WHERE id=? AND image=?`,ref,id,before);
+        if (update.changes) { acceptMedia(store,ref); moved++; }
+      });
+    }
+    if (moved>=max) break;
+  }
+  return moved;
+}
+async function cleanMedia(store) {
+  const now=Date.now();
+  store.transaction(()=>{
+    for (const row of store.all("SELECT id,image FROM recycle WHERE expires<=? LIMIT 100",now)) {
+      retire(store,row.image);
+      store.run("DELETE FROM recycle WHERE id=?",row.id);
+    }
+  });
+  if (!store.media||!store.vault) return;
+  const jobs=store.all(`SELECT * FROM media_cleanup WHERE (active_until>0 AND active_until<=?) OR mirror_until<=? LIMIT 100`,now,now);
+  if (!jobs.length) return;
+  const live=jobs.filter(r=>r.active_until>0),expired=jobs.filter(r=>r.mirror_until<=now);
+  if (live.length) {
+    await store.media.delete(live.map(r=>unpack(r.ref).key));
+    for (const {ref} of live) store.run("UPDATE media_cleanup SET active_until=0 WHERE ref=?",ref);
+  }
+  if (expired.length) {
+    await store.vault.delete(expired.map(r=>unpack(r.ref).key));
+    for (const {ref} of expired) store.run("DELETE FROM media_cleanup WHERE ref=?",ref);
+  }
+}
+module.exports={usage,storageStats,setQuota,checkSpace,unpack,readMedia,retire,stageMedia,acceptMedia,migrateImages,cleanMedia,DAY};

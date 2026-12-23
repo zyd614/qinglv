@@ -5,6 +5,7 @@ const { openStore } = require("./local-sql");
 const { fail } = require("./database");
 const { assets, pages, htmlFor } = require("./assets");
 const { createApi } = require("./api");
+const { maintenance } = require("./archives");
 
 function smtp(config) {
   const transport = config.SMTP_HOST && config.SMTP_USER && config.SMTP_PASS
@@ -25,6 +26,7 @@ function createServer(config = process.env) {
   const file = config.DB_FILE || path.join(__dirname, "data", "encounter.sqlite");
   if (file !== ":memory:") fs.mkdirSync(path.dirname(file), { recursive: true });
   const store = openStore(file);
+  store.maintenance=maintenance(store);
   const api = createApi(store, config, smtp(config));
 
   const server = http.createServer(async (req, res) => {
@@ -54,7 +56,16 @@ function createServer(config = process.env) {
       }
     }
   });
-  server.on("close", store.close);
+  let timer;
+  if (file!==":memory:") server.once("listening",()=>{
+    const tick=async()=>{
+      try { await store.maintenance(); }
+      catch { console.error("存储维护失败，请检查管理台。"); }
+      if (server.listening) timer=setTimeout(tick,3600000).unref();
+    };
+    timer=setTimeout(tick,60000).unref();
+  });
+  server.on("close", ()=>{clearTimeout(timer);store.close();});
   return server;
 }
 

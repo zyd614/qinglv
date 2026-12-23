@@ -36,6 +36,7 @@ const togetherCatalog = {
     wishes:["心愿单","sparkles","life","把心愿变成下一次约会"],
     milestone:["相伴里程碑","flag","life","第 100、520、1314 天"],
     profile:["个人资料","user-round","mine","头像、昵称和生日"],
+    privacy:["数据与隐私","shield-check","mine","查看额度、导出资料和恢复记录"],
     theme:["空间装扮","palette","mine","只改变自己看到的颜色和背景"],
     awards:["相伴徽章","award","mine","收藏一路走来的成就"],
     inbox:["消息与提醒","bell","mine","站内通知、反馈和邮件设置"],

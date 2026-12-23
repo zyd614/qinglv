@@ -75,7 +75,7 @@ function accounts(store, config) {
     }
     if (adminKey && username === adminName && crypto.timingSafeEqual(
       Buffer.from(hash(password)), Buffer.from(hash(adminPassword)))) return null;
-    const user = username === adminName ? null : one("SELECT id,password_hash FROM users WHERE username=?", username);
+    const user = username === adminName ? null : one("SELECT id,password_hash FROM users WHERE username=? AND password_hash<>''", username);
     const [salt, expected] = user ? user.password_hash.split(":") : [dummySalt, "0".repeat(128)];
     const actual = await derive(password, salt);
     if (!crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(actual)) || !user) fail(401, "账号或密码不正确。");
@@ -114,7 +114,18 @@ function accounts(store, config) {
     });
     return normalize(body.username);
   }
-  return { enter, current, logout, recover, adminName };
+  async function verifySelf(user,password) {
+    if (!user?.id || typeof password!=="string" || !password || password.length>128)
+      fail(400,"请填写当前密码。");
+    const before=one("SELECT password_hash FROM users WHERE id=? AND disabled=0",user.id);
+    if (!before) fail(403,"账号不可用。");
+    const [salt,expected]=before.password_hash.split(":");
+    const actual=await derive(password,salt);
+    if (!crypto.timingSafeEqual(Buffer.from(expected),Buffer.from(actual)) ||
+        !one("SELECT 1 FROM users WHERE id=? AND password_hash=? AND disabled=0",user.id,before.password_hash))
+      fail(403,"当前密码不正确。");
+  }
+  return { enter, current, logout, recover, adminName, verifySelf };
 }
 
 module.exports = { accounts, genders, defaults, normalize };

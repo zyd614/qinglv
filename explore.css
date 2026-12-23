@@ -222,3 +222,19 @@
   #printView img {max-height:55vh;}
   #signed #printView .duo-grid {display:block;}
 }
+.data-actions {display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:12px 0;}
+.data-actions .warn {color:#aa303b;}
+#unpairedPrivacy {margin-top:15px;}
+#adminPanel .quota-row {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;align-items:center;gap:22px;border-top:1px solid #edf0f4;padding:16px 0;}
+.quota-row strong,.quota-row small {overflow-wrap:anywhere;}
+.quota-row small,.ops-detail span small {display:block;margin:5px 0 0;}
+.quota-row progress {width:100%;accent-color:#267b77;height:12px;}
+#adminPanel .backup-detail {border-top:1px solid #edf0f4;padding:13px 0;}
+#adminPanel .backup-detail summary {cursor:pointer;font-size:14px;}
+#adminPanel .backup-detail code {display:block;margin-top:8px;font-size:12px;overflow-wrap:anywhere;user-select:all;}
+#adminPanel .ops-heading {flex-wrap:wrap;}
+@media(max-width:620px) {
+  #adminPanel .quota-row {grid-template-columns:minmax(0,1fr) auto;gap:8px;}
+  .quota-row div:nth-child(2) {grid-row:2;grid-column:span 2;}
+  .data-actions .primary,.data-actions .outline {width:100%;}
+}

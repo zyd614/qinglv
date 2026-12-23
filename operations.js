@@ -2,6 +2,8 @@
 
 const { randomUUID } = require("node:crypto");
 const { fail } = require("./database");
+const {storageStats,setQuota}=require("./media");
+const {stashEntry,restore}=require("./recycling");
 
 const DAY = 86400000;
 const chinaDay = (at = Date.now()) => new Date(at + 8 * 3600000).toISOString().slice(0,10);
@@ -22,7 +24,7 @@ const defaults = {
 };
 const roleNames = { manager:"运营管理员", reviewer:"审核员", member:"普通用户" };
 const permissions = {
-  owner:["users","reports","tickets","notices","questions","roles","settings","backups","pairs","reset"],
+  owner:["users","reports","tickets","notices","questions","roles","settings","backups","pairs","reset","quota","restore","migrate","archive"],
   manager:["users","reports","tickets","notices","questions","pairs"],
   reviewer:["reports"],
 };
@@ -92,9 +94,7 @@ function operations(store, {mail, auth, text, imageValue, dateValue, storage}) {
       audit:all("SELECT * FROM events ORDER BY id DESC LIMIT 300"),
       storage:{
         engine:storage.engine, bytes:storage.size(),
-        images:one(`SELECT sum(length(image)) AS bytes,count(*) AS amount FROM
-          (SELECT image FROM entries WHERE image<>'' UNION ALL SELECT image FROM users WHERE image<>''
-           UNION ALL SELECT data AS image FROM identity_images)`),
+        ...storageStats(store),
         counts:all("SELECT kind,count(*) AS n FROM entries GROUP BY kind"),
         snapshots:all("SELECT * FROM snapshots ORDER BY at DESC LIMIT 20"),
       },
@@ -230,7 +230,8 @@ function operations(store, {mail, auth, text, imageValue, dateValue, storage}) {
     const collection=["notices","questions"].includes(resource);
     const allowed=collection ? (id?["DELETE","PATCH"]:["POST"]) :
       resource==="settings"&&!id ? ["PATCH"] :
-      resource==="backups"&&!id ? ["POST"] :
+      ["archive","migrate","backups"].includes(resource) ? (id?[]:["POST"]) :
+      resource==="restore" ? (id?["POST"]:[]) :
       id&&!["settings","backups"].includes(resource) ? ["PATCH"] : [];
     if (!allowed.includes(method)) fail(400,"操作或目标不正确。");
     let target=id || "", action="", kind="admin";
@@ -260,7 +261,7 @@ function operations(store, {mail, auth, text, imageValue, dateValue, storage}) {
       }
     } else if (resource==="reports") {
       const detail=one("SELECT username,kind FROM entries e JOIN users u ON u.id=e.author WHERE e.id=?",id);
-      store.moderate(id,body.decision);
+      store.moderate(id,body.decision,key=>stashEntry(store,key));
       kind="review";
       action=body.decision==="remove"?"删除被举报内容":"保留被举报内容";
       target=(detail?.username||"")+" · "+(detail?.kind==="messages"?"留言":"日常");
@@ -280,6 +281,16 @@ function operations(store, {mail, auth, text, imageValue, dateValue, storage}) {
       updateSettings(body);
       action="更新站点配置";
       target=Object.keys(body).filter(k=>Object.hasOwn(defaults,k)).join(", ");
+    } else if (resource==="quota") {
+      setQuota(store,id,body.miB);
+      action="调整相册额度至 "+body.miB+" MiB";
+    } else if (resource==="restore") {
+      restore(store,user,id);
+      action="恢复审核回收站内容";
+    } else if (resource==="migrate" || resource==="archive") {
+      if (!store.maintenance || !store.vault) fail(409,"请先连接 R2。");
+      await store.maintenance(resource);
+      action=resource==="archive"?"备份至独立存储桶":"迁移旧照片";
     } else if (resource==="backups") {
       if (!storage.backup) fail(409,"当前环境不支持备份。");
       if (one("SELECT 1 FROM snapshots WHERE at>?",Date.now()-60000)) fail(429,"请在一分钟后再试。");
