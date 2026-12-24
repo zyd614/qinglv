@@ -39,7 +39,7 @@ async function platform(t) {
         body:body?[Buffer.from(JSON.stringify(body))]:[]},"/api/"+route,"local");
       assert.equal(res.status,status,route+" "+res.status);
       if (res.headers.get("set-cookie")) cookie=res.headers.get("set-cookie").split(";")[0];
-      if (res.headers.get("content-type").startsWith("image/")) return Buffer.from(await res.arrayBuffer());
+      if (/^(image|audio)\//.test(res.headers.get("content-type"))) return Buffer.from(await res.arrayBuffer());
       return res.json();
     };
   }
@@ -51,6 +51,128 @@ async function platform(t) {
   const {space}=await b("join",{code:(await a("invites",{})).invite.code});
   return {store,media,vault,a,b,c,admin,space:space.id,alice:aa.user.id,bob:bb.user.id};
 }
+
+test("位置需要双方确认，普通状态、个人导出和云快照不含坐标，停止或到期即失效",async t=>{
+  const {store,a,b,c,vault}=await platform(t);
+  const left={action:"share",consent:true,lat:312,lon:1215};
+  await c("distance",left,403);
+  await a("distance",{...left,consent:false},400);
+  await a("distance",{...left,lon:1881},400);
+  await a("distance",{...left,lat:312.33},400);
+  await a("distance",left);
+  assert.equal((await b("distance")).points,undefined);
+  await a("distance",left,409);
+  const next=await b("distance",{...left,lat:399,lon:1164});
+  assert.equal(next.distance.points,undefined);
+  assert.deepEqual((await a("distance")).points,[[121.5,31.2],[116.4,39.9]]);
+  assert.equal((await a("privacy/export",{password})).distance,undefined);
+  await store.maintenance();
+  const file=store.one("SELECT id FROM snapshots").id;
+  assert.equal((await (await vault.get(file)).arrayBuffer()).toString().includes("distance_shares"),false);
+  await b("distance",{action:"stop"});
+  assert.equal((await a("distance")).mine,false);
+  await a("distance",left);
+  await b("distance",left);
+  store.run("UPDATE distance_shares SET expires=1");
+  assert.equal((await a("distance")).points,undefined);
+  await cleanMedia(store);
+  assert.equal(store.one("SELECT count(*) AS n FROM distance_shares").n,0);
+});
+
+test("礼盒按约定日期由收礼人拆封，双方照料宠物及一起浇水点亮星章",async t=>{
+  const {store,a,b,c,space,alice}=await platform(t);
+  const day=(await a("state")).prompt.day;
+  const send={title:"日出",content:"周六接你去看海",wrap:"sea",day:"2099-01-01"};
+  const future=(await a("together/gift",send)).together.rows[0];
+  assert.ok(!JSON.stringify(await b("state")).includes(send.content));
+  assert.equal((await b("state")).together.rows[0].title,undefined);
+  await b("together/unwrap",{id:future.id},409);
+  await b("together/withdraw",{id:future.id},403);
+  await a("together/withdraw",{id:future.id});
+  const {id}=(await a("together/gift",{...send,day})).together.rows[0];
+  await a("together/unwrap",{id},403);
+  await c("together/unwrap",{id},403);
+  assert.equal((await b("together/unwrap",{id})).together.rows[0].content,send.content);
+  await a("together/withdraw",{id},409);
+  await b("together/unwrap",{id},409);
+  await a("together/brush",{},400);
+  await a("together/water",{});
+  await a("together/starlight",{},409);
+  await b("together/water",{});
+  await b("together/starlight",{});
+  await a("together/starlight",{},409);
+  store.run("INSERT INTO heart_log VALUES(?,?,?,?,?)",space,alice,day,"quiz",5);
+  await a("together/buy",{item:"cat"});
+  await a("together/petname",{name:"橘宝"});
+  await a("together/brush",{});
+  await a("together/brush",{},409);
+  assert.equal((await b("together/brush",{})).together.growth.brush,2);
+  assert.equal((await b("state")).together.rows.find(r=>r.kind==="petname").name,"橘宝");
+});
+
+test("语音支持分段读取，拒绝无效的播放区间",async()=>{
+  const {serveVoice}=require("./sharing");
+  const bytes=Buffer.from([1,2,3,4,5]);
+  for (const [range,expected] of [["bytes=0-1",[1,2]],["bytes=3-",[4,5]],["bytes=-3",[3,4,5]],["bytes=4-7",[5]]]) {
+    const res=serveVoice(bytes,new Headers(),range);
+    assert.equal(res.status,206);
+    assert.equal(res.headers.get("content-length"),String(expected.length));
+    assert.deepEqual([...new Uint8Array(await res.arrayBuffer())],expected);
+  }
+  for (const range of ["bytes=5-","bytes=2-0","bytes=-","bytes=3-4,6-7"]) {
+    const res=serveVoice(bytes,new Headers(),range);
+    assert.equal(res.status,416);
+    assert.equal(res.headers.get("content-range"),"bytes *"+"/5");
+  }
+});
+
+test("语音附件仅对本空间和被举报条目的审核者可读，校验格式、额度、导出和回收",async t=>{
+  const {store,a,b,c,admin,space,media,vault,alice}=await platform(t);
+  // Container signature fixture only. No recorded sound is stored in the test suite.
+  const head=Buffer.concat([Buffer.from("1a45dfa3","hex"),Buffer.from("webm----A_OPUS"),Buffer.alloc(116)]);
+  const clip=Buffer.concat([head,Buffer.from("1f43b675","hex"),Buffer.alloc(200)]);
+  const payload={voice:"data:audio/webm;base64,"+clip.toString("base64"),seconds:3};
+  await a("messages",{...payload,seconds:61},400);
+  await a("messages",{...payload,voice:picture},400);
+  await a("messages",{...payload,voice:"data:audio/webm;base64,"+head.toString("base64")},400);
+  await a("messages",{...payload,voice:"data:audio/webm;base64,"+png.toString("base64")},400);
+  await a("messages",{...payload,answerDay:"1999-11-01"},400);
+  const note=(await a("messages",payload,201)).messages[0];
+  assert.equal(note.image,"");
+  assert.equal(note.voice,"/api/voices/"+note.id);
+  const link=note.voice.slice(5);
+  assert.equal(usage(store,space).voices,1);
+  assert.equal(usage(store,space).count,0);
+  assert.equal(usage(store,space).used,clip.length);
+  assert.equal(media.size,1);
+  assert.equal(vault.size,1);
+  assert.deepEqual(await b(link),clip);
+  await c(link,null,404);
+  await a("photos/"+note.id,null,404);
+  await admin(link,null,404);
+  assert.equal((await a("privacy/export",{password})).messages[0].voice,note.voice);
+  assert.equal((await b("privacy/export",{password})).messages.length,0);
+  await b("reports",{id:note.id});
+  assert.deepEqual(await admin(link),clip);
+  await admin("admin/reports/"+note.id,{decision:"remove"},200,"PATCH");
+  await a(link,null,404);
+  await admin("admin/restore/"+note.id,{});
+  assert.deepEqual(await a(link),clip);
+  await admin(link,null,404);
+  await store.maintenance();
+  const dir=fs.mkdtempSync(path.join(tmpdir(),"xiangyu-voice-"));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true,maxRetries:3}));
+  for (const [key,bytes] of vault) {
+    fs.mkdirSync(path.dirname(path.join(dir,key)),{recursive:true});
+    fs.writeFileSync(path.join(dir,key),bytes);
+  }
+  const file=path.join(dir,store.one("SELECT id FROM snapshots").id);
+  const target=path.join(dir,"restored.sqlite");
+  assert.equal(restoreArchive(file,dir,target).files,1);
+  const restored=openStore(target);
+  try {assert.equal(restored.picture(restored.member(alice),"voices",note.id),payload.voice);}
+  finally {restored.close();}
+});
 
 test("双人通知即时唤醒，不携带正文，隐藏在线状态仍可收信，退出后旧连接失效",async t=>{
   const {a,b,c,admin}=await platform(t);
@@ -126,8 +248,13 @@ test("装扮独立同步，背景照片仅本人可读，导出、清理和备�
   const target=path.join(dir,"restored.sqlite");
   const snapshot=path.join(dir,store.one("SELECT id FROM snapshots").id);
   assert.equal(restoreArchive(snapshot,dir,target).files,1);
-  // Old backups predate both new tables and must still be usable after this release.
+  // v2 contains appearance and receipts. v1 predates both.
   const [header,...rows]=fs.readFileSync(snapshot,"utf8").trimEnd().split("\n").map(line=>JSON.parse(line));
+  assert.equal(header.format,"xiangyu-v3");
+  const v2=[{...header,format:"xiangyu-v2"},...rows].map(row=>JSON.stringify(row)+"\n").join("");
+  const v2file=path.join(dir,"v2-"+require("./database").hash(v2)+".jsonl");
+  fs.writeFileSync(v2file,v2);
+  assert.equal(restoreArchive(v2file,dir,path.join(dir,"v2.sqlite")).files,1);
   const tables=header.tables.filter(t=>!["message_status","appearance"].includes(t));
   const v1=[{...header,tables,format:"xiangyu-v1"},...rows.filter(([table])=>tables.includes(table))]
     .map(row=>JSON.stringify(row)+"\n").join("");

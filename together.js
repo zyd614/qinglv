@@ -51,11 +51,15 @@ function togetherState(store,data) {
   }
   for (const row of rows) {
     if (row.kind==="letter" && row.day>day) delete row.content;
+    if (row.kind==="gift" && !row.opened && row.author!==data.user.id) {
+      delete row.content;
+      delete row.title;
+    }
     if (row.kind==="quiz" && quizzes.get(row.day)<2 && row.author!==data.user.id) delete row.answer;
   }
   const photos=store.all("SELECT entry_id AS id,day,subject,author FROM photo_tasks WHERE space_id=? ORDER BY day DESC,author",space);
   const tasks=store.all("SELECT author,task FROM heart_log WHERE space_id=? AND day=?",space,day);
-  const growth=store.all(`SELECT task,count(*) AS n FROM heart_log WHERE space_id=? AND task IN ('water','feed') GROUP BY task`,space);
+  const growth=store.all(`SELECT task,count(*) AS n FROM heart_log WHERE space_id=? AND task IN ('water','feed','brush','playcat') GROUP BY task`,space);
   const turns=store.all(`SELECT kind FROM game_tables WHERE space_id=? AND json_extract(data,'$.winner')=''
     AND json_extract(data,'$.turn')=?`,space,data.user.id).map(row=>row.kind);
   return {rows,photos,tasks,turns,...roomBalance(store,space),growth:Object.fromEntries(growth.map(r=>[r.task,r.n])),
@@ -114,6 +118,27 @@ function togetherAction(store,user,kind,b,{text,dateValue}) {
       const target=date(b.day);
       requireValue(target>day,"请选择明天或之后的日期。");
       put(kind,{title:title(),content:text(b.content,2000),day:target});
+      break;
+    }
+    case "gift": {
+      const target=date(b.day);
+      requireValue(target>=day,"请选择今天或之后的日期。");
+      put(kind,{title:title(),content:text(b.content,600),day:target,
+        wrap:choice(b.wrap,["rose","sea","sun"]),opened:0});
+      break;
+    }
+    case "unwrap": {
+      const row=get(id(),"gift");
+      requireValue(row.author!==me,"请让收礼人拆开礼物。",403);
+      requireValue(!row.opened&&row.day<=day,"礼物还没到拆封日或已经拆开了。",409);
+      update(row,{opened:now});
+      break;
+    }
+    case "withdraw": {
+      const row=get(id(),"gift");
+      mine(row);
+      requireValue(!row.opened,"对方已经拆开了这份礼物。",409);
+      run("DELETE FROM together_log WHERE id=? AND space_id=?",row.id,space);
       break;
     }
     case "quiz": {
@@ -212,8 +237,21 @@ function togetherAction(store,user,kind,b,{text,dateValue}) {
       update(r,{visible:b.visible});
       break;
     }
-    case "water": case "feed": {
-      if (kind==="feed") requireValue(owns("cat"),"请先领养橘猫。");
+    case "petname": {
+      requireValue(owns("cat"),"请先领养橘猫。");
+      const name=text(b.name,10);
+      run("DELETE FROM together_log WHERE space_id=? AND kind='petname'",space);
+      put(kind,{name},"cat");
+      break;
+    }
+    case "starlight": {
+      requireValue(one("SELECT count(*) AS n FROM heart_log WHERE space_id=? AND task='water' AND day=?",space,day).n===2,
+        "等你们今天都浇过水，再轻点天空试试。",409);
+      put(kind,{day},"sky");
+      break;
+    }
+    case "water": case "feed": case "brush": case "playcat": {
+      if (kind!=="water") requireValue(owns("cat"),"请先领养橘猫。");
       requireValue(!one("SELECT 1 FROM heart_log WHERE space_id=? AND author=? AND day=? AND task=?",space,me,day,kind),"今天已经完成了。",409);
       task(kind);
       break;

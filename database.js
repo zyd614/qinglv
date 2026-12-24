@@ -159,6 +159,10 @@ function createStore({ exec, one, all, run, transaction, close }) {
     CREATE TABLE IF NOT EXISTS message_status (
       entry_id TEXT PRIMARY KEY REFERENCES entries(id) ON DELETE CASCADE, seen INTEGER NOT NULL DEFAULT 0
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS distance_shares (
+      space_id TEXT NOT NULL, user_id TEXT NOT NULL, lat INTEGER NOT NULL, lon INTEGER NOT NULL, expires INTEGER NOT NULL,
+      PRIMARY KEY(space_id,user_id), FOREIGN KEY(space_id,user_id) REFERENCES members(space_id,user_id)
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS appearance (
       id TEXT PRIMARY KEY REFERENCES users(id), font TEXT NOT NULL DEFAULT 'auto',
       decor TEXT NOT NULL DEFAULT 'auto', image TEXT NOT NULL DEFAULT '', visible INTEGER NOT NULL DEFAULT 1,
@@ -237,7 +241,8 @@ function createStore({ exec, one, all, run, transaction, close }) {
     const profiles = Object.fromEntries(people.map(person => [person.id, person]));
     const records = { dailies: [], messages: [], wishes: [] };
     const rows = all(`SELECT e.id,e.kind,e.author,e.content,e.created_at AS createdAt,e.completed,
-      CASE WHEN e.image='' THEN '' ELSE '/api/photos/'||e.id END AS image,
+      CASE WHEN e.kind='dailies' AND e.image<>'' THEN '/api/photos/'||e.id ELSE '' END AS image,
+      CASE WHEN e.kind='messages' AND e.image<>'' THEN '/api/voices/'||e.id ELSE '' END AS voice,
       EXISTS(SELECT 1 FROM reports r WHERE r.entry_id=e.id AND r.reporter=?) AS reported,
       EXISTS(SELECT 1 FROM stars s WHERE s.entry_id=e.id AND s.user_id=?) AS starred,
       p.category,p.due,p.finished,a.day,a.question,ms.seen
@@ -252,7 +257,8 @@ function createStore({ exec, one, all, run, transaction, close }) {
 
   function overview(reviewOnly=false) {
     const reports = all(`SELECT e.id,e.kind,e.content,u.username AS author,p.username AS reporter,
-        r.created_at AS createdAt,CASE WHEN e.image='' THEN '' ELSE '/api/photos/'||e.id END AS image
+        r.created_at AS createdAt,CASE WHEN e.kind='dailies' AND e.image<>'' THEN '/api/photos/'||e.id ELSE '' END AS image,
+        CASE WHEN e.kind='messages' AND e.image<>'' THEN '/api/voices/'||e.id ELSE '' END AS voice
       FROM reports r JOIN entries e ON e.id=r.entry_id JOIN users u ON u.id=e.author
       JOIN users p ON p.id=r.reporter ORDER BY r.created_at DESC`);
     if (reviewOnly) return { reports };
@@ -268,9 +274,12 @@ function createStore({ exec, one, all, run, transaction, close }) {
   function picture(viewer, type, id) {
     let row;
     if (viewer.admin) {
-      if (type === "photos") {
-        row = one("SELECT image FROM entries JOIN reports ON reports.entry_id=entries.id WHERE entries.id=?", id);
+      if (type === "photos" || type==="voices") {
+        row = one("SELECT image FROM entries JOIN reports ON reports.entry_id=entries.id WHERE entries.id=? AND kind=?", id,
+          type==="voices"?"messages":"dailies");
       }
+    } else if (type==="voices") {
+      row=one("SELECT image FROM entries WHERE space_id=? AND id=? AND kind='messages'",viewer.space_id,id);
     } else if (type === "backgrounds") {
       if (viewer.id===id) row=one("SELECT image FROM appearance WHERE id=?",id);
     } else if (type === "avatars") {
@@ -279,7 +288,7 @@ function createStore({ exec, one, all, run, transaction, close }) {
     } else {
       row = one("SELECT image FROM entries WHERE space_id=? AND id=? AND kind='dailies'", viewer.space_id, id);
     }
-    if (!row?.image) fail(404, "未找到图片。");
+    if (!row?.image) fail(404, "未找到媒体文件。");
     return row.image;
   }
 
@@ -299,6 +308,7 @@ function createStore({ exec, one, all, run, transaction, close }) {
     transaction(() => {
       if (!run("UPDATE users SET disabled=? WHERE id=?", Number(disabled), id).changes) fail(404, "用户不存在。");
       if (disabled) {
+        run("DELETE FROM distance_shares WHERE space_id IN (SELECT space_id FROM members WHERE user_id=? AND active=1)",id);
         run("DELETE FROM sessions WHERE user_id=?", id);
         run("DELETE FROM invites WHERE user_id=?", id);
         run("DELETE FROM mail_verifications WHERE user_id=?", id);

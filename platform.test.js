@@ -362,10 +362,13 @@ test("双方同意才上榜，解绑需双方确认与冷静期，重新配对�
   await c.get("photos/"+entry.id,404);
   await a.get("photos/"+entry.id,404);
   assert.ok(db.prepare("SELECT 1 FROM entries WHERE id=?").get(entry.id));
+  await a.post("distance",{action:"share",consent:true,lat:312,lon:1215});
   const snapshots=(await owner.post("admin/backups")).storage.snapshots;
   const snapshot=new DatabaseSync(path.join(dir,"backups",snapshots[0].id),{readOnly:true});
   try {
     assert.equal(snapshot.prepare("PRAGMA integrity_check").get().integrity_check,"ok");
+    assert.equal(snapshot.prepare("SELECT count(*) AS n FROM distance_shares").get().n,0);
+    assert.equal((await a.get("distance")).mine,true);
   } finally { snapshot.close(); }
 });
 

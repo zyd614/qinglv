@@ -96,6 +96,9 @@ function partnerNews() {
 }
 function ourUpdates() {
   const list=[];
+  if (state.distance?.other&&!state.distance.mine) list.push(["distance","对方邀请你查看两地距离"]);
+  const gifts=rowsOf("gift").filter(r=>!isMe(r)&&!r.opened&&r.day<=todayKey());
+  if (gifts.length) list.push(["gifts",`有 ${gifts.length} 份礼物可以拆开了`]);
   const kisses=incoming();
   if (kisses.length) list.push(["kiss",`${partner().name} 给你留了 ${kisses.length} 份想念`]);
   for (const r of rowsOf("coupon").filter(r=>r.status==="pending"&&isMe(r))) list.push(["coupons","等待兑现 · "+r.title]);
@@ -127,6 +130,7 @@ setInterval(()=>{
 },60000);
 
 function afterSection() {
+  if (tab==="distance") showDistance();
   if (arcadeKinds.includes(tab)) mountGame();
   const count=ourUpdates().length;
   if (tab==="room" || tab==="play") $("page").dataset.period=roomTime().period;

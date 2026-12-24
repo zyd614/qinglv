@@ -127,8 +127,10 @@ function homePage() {
     <aside class="home-column">
       ${promptCard()}${moodCard()}${partnerNews()}
       <section class="paper more-together">
+        ${goPage("gifts","惊喜礼盒","link","gift")}
+        ${goPage("distance","两地之间","link","map-pinned")}
         ${goPage("datebox","抽个约会","link","dices")}
-        ${goPage("review","本月回顾","link","book-heart")}
+        ${goPage("yearbook","年度回忆册","link","book-heart")}
         ${goPage("wishes","心愿单","link","sparkles")}
         ${goPage("kiss","想念往来","link","heart")}
       </section>
@@ -279,7 +281,7 @@ function conversation() {
         <div class="byline"><b>${escapeText(sender.name)}</b><time>${clockText(note.createdAt)}</time>
         ${mine&&note.seen!=null?`<small class="receipt ${note.seen?"seen":""}">${note.seen?"已读":"已发送"}</small>`:""}</div>
         <div class="bubble">${note.question ? `<div class="question-copy">${icon("messages-square")}${escapeText(note.question)}</div>` : ""}
-          <p>${escapeText(note.content)}</p></div>
+          ${note.voice?voiceButton(note):`<p>${escapeText(note.content)}</p>`}</div>
       </div>${recordActions(note)}</article>`;
   }).join("");
 }
@@ -314,6 +316,7 @@ function messagePage() {
         <textarea name="content" rows="2" aria-label="留言" placeholder="今天想对你说什么？" maxlength="300" required>${escapeText(journalUI.draft)}</textarea>
         <div id="emojiBox" hidden>${["❤️","🥰","🥺","🤗","😘","😊","🌷","🌙","☀️","🎉","☕","✨"].map(emoji=>cmd("emoji",emoji,"","emoji",emoji)).join("")}</div>
         <div class="row-buttons"><div class="quick">${cmd("emojiBox","表情","smile","icon")}
+          ${doBtn("voice","录制语音","mic","icon")}
           ${cmd("answer","今日一问","messages-square","link")}<small id="remaining">${journalUI.draft.length}/300</small></div>
           <button type="submit" class="primary">${icon("send")}发送</button>
         </div>

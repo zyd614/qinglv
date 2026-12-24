@@ -75,7 +75,8 @@ function eventPage() {
       `<strong>${r.when}</strong>${removeBtn(r)}`,icon("calendar-heart"))).join(""),addBtn("event","纪念日"))}
     <div class="stack">${panel("从那天开始",`<p class="big-num">${daysTogether()} <small>天</small></p><p>${state.space.since}</p>
     <p class="sub">按北京时间计算。打开首页或消息页就能看到临近提醒，闰日纪念日在平年按 2 月 28 日计算。</p>`,doBtn("since","修改","pencil","link"))}
-    ${goPage("milestone","查看相伴里程碑","soft","flag")}${goPage("calendar","打开共享日历","outline","calendar-days")}</div></div>`;
+      ${doBtn("gift","为纪念日准备礼物","gift","primary",upcoming().find(o=>o.type==="event"&&o.diff>=0)?.target||"")}
+      ${goPage("milestone","查看相伴里程碑","soft","flag")}${goPage("calendar","打开共享日历","outline","calendar-days")}</div></div>`;
 }
 function editPlan(title="",note="") {
   const start=viewOptions.calendarDay || (viewMonth()===todayKey().slice(0,7)?todayKey():viewMonth()+"-01");

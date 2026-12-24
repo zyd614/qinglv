@@ -11,14 +11,15 @@ const allImages=`SELECT image FROM entries WHERE image<>'' UNION ALL SELECT imag
   UNION ALL SELECT image FROM appearance WHERE image<>''
   UNION ALL SELECT image FROM recycle WHERE image<>''`;
 function usage(store,space) {
-  const row=store.one(`SELECT coalesce(sum(${sizeSQL}),0) AS used,count(*) AS count
+  const row=store.one(`SELECT coalesce(sum(${sizeSQL}),0) AS used,count(CASE WHEN kind='dailies' THEN 1 END) AS count,
+    count(CASE WHEN kind='messages' THEN 1 END) AS voices
     FROM entries WHERE space_id=? AND image<>''`,space);
   return {...row,limit:store.one("SELECT capacity FROM space_limits WHERE space_id=?",space)?.capacity??DEFAULT_MB*MIB};
 }
 function checkSpace(store,space,bytes) {
   if (!space) fail(403,"请先完成配对。");
   const {used,limit}=usage(store,space);
-  if (used+bytes>limit) fail(413,"双人相册额度不足，已有照片可以正常查看。请联系站长调整额度。");
+  if (used+bytes>limit) fail(413,"照片和语音的共享额度不足。请联系站长调整额度。");
 }
 function storageStats(store) {
   const images=store.one(`SELECT count(*) AS amount,coalesce(sum(${sizeSQL}),0) AS bytes,
@@ -43,10 +44,11 @@ function setQuota(store,id,miB) {
 }
 function unpack(image) {
   if (image.startsWith("r2:")) {
-    const match=/^r2:(\d+):(png|jpeg|webp):([a-f0-9-]{36}):([a-f0-9]{64})$/.exec(image);
-    if (!match) fail(500,"图片引用异常。");
+    const match=/^r2:(\d+):(png|jpeg|webp|webm|mp4|ogg):([a-f0-9-]{36}):([a-f0-9]{64})$/.exec(image);
+    if (!match) fail(500,"媒体文件引用异常。");
     const [,size,type,id,digest]=match;
-    return {size:Number(size),type:"image/"+type,key:`media/${id}-${digest}`,digest};
+    const prefix=["webm","mp4","ogg"].includes(type)?"audio/":"image/";
+    return {size:Number(size),type:prefix+type,key:`media/${id}-${digest}`,digest};
   }
   const split=image.indexOf(",");
   const bytes=Buffer.from(image.slice(split+1),"base64");
@@ -65,11 +67,11 @@ async function checkedPut(bucket,file,bytes) {
 async function readMedia(store,image) {
   const file=unpack(image);
   if (file.bytes) return file;
-  if (!store.media||!store.vault) fail(503,"图片存储未连接，请联系站长。");
+  if (!store.media||!store.vault) fail(503,"媒体存储未连接，请联系站长。");
   let bytes=await checkedGet(store.media,file).catch(()=>null);
   if (!bytes) {
     bytes=await checkedGet(store.vault,file).catch(()=>null);
-    if (!bytes) fail(503,"图片暂不可用，请稍后重试。");
+    if (!bytes) fail(503,"媒体文件暂不可用，请稍后重试。");
     // Serve a verified mirror without rewriting a potentially retired object.
   }
   return {type:file.type,bytes};
@@ -80,7 +82,7 @@ function retire(store,image,now=Date.now()) {
 }
 async function stageMedia(store,image) {
   if (!image || !store.media && !store.vault && store.storage.engine!=="Cloudflare") return image;
-  if (!store.media||!store.vault) fail(503,"请先连接照片和备份存储。");
+  if (!store.media||!store.vault) fail(503,"请先连接媒体和备份存储。");
   const {bytes,type}=unpack(image);
   const ref=`r2:${bytes.length}:${type.slice(6)}:${randomUUID()}:${hash(bytes)}`;
   const file=unpack(ref);
@@ -91,12 +93,12 @@ async function stageMedia(store,image) {
     await checkedPut(store.media,file,bytes);
     return ref;
   } catch {
-    fail(503,"两份图片未能全部保存，请稍后重试。");
+    fail(503,"媒体文件未能完整保存，请稍后重试。");
   }
 }
 function acceptMedia(store,image) {
   if (image?.startsWith("r2:")&&!store.run("DELETE FROM media_cleanup WHERE ref=? AND active_until>?",image,Date.now()).changes)
-    fail(409,"图片上传已过期，请重新选择。");
+    fail(409,"文件上传已过期，请重试。");
 }
 async function migrateImages(store,max=12) {
   if (!store.media||!store.vault) fail(409,"当前没有连接两份对象存储。");
@@ -119,6 +121,7 @@ async function migrateImages(store,max=12) {
 async function cleanMedia(store) {
   const now=Date.now();
   store.transaction(()=>{
+    store.run("DELETE FROM distance_shares WHERE expires<=?",now);
     for (const row of store.all("SELECT id,image FROM recycle WHERE expires<=? LIMIT 100",now)) {
       retire(store,row.image,now);
       store.run("DELETE FROM recycle WHERE id=?",row.id);

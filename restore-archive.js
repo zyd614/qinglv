@@ -16,7 +16,7 @@ function restoreArchive(filename,vault,target) {
   const lines=source.toString("utf8").trimEnd().split("\n");
   const manifest=JSON.parse(lines.shift());
   const expected=manifest.format==="xiangyu-v1"?tables.slice(0,tables.indexOf("appearance")):
-    manifest.format==="xiangyu-v2"?tables:null;
+    ["xiangyu-v2","xiangyu-v3"].includes(manifest.format)?tables:null;
   if (!expected||JSON.stringify(expected)!==JSON.stringify(manifest.tables))
     throw new Error("备份格式与当前版本不兼容。");
   for (const suffix of ["","-wal","-shm","-journal"]) {
@@ -35,7 +35,7 @@ function restoreArchive(filename,vault,target) {
         if (row.image?.startsWith("r2:")) {
           const file=unpack(row.image);
           const bytes=fs.readFileSync(path.join(vault,file.key));
-          if (hash(bytes)!==file.digest || bytes.length!==file.size) throw new Error("照片校验失败，已停止恢复。");
+          if (hash(bytes)!==file.digest || bytes.length!==file.size) throw new Error("媒体校验失败，已停止恢复。");
           row.image=`data:${file.type};base64,${bytes.toString("base64")}`;
           files++;
         }

@@ -24,7 +24,7 @@ function snapshot(store,at) {
     if (total>24*1024*1024) fail(507,"数据库快照超过 24 MiB。请先迁移旧照片，或改用分卷备份。");
     chunks.push(bytes);
   }
-  line({format:"xiangyu-v2",at,tables});
+  line({format:"xiangyu-v3",at,tables});
   store.transaction(()=>{
     for (const table of tables) {
       const limit=["users","entries","recycle","identity_images","appearance"].includes(table)?1:50;

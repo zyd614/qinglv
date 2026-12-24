@@ -168,6 +168,7 @@ function operations(store, {mail, auth, text, imageValue, dateValue, storage}) {
         run("UPDATE users SET mood='' WHERE id=?",id);
       }
       run("UPDATE members SET active=0 WHERE space_id=?",space);
+      run("DELETE FROM distance_shares WHERE space_id=?",space);
       run("UPDATE separations SET archived=? WHERE space_id=?",Date.now(),space);
       run("DELETE FROM ranking_votes WHERE space_id=?",space);
     });

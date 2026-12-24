@@ -16,7 +16,7 @@ for (const route of pages.keys()) {
   fs.writeFileSync(path.join(folder,"index.html"),htmlFor(route,html));
 }
 fs.writeFileSync(path.join(output, "_headers"), `/*
-  Content-Security-Policy: default-src 'self'; img-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
   Cross-Origin-Resource-Policy: same-origin

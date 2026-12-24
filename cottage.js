@@ -69,7 +69,11 @@ function cottageScene() {
     <path d="M0 1Q47 15 36 -24" fill="none" stroke="#df7737" stroke-width="10" stroke-linecap="round"/>
     <ellipse rx="20" ry="24" cy="-15"/><path d="M-22 -44L-22 -62L-9 -53Q1 -57 10 -53L21 -62L21 -38Q21 -22 0 -22Q-22 -22 -22 -44Z"/>
     <circle cx="-9" cy="-40" r="2.5" fill="#543934"/><circle cx="9" cy="-40" r="2.5" fill="#543934"/><circle cy="-35" r="3" fill="#fff"/>
-    <ellipse rx="10" ry="13" cy="-7" fill="#fff1d5"/></g>`:""}
+    <ellipse rx="10" ry="13" cy="-7" fill="#fff1d5"/>
+    ${has("scarf")?'<path fill="#c64961" d="M-17-26q15 5 34 0v6l-6 1 7 14-7 2-5-15-23-2z"/>':""}</g>`:""}
+  ${has("ball")?'<circle cx="268" cy="363" r="14" fill="#da6086"/><path d="M258 353l19 19m-23-8 17 11m8-22q-26 8-18 21t-47-1" fill="none" stroke="#9c4767" stroke-width="2"/>':""}
+  ${rowsOf("starlight").length?`<path d="M282 68L315 84 342 49 375 63 418 24" fill="none" stroke="#fff6c3" stroke-width="2"/>
+    ${[[282,68],[315,84],[342,49],[375,63],[418,24]].map(([x,y])=>`<path transform="translate(${x} ${y})" fill="#fff7ba" d="M0-12L3-3 12 0 3 3 0 12-3 3-12 0-3-3Z"/>`).join("")}`:""}
   ${night||dusk?`<rect width="800" height="430" fill="${night?"#131740":"#ec804c"}" opacity="${night ? .24 : .1}"/>`:""}
   ${snow?repeat(60,i=>`<circle cx="${i*271%800}" cy="${i*69%430}" r="${1+i%3}" fill="white" opacity=".75"/>`):""}
   </svg>`;
@@ -88,17 +92,20 @@ function roomPage() {
       doBtn("buy",cost+" 爱心","heart","soft",k)}</div>`;
   }).join("");
   return `<div class="duo-grid split"><div class="stack"><section class="paper cottage">
-    ${cottageScene()}<div class="stack"><div class="paper-head"><b>${togetherCatalog.items[season][0]} · ${period}</b>
+    <div class="sky-scene">${cottageScene()}<button type="button" class="sky-tap ${period==="黄昏"?"dusk":""}" data-do="starlight" aria-label="轻点天空，寻找彩蛋"></button></div>
+    <div class="stack"><div class="paper-head"><b>${togetherCatalog.items[season][0]} · ${period}</b>
     <strong>${icon("heart")} ${balance} 颗爱心</strong></div>
-    <p class="sub">一起浇水 ${growth.water||0} 次${hasCat?" · 投喂团团 "+(growth.feed||0)+" 次":""} · 共获得 ${earned} 颗爱心</p>
+    <p class="sub">一起浇水 ${growth.water||0} 次${hasCat?" · 投喂 "+esc(petName())+" "+(growth.feed||0)+" 次":""} · 共获得 ${earned} 颗爱心</p>
     <div class="quick">${complete("water")?"<span>今天已浇水</span>":doBtn("water","浇水","droplets","primary")}
       ${hasCat?complete("feed")?"<span>今天已喂猫</span>":doBtn("feed","喂猫","cat"):""}</div>
+    <p class="sub">${rowsOf("starlight").length?"你们的星章已经挂在天空。":"两个人同一天浇水后，试试轻点天上的太阳或月亮。"}</p>
     ${state.festival?`<p>为${esc(state.festival)}亮起了小灯。</p>`:""}
     </div></section>
+    ${petPanel(hasCat)}
     ${panel("布置你们的小屋",`<div class="shop-grid">${store}</div><p class="sub">花费两人共有的爱心解锁。布置会同步给对方，收起后可随时放回。时间和季节默认随北京时间变化。</p>`)}</div>
     <aside>${panel("今日任务",Object.entries(togetherCatalog.rewards).map(([k,[name,points]])=>lineItem(name,
       `${tasks.filter(t=>t.task===k).length} / 2 人完成 · +${points} 爱心`,
-      complete(k)?icon("check-circle"):taskLinks[k]?goPage(taskLinks[k],"去完成"):k==="feed"&&!hasCat?"<small>需领养橘猫</small>":doBtn(k,name,"","link"))).join("")+
+      complete(k)?icon("check-circle"):taskLinks[k]?goPage(taskLinks[k],"去完成"):Object.hasOwn(catTasks,k)&&!hasCat?"<small>需领养橘猫</small>":doBtn(k,name,"","link"))).join("")+
       '<p class="sub">每项每人每日奖励一次。完成共享日程或勾选小事的奖励归操作人，余额由两人共享。</p>')}</aside></div>`;
 }
 extraPages.room=roomPage;

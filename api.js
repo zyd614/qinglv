@@ -9,6 +9,7 @@ const {stageMedia,acceptMedia,retire,unpack,readMedia,checkSpace}=require("./med
 const {stashEntry,restore}=require("./recycling");
 const {privateStatus,personalExport,clearPersonal,closeAccount}=require("./privacy");
 const {liveUpdates,markRead}=require("./live");
+const {voiceValue,serveVoice,shareStatus,shareAction}=require("./sharing");
 
 const { Buffer } = require("node:buffer");
 
@@ -122,8 +123,9 @@ function writeSpace(store, mail, user, route, method, body,uploaded) {
     });
   } else if (method === "POST" && /^\/api\/(dailies|messages|wishes)$/.test(route)) {
     const kind = route.slice(5);
-    const image = kind === "dailies" ? uploaded||"" : "";
-    const content = text(body.content, { dailies: 500, messages: 300, wishes: 100 }[kind], !!image);
+    const image=uploaded||"";
+    const content=kind==="messages"&&image?`语音留言 · ${body.seconds} 秒`:
+      text(body.content, { dailies: 500, messages: 300, wishes: 100 }[kind], !!image);
     const id = randomUUID();
     store.transaction(() => {
       if (image) {
@@ -231,7 +233,7 @@ function createApi(store, config, sendMail, waitUntil) {
     }
     if (entering) throttle(ip + route, route === "/api/register" ? 12 : 40);
     if (!entering && route !== "/api/logout" && !auth.current(req)) fail(401, "请先登录。");
-    const payload = await bodyOf(req, ["/api/dailies", "/api/profile","/api/appearance","/api/admin/settings"].includes(route) ?
+    const payload = await bodyOf(req, route==="/api/messages"?1500000:["/api/dailies", "/api/profile","/api/appearance","/api/admin/settings"].includes(route) ?
       6 * 1024 * 1024 : route==="/api/game/sketch" ? 128*1024 : 16384);
     const settings=ops.settings();
     if (route==="/api/register" && (!settings.registration || settings.maintenance)) fail(403,"暂未开放注册。");
@@ -273,15 +275,16 @@ function createApi(store, config, sendMail, waitUntil) {
       if (!latest || latest.id!==user.id || latest.space_id!==user.space_id || latest.tier!==user.tier ||
           latest.admin!==user.admin) fail(412,"会话或配对已变更，请重新登录。");
     }
-    const media = route.match(/^\/api\/(avatars|photos|backgrounds)\/([a-f0-9-]+)$/);
+    const media = route.match(/^\/api\/(avatars|photos|backgrounds|voices)\/([a-f0-9-]+)$/);
     if (method === "GET" && media) {
-      const staffReport=user.tier && media[1]==="photos" && store.one("SELECT 1 FROM reports WHERE entry_id=?",media[2]);
+      const staffReport=user.tier && ["photos","voices"].includes(media[1]) && store.one("SELECT 1 FROM reports WHERE entry_id=?",media[2]);
       const authorized=()=>store.picture(staffReport ? {admin:true} : user, media[1], media[2]);
       const image=authorized();
       const file=await readMedia(store,image);
       recheck();
-      if (authorized()!==image) fail(404,"图片已更新。");
+      if (authorized()!==image) fail(404,"媒体文件已更新。");
       res.set("Content-Type",file.type);
+      if (media[1]==="voices") return serveVoice(file.bytes,res,req.headers.range);
       return new Response(file.bytes,{headers:res});
     }
 
@@ -293,6 +296,7 @@ function createApi(store, config, sendMail, waitUntil) {
       return json(res,200,ops.adminState(user));
     }
 
+    if (route==="/api/distance" && method==="GET") return json(res,200,shareStatus(store,user,true));
     if (route==="/api/live" && method==="POST") {
       throttle("live:"+user.id,180);
       return json(res,200,await live.poll(user,payload,recheck));
@@ -324,7 +328,18 @@ function createApi(store, config, sendMail, waitUntil) {
           recheck();
         } else uploaded="";
       }
-      if (isAppearance) {
+      if (route==="/api/messages" && method==="POST" && payload.voice!==undefined) {
+        throttle("upload:"+user.id,20);
+        const raw=voiceValue(payload);
+        checkSpace(store,user.space_id,unpack(raw).size);
+        uploaded=await stageMedia(store,raw);
+        recheck();
+      }
+      if (route==="/api/distance"&&method==="POST") {
+        if (payload.action!=="stop") throttle("share:"+user.id,8);
+        store.transaction(()=>shareAction(store,user,payload));
+        live.changed(user.space_id);
+      } else if (isAppearance) {
         store.transaction(()=>updateAppearance(store,user,payload,uploaded));
         if (payload.visible===false) live.hide(user);
       } else if (route==="/api/privacy/restore" && method==="POST") {
@@ -375,7 +390,10 @@ function createApi(store, config, sendMail, waitUntil) {
       live.changed(user.space_id);
     const data=ops.memberState(user);
     data.privacy=privateStatus(store,store.member(user.id));
-    if (data.space) data.together=togetherState(store,data);
+    if (data.space) {
+      data.together=togetherState(store,data);
+      data.distance=shareStatus(store,{id:user.id,space_id:data.space.id});
+    }
     return json(res, status, data);
   }
 

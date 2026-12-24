@@ -10,7 +10,8 @@ const togetherCatalog = {
     mine:["我的","user-round",""],
     dailies:["日常","notebook-pen","record","沿时间线翻阅手记"],
     album:["相册","images","record","把喜欢的照片收在一起"],
-    messages:["信箱","mail","record","留言和每日问答"],
+    messages:["信箱","mail","record","语音、文字和每日问答"],
+    yearbook:["年度回忆册","book-heart","record","一月一页，珍藏这一年"],
     letters:["时光邮局","mailbox","record","寄到未来某一天"],
     trips:["旅行足迹","map-pin","record","收集城市和沿途的照片"],
     songs:["情侣歌单","disc-3","record","分享喜欢的歌和理由"],
@@ -19,6 +20,7 @@ const togetherCatalog = {
     year:["年度报告","calendar-heart","record","把一整年装进口袋"],
     book:["纪念册","book-heart","record","导出整本图文手记"],
     room:["相遇小屋","house","play","种树、养猫和添置家具"],
+    gifts:["惊喜礼盒","gift","play","留一份到日子才能拆的惊喜"],
     kiss:["想你一下","heart","play","轻轻告诉对方，我想你了"],
     quiz:["默契挑战","messages-square","play","各选一个答案，一起揭晓"],
     datebox:["约会盲盒","dices","play","选好预算和天气就出发"],
@@ -29,6 +31,7 @@ const togetherCatalog = {
     sketch:["你画我猜","pencil-ruler","play","轮流出题，画出那个词"],
     gomoku:["五子棋","circle-dot","play","黑白对弈，五子连珠"],
     calendar:["共享日历","calendar-days","life","安排见面和纪念日"],
+    distance:["两地之间","map-pinned","life","双方同意后，看看相距多远"],
     events:["纪念日","calendar-heart","life","自定义倒数与提前提醒"],
     ledger:["情侣账本","wallet","life","月度支出和旅行预算"],
     goals:["共同存钱罐","piggy-bank","life","看看离梦想还有多远"],
@@ -63,10 +66,11 @@ const togetherCatalog = {
   seasons:["spring","summer","autumn","winter"],
   items:{
     flowers:["窗边花盆",2,"flower-2"], bench:["双人长椅",4,"armchair"], cat:["橘猫团团",6,"cat"],
-    lights:["星光灯串",5,"sparkles"], swing:["树下秋千",8,"wind"], winter:["雪中小屋",10,"snowflake"],
+    lights:["星光灯串",5,"sparkles"], swing:["树下秋千",8,"wind"], ball:["猫咪毛线球",3,"circle-dot"],
+    scarf:["猫咪小围巾",4,"ribbon"],winter:["雪中小屋",10,"snowflake"],
     autumn:["金色秋日",10,"leaf"], spring:["樱花时节",10,"flower"], summer:["夏日原野",10,"sun"]
   },
-  rewards:{diary:["写日常",2],answer:["回答今日一问",2],kiss:["送出想念",1],water:["给树浇水",1],feed:["喂猫",1],quiz:["默契挑战",1],photo:["每日拍照",2],date:["完成约会",3],hundred:["完成一件小事",2]}
+  rewards:{diary:["写日常",2],answer:["回答今日一问",2],kiss:["送出想念",1],water:["给树浇水",1],feed:["喂猫",1],brush:["梳毛",1],playcat:["陪玩",1],quiz:["默契挑战",1],photo:["每日拍照",2],date:["完成约会",3],hundred:["完成一件小事",2]}
 };
 function pagePath(key) {
   if (key==="home") return "/";

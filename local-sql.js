@@ -41,9 +41,22 @@ function openStore(filename) {
       const folder = path.join(path.dirname(filename),"backups");
       fs.mkdirSync(folder,{recursive:true,mode:0o700});
       const name="encounter-"+new Date().toISOString().replace(/[:.]/g,"-")+".sqlite";
-      const file=path.join(folder,name);
-      await backup(db,file);
-      fs.chmodSync(file,0o600);
+      // Only publish a backup after removing temporary location shares and compacting it.
+      const stage=fs.mkdtempSync(path.join(folder,".pending-"));
+      const file=path.join(stage,name);
+      try {
+        await backup(db,file);
+        fs.chmodSync(file,0o600);
+        const copy=new DatabaseSync(file);
+        const output=path.join(folder,name);
+        try {
+          copy.exec("PRAGMA secure_delete=ON; DELETE FROM distance_shares;");
+          fs.closeSync(fs.openSync(output,"wx",0o600));
+          try {copy.prepare("VACUUM INTO ?").run(output);}
+          catch (err) {fs.unlinkSync(output);throw err;}
+        }
+        finally {copy.close();}
+      } finally {fs.rmSync(stage,{recursive:true,force:true,maxRetries:3});}
       return name;
     }
   };

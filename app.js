@@ -477,7 +477,7 @@ document.addEventListener("click", event => {
   if (data.remove && confirm("确定移到回收站吗？创建人可以在 7 天内恢复。")) {
     return busy(button,()=>change("wishes/"+data.remove,"DELETE"));
   }
-  if (data.report && confirm("确认将这条内容提交给管理员审核吗？管理员将能查看这条内容及其附图，并可将它删除。")) {
+  if (data.report && confirm("确认提交审核吗？管理员将能查看这条内容及其照片或语音，并可将它删除。")) {
     return busy(button,async ()=>{
       await change("reports","POST",{id:data.report});
       toast("已提交管理员审核。");

@@ -80,7 +80,8 @@ function summaryPage() {
       ${panel("值得记住的瞬间",wishes.slice(0,3).map(r=>lineItem(esc(r.content),"实现于 "+stampDay(r.finished))).join("")+
       trips.slice(0,3).map(r=>lineItem(esc(r.title),r.day)).join("") || blank("这一页，留给下一个实现的心愿。","sparkles"))}</div>
     ${logs.length?panel("第一篇和最近一篇",[...new Set([logs.at(-1),logs[0]])].map(r=>lineItem(esc(r.content||"留了一张照片"),byline(r))).join("")):""}
-    </div>${goPage(yearMode?"review":"year",yearMode?"查看月报":"查看年报","link","arrow-up-right")}</div>`;
+    </div>${yearMode?goPage("yearbook","翻开年度回忆册","soft","book-heart"):""}
+    ${goPage(yearMode?"review":"year",yearMode?"查看月报":"查看年报","link","arrow-up-right")}</div>`;
 }
 function bookPage() {
   return `<div class="stack"><div class="paper-head no-print"><p class="sub">共 ${state.dailies.length} 篇 · 打印时选择「另存为 PDF」可保留图文。</p>
