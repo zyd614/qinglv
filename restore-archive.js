@@ -15,7 +15,9 @@ function restoreArchive(filename,vault,target) {
   if (!digest || hash(source)!==digest) throw new Error("备份摘要校验失败，请使用未经改名的完整快照。");
   const lines=source.toString("utf8").trimEnd().split("\n");
   const manifest=JSON.parse(lines.shift());
-  if (manifest.format!=="xiangyu-v1"||JSON.stringify(tables)!==JSON.stringify(manifest.tables))
+  const expected=manifest.format==="xiangyu-v1"?tables.slice(0,tables.indexOf("appearance")):
+    manifest.format==="xiangyu-v2"?tables:null;
+  if (!expected||JSON.stringify(expected)!==JSON.stringify(manifest.tables))
     throw new Error("备份格式与当前版本不兼容。");
   for (const suffix of ["","-wal","-shm","-journal"]) {
     if (fs.existsSync(target+suffix)) throw new Error("目标或相关文件已存在，拒绝覆盖。");
@@ -29,7 +31,7 @@ function restoreArchive(filename,vault,target) {
       db.run("DELETE FROM configuration");
       for (const line of lines) {
         const [table,row]=JSON.parse(line);
-        if (!tables.includes(table)) throw new Error("备份包含未知数据表。");
+        if (!expected.includes(table)) throw new Error("备份包含未知数据表。");
         if (row.image?.startsWith("r2:")) {
           const file=unpack(row.image);
           const bytes=fs.readFileSync(path.join(vault,file.key));

@@ -8,6 +8,7 @@ const sizeSQL=`CASE WHEN image='' THEN 0 WHEN image LIKE 'r2:%' THEN CAST(substr
  ELSE (length(image)-instr(image,','))/4*3 - CASE WHEN substr(image,-2)='==' THEN 2
  WHEN substr(image,-1)='=' THEN 1 ELSE 0 END END`;
 const allImages=`SELECT image FROM entries WHERE image<>'' UNION ALL SELECT image FROM users WHERE image<>''
+  UNION ALL SELECT image FROM appearance WHERE image<>''
   UNION ALL SELECT image FROM recycle WHERE image<>''`;
 function usage(store,space) {
   const row=store.one(`SELECT coalesce(sum(${sizeSQL}),0) AS used,count(*) AS count
@@ -73,9 +74,9 @@ async function readMedia(store,image) {
   }
   return {type:file.type,bytes};
 }
-function retire(store,image) {
+function retire(store,image,now=Date.now()) {
   if (!image?.startsWith("r2:")) return;
-  store.run("INSERT OR REPLACE INTO media_cleanup VALUES(?,?,?)",image,Date.now(),Date.now()+31*DAY);
+  store.run("INSERT OR REPLACE INTO media_cleanup VALUES(?,?,?)",image,now,now+31*DAY);
 }
 async function stageMedia(store,image) {
   if (!image || !store.media && !store.vault && store.storage.engine!=="Cloudflare") return image;
@@ -100,7 +101,7 @@ function acceptMedia(store,image) {
 async function migrateImages(store,max=12) {
   if (!store.media||!store.vault) fail(409,"当前没有连接两份对象存储。");
   let moved=0;
-  for (const table of ["users","entries","recycle"]) {
+  for (const table of ["users","entries","recycle","appearance"]) {
     const ids=store.all(`SELECT id FROM ${table} WHERE image LIKE 'data:%' LIMIT ?`,max-moved);
     for (const {id} of ids) {
       const before=store.one(`SELECT image FROM ${table} WHERE id=?`,id)?.image;
@@ -119,7 +120,7 @@ async function cleanMedia(store) {
   const now=Date.now();
   store.transaction(()=>{
     for (const row of store.all("SELECT id,image FROM recycle WHERE expires<=? LIMIT 100",now)) {
-      retire(store,row.image);
+      retire(store,row.image,now);
       store.run("DELETE FROM recycle WHERE id=?",row.id);
     }
   });

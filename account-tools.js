@@ -18,6 +18,8 @@ function privacyPage() {
   const deleted=recycle.map(r=>lineItem(esc(r.label),`${recycledNames[r.kind]} · ${time(r.expires)} 前可恢复`,
     doBtn("restoreMine","恢复","rotate-ccw","soft",r.id))).join("");
   return `<div class="duo-grid"><section class="stack">${panel("双人相册",quota)}
+    ${panel("在线状态",`<p class="sub">开启后，对方可以看到你正在使用相遇。打开信箱并看到新留言时，会发送已读回执。</p>`+
+      doBtn("presence",state.user.appearance.visible?"隐藏我的在线状态":"显示我的在线状态",state.user.appearance.visible?"eye-off":"eye","outline"))}
     ${panel("我的账号",personalControls())}</section>
     ${panel("我的回收站",`<p class="sub">保留 7 天，只能恢复你创建的心愿和生活记录。被审核删除的日常与留言需联系站长处理。</p>`+
       (deleted||blank("暂无可恢复的记录。","archive-restore")))}</div>`;
@@ -49,7 +51,7 @@ async function downloadPersonal(data) {
     entry.push(bytes,true);
     if (error) throw error;
   };
-  const media=[pack.profile,...pack.album].filter(row=>row.image);
+  const media=[pack.profile,pack.profile.appearance,...pack.album].filter(row=>row?.image);
   const headers={"X-Encounter-User":me};
   if (pack.space) headers["X-Encounter-Space"]=pack.space.id;
   for (const [i,row] of media.entries()) {
@@ -58,7 +60,7 @@ async function downloadPersonal(data) {
     const response=await fetch(row.image,{headers});
     const ext=response.headers.get("content-type")?.match(/^image\/(png|jpeg|webp)/)?.[1];
     if (!response.ok||!ext) throw new Error("有图片未能读取，请重新导出。");
-    row.image=`images/${row.id}.${ext}`;
+    row.image=`images/${row===pack.profile.appearance?"background":row.id}.${ext}`;
     add(row.image,new Uint8Array(await response.arrayBuffer()));
   }
   add("my-data.json",fflate.strToU8(JSON.stringify(pack,null,2)));
@@ -72,9 +74,10 @@ async function downloadPersonal(data) {
   toast("已生成私人数据包，请妥善保管。");
 }
 Object.assign(extraActions,{
+  presence:()=>change("appearance","PATCH",{visible:!state.user.appearance.visible}),
   restoreMine:id=>change("privacy/restore","POST",{id}),
-  personalZip:()=>verifyBox("导出我的数据","将在浏览器本地生成未加密的 ZIP，包含个人资料、头像、反馈及当前空间中你发布的日常、照片、留言、心愿和互动。未到期信件不包含正文。",downloadPersonal),
-  clearPersonal:()=>verifyBox("清理资料","将清除你的头像、邮箱、生日、心情与历史、收藏、反馈和邀请码，同时退出榜单。保留账号、昵称和双人手记。这项操作不进入回收站。",
+  personalZip:()=>verifyBox("导出我的数据","将在浏览器本地生成未加密的 ZIP，包含个人资料、头像、背景照片、反馈及当前空间中你发布的日常、照片、留言、心愿和互动。未到期信件不包含正文。",downloadPersonal),
+  clearPersonal:()=>verifyBox("清理资料","将清除你的头像、背景照片、邮箱、生日、心情与历史、收藏、反馈和邀请码，同时退出榜单。保留账号、昵称和双人手记。这项操作不进入回收站。",
     async data=>{await change("privacy/clear","POST",data);toast("资料已清理。");},true),
   closeAccount:()=>{
     if (state.space) return openEditor("注销前先解除配对",`<p class="sub">请先导出资料，然后完成解绑。双方确认后有 24 小时冷静期，待管理员批准后可重新登录注销。</p>
@@ -92,7 +95,7 @@ function storagePanel() {
     return `<div class="ops-detail">${title}${labelStatus(label,entry?.error?"red":entry?.succeeded?"green":"gray")}</div>`+
       (entry?.error?`<p class="ops-hint">${esc(entry.error)}</p>`:"");
   };
-  const cards=[["数据库",bytes(s.bytes)],["照片和头像",bytes(s.images.bytes)],["已存入 R2",s.images.objects+" 张"],
+  const cards=[["数据库",bytes(s.bytes)],["照片、背景和头像",bytes(s.images.bytes)],["已存入 R2",s.images.objects+" 张"],
     [cloud?"等待迁移":"本地图片",s.images.inline+" 张"],["待清理文件",s.pending+" 个"]];
   const summary=cards.map(([k,v])=>`<div class="ops-detail">${k}<b>${v}</b></div>`).join("");
   const jobs=jobStatus("daily","每日备份")+jobStatus("clean","过期清理")+

@@ -156,6 +156,14 @@ function createStore({ exec, one, all, run, transaction, close }) {
     CREATE TABLE IF NOT EXISTS closed_accounts (
       id TEXT PRIMARY KEY REFERENCES users(id), closed INTEGER NOT NULL
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS message_status (
+      entry_id TEXT PRIMARY KEY REFERENCES entries(id) ON DELETE CASCADE, seen INTEGER NOT NULL DEFAULT 0
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS appearance (
+      id TEXT PRIMARY KEY REFERENCES users(id), font TEXT NOT NULL DEFAULT 'auto',
+      decor TEXT NOT NULL DEFAULT 'auto', image TEXT NOT NULL DEFAULT '', visible INTEGER NOT NULL DEFAULT 1,
+      revision INTEGER NOT NULL DEFAULT 0
+    ) STRICT;
   `);
   if (!one("SELECT 1 FROM configuration WHERE key='seeded'")) {
     transaction(() => {
@@ -215,6 +223,9 @@ function createStore({ exec, one, all, run, transaction, close }) {
     if (!account || account.disabled) fail(401, "请重新登录。");
     const user = { ...one(`SELECT ${personColumns} FROM users u WHERE u.id=?`, id),
       role: "member", username: account.username, email: account.email };
+    const look=one(`SELECT font,decor,visible,revision,image<>'' AS hasImage FROM appearance WHERE id=?`,id);
+    user.appearance={font:look?.font||"auto",decor:look?.decor||"auto",visible:look?.visible!==0,
+      image:look?.hasImage?"/api/backgrounds/"+id+"?v="+look.revision:""};
     const spaceId = account.space_id;
     if (!spaceId) {
       const invite = one("SELECT code,expires FROM invites WHERE user_id=? AND expires>?", id, Date.now());
@@ -229,8 +240,9 @@ function createStore({ exec, one, all, run, transaction, close }) {
       CASE WHEN e.image='' THEN '' ELSE '/api/photos/'||e.id END AS image,
       EXISTS(SELECT 1 FROM reports r WHERE r.entry_id=e.id AND r.reporter=?) AS reported,
       EXISTS(SELECT 1 FROM stars s WHERE s.entry_id=e.id AND s.user_id=?) AS starred,
-      p.category,p.due,p.finished,a.day,a.question
+      p.category,p.due,p.finished,a.day,a.question,ms.seen
       FROM entries e LEFT JOIN plans p ON p.entry_id=e.id LEFT JOIN answers a ON a.entry_id=e.id
+      LEFT JOIN message_status ms ON ms.entry_id=e.id
       WHERE e.space_id=? ORDER BY e.created_at DESC,e.rowid DESC`, id, id, spaceId);
     for (const { kind, ...entry } of rows) {
       records[kind].push({ ...entry, completed: !!entry.completed, reported: !!entry.reported, starred: !!entry.starred });
@@ -259,6 +271,8 @@ function createStore({ exec, one, all, run, transaction, close }) {
       if (type === "photos") {
         row = one("SELECT image FROM entries JOIN reports ON reports.entry_id=entries.id WHERE entries.id=?", id);
       }
+    } else if (type === "backgrounds") {
+      if (viewer.id===id) row=one("SELECT image FROM appearance WHERE id=?",id);
     } else if (type === "avatars") {
       row = one(`SELECT u.image FROM users u LEFT JOIN members m ON m.user_id=u.id AND m.active=1
         WHERE u.id=? AND (u.id=? OR m.space_id=?)`, id, viewer.id, viewer.space_id);

@@ -1,7 +1,7 @@
 "use strict";
 const {fail}=require("./database");
 const {DAY,unpack,checkSpace}=require("./media");
-const children=["plans","answers","photo_tasks","stars"];
+const children=["plans","answers","photo_tasks","stars","message_status"];
 const supported=new Set(["dailies","messages","wishes","plan","event","expense","goal","deposit","trip","song"]);
 
 function stash(store,row,payload,image="") {
@@ -55,7 +55,7 @@ function restore(store,user,id) {
           fail(409,"当天已经有新的记录，未覆盖新内容。");
       }
       insertRow(store,"entries",{...data.entry,image:row.image});
-      for (const t of children) for (const value of data[t]) insertRow(store,t,value);
+      for (const t of children) for (const value of data[t]||[]) insertRow(store,t,value);
     } else {
       if (row.kind==="deposit" && !store.one(`SELECT 1 FROM together_log WHERE id=? AND space_id=? AND kind='goal'`,
         JSON.parse(data.moment.body).goal,row.space_id)) fail(409,"请先恢复存钱目标。");

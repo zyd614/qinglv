@@ -52,6 +52,104 @@ async function platform(t) {
   return {store,media,vault,a,b,c,admin,space:space.id,alice:aa.user.id,bob:bb.user.id};
 }
 
+test("双人通知即时唤醒，不携带正文，隐藏在线状态仍可收信，退出后旧连接失效",async t=>{
+  const {a,b,c,admin}=await platform(t);
+  const left={tab:randomUUID()},right={tab:randomUUID()};
+  await c("live",left,403);
+  await a("live",{tab:"bad"},400);
+  assert.equal((await a("live",left)).online,false);
+  assert.equal((await b("live",right)).online,true);
+  const current=await a("live",left);
+  assert.equal(current.online,true);
+  const waiting=a("live",{...left,...current});
+  await b("messages",{content:"等到花开"},201);
+  const event=await waiting;
+  assert.notEqual(event.cursor,current.cursor);
+  assert.deepEqual(Object.keys(event).sort(),["cursor","online"]);
+  await b("appearance",{visible:false},200,"PATCH");
+  assert.equal((await a("live",left)).online,false);
+  assert.equal((await b("live",right)).online,true);
+  assert.equal((await a("live",left)).online,false);
+  const session=await a("live",left);
+  const old=a("live",{...left,...session},412);
+  await a("logout",{});
+  await old;
+  assert.equal((await b("live",right)).online,false);
+  assert.equal((await admin("state")).storage.images.amount,0);
+});
+
+test("只有收件人能标记已读，重复回执不改时间，回收后可还原",async t=>{
+  const {a,b,c,admin,store,space,alice}=await platform(t);
+  const {id}= (await a("messages",{content:"回执"},201)).messages[0];
+  const request={ids:[id]};
+  await c("messages/read",request,403);
+  await b("messages/read",{ids:[id,"bad"]},400);
+  assert.deepEqual((await a("messages/read",request)).ids,[]);
+  assert.equal((await a("state")).messages[0].seen,0);
+  const receipt=await b("messages/read",request);
+  assert.deepEqual(receipt.ids,[id]);
+  assert.deepEqual((await b("messages/read",request)).ids,[]);
+  await b("reports",{id});
+  await admin("admin/reports/"+id,{decision:"remove"},200,"PATCH");
+  assert.equal(store.one("SELECT count(*) AS n FROM message_status").n,0);
+  await admin("admin/restore/"+id,{});
+  assert.equal((await a("state")).messages[0].seen,receipt.seen);
+  store.run("INSERT INTO entries VALUES(?,?,?,?,?,?,?,?)",randomUUID(),space,alice,"messages","旧留言","",0,Date.now()+1);
+  assert.equal((await b("state")).messages[0].seen,null);
+});
+
+test("装扮独立同步，背景照片仅本人可读，导出、清理和备份还原保留权限",async t=>{
+  const {a,b,c,admin,store,alice,vault}=await platform(t);
+  await a("appearance",{decor:"javascript:abc"},400,"PATCH");
+  await a("appearance",{font:"xxx"},400,"PATCH");
+  const choices={theme:"ocean",background:"dots",font:"kai",decor:"bloom",image:picture};
+  const result=await a("appearance",choices,200,"PATCH");
+  const wall="backgrounds/"+alice;
+  assert.equal(result.user.appearance.font,"kai");
+  assert.equal(result.user.appearance.decor,"bloom");
+  assert.deepEqual(await a(wall),png);
+  for (const visitor of [b,c,admin]) await visitor(wall,null,404);
+  assert.equal((await b("state")).profiles[alice].appearance,undefined);
+  assert.equal((await b("state")).user.appearance.image,"");
+  const pack=await a("privacy/export",{password});
+  assert.equal(pack.profile.appearance.image,result.user.appearance.image);
+  const {id}=(await a("messages",{content:"照片"},201)).messages[0];
+  await b("messages/read",{ids:[id]});
+  await store.maintenance();
+  const dir=fs.mkdtempSync(path.join(tmpdir(),"xiangyu-look-"));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true,maxRetries:3}));
+  for (const [key,bytes] of vault) {
+    const file=path.join(dir,key);
+    fs.mkdirSync(path.dirname(file),{recursive:true});
+    fs.writeFileSync(file,bytes);
+  }
+  const target=path.join(dir,"restored.sqlite");
+  const snapshot=path.join(dir,store.one("SELECT id FROM snapshots").id);
+  assert.equal(restoreArchive(snapshot,dir,target).files,1);
+  // Old backups predate both new tables and must still be usable after this release.
+  const [header,...rows]=fs.readFileSync(snapshot,"utf8").trimEnd().split("\n").map(line=>JSON.parse(line));
+  const tables=header.tables.filter(t=>!["message_status","appearance"].includes(t));
+  const v1=[{...header,tables,format:"xiangyu-v1"},...rows.filter(([table])=>tables.includes(table))]
+    .map(row=>JSON.stringify(row)+"\n").join("");
+  const v1file=path.join(dir,"old-"+require("./database").hash(v1)+".jsonl");
+  fs.writeFileSync(v1file,v1);
+  const legacy=path.join(dir,"old.sqlite");
+  assert.equal(restoreArchive(v1file,dir,legacy).files,0);
+  const oldDb=openStore(legacy);
+  try {
+    assert.equal(oldDb.state(alice).messages[0].seen,null);
+    assert.equal(oldDb.state(alice).user.appearance.image,"");
+  } finally {oldDb.close();}
+  const db=openStore(target);
+  try {
+    assert.equal(db.picture(db.member(alice),"backgrounds",alice),picture);
+    assert.ok(db.state(alice).messages[0].seen>0);
+  } finally {db.close();}
+  await a("privacy/clear",{password,confirm:"清理资料"});
+  await a(wall,null,404);
+  assert.equal((await a("state")).user.appearance.image,"");
+});
+
 test("私有照片双写、额度并发校验、独立权限、校验失败与残留清除",async t=>{
   const {store,a,b,c,admin,space,vault,media}=await platform(t);
   await a("admin/quota/"+space,{miB:1},403,"PATCH");
@@ -148,6 +246,9 @@ test("七天回收站，举报照片和心愿、账单、合拍仅按原权限�
   await admin("admin/reports/"+id,{decision:"remove"},200,"PATCH");
   store.run("UPDATE recycle SET expires=1");
   await admin("admin/restore/"+id,{},404);
+  // Cross a millisecond boundary on every clock read during a single sweep.
+  let tick=Date.now();
+  t.mock.method(Date,"now",()=>++tick);
   await cleanMedia(store);
   assert.equal(media.size,0);
   assert.equal(vault.size,1);

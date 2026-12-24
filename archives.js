@@ -9,7 +9,7 @@ const {randomUUID}=require("node:crypto");
 const tables=["users","closed_accounts","spaces","members","entries","plans","stars","reports",
   "answers","staff","configuration","identity_images","visits","events","notices","tickets",
   "questions","separations","ranking_votes","together_log","heart_log","photo_tasks","game_tables",
-  "space_limits","recycle"];
+  "space_limits","recycle","appearance","message_status"];
 const chinaDate=ms=>new Date(ms+8*3600000).toISOString().slice(0,10);
 // A backup made just after midnight must not suppress the next 03:15 run.
 const backupDay=ms=>chinaDate(ms-3*3600000);
@@ -24,10 +24,10 @@ function snapshot(store,at) {
     if (total>24*1024*1024) fail(507,"数据库快照超过 24 MiB。请先迁移旧照片，或改用分卷备份。");
     chunks.push(bytes);
   }
-  line({format:"xiangyu-v1",at,tables});
+  line({format:"xiangyu-v2",at,tables});
   store.transaction(()=>{
     for (const table of tables) {
-      const limit=["users","entries","recycle","identity_images"].includes(table)?1:50;
+      const limit=["users","entries","recycle","identity_images","appearance"].includes(table)?1:50;
       let last=0;
       for (;;) {
         const result=store.all(`SELECT rowid AS cursor_id,* FROM ${table} WHERE rowid>? ORDER BY rowid LIMIT ?`,last,limit);

@@ -108,19 +108,6 @@ function ourUpdates() {
   if (pastToday().length) list.push(["memories","往年今日有 "+pastToday().length+" 篇回忆，去看看"]);
   return list;
 }
-function homeExtras() {
-  const alerts=ourUpdates(),done=state.together.tasks.filter(t=>t.author===state.user.id).length;
-  return `<div class="home-tools">
-    ${doBtn("kiss","想你一下","heart","primary")}
-    ${["dailies","messages","wishes","calendar","room"].map(k=>goPage(k,pageInfo[k][0],"home-tool",pageInfo[k][1])).join("")}
-    ${goPage("room",`今日完成 ${done} 项 · ${state.together.balance} 爱心`,"link home-tasks","sparkles")}</div>
-    ${alerts.length?`<div class="duo-alerts">${alerts.slice(0,3).map(([k,label])=>goPage(k,label,"link","bell")).join("")}
-      ${alerts.length>3?goPage("inbox","查看全部"):""}</div>`:""}
-    <div class="today-strip">${goPage("photo","今日合拍 · "+state.together.subject,"link","camera")}
-      ${goPage("quiz","默契挑战","link","messages-square")}
-      ${goPage("datebox","抽个约会","link","dices")}
-      ${goPage("review","本月回顾","link","book-heart")}</div>`;
-}
 function renderSection() {
   if (tab==="home") return homePage();
   const [title,glyph,parent,detail]=pageInfo[tab];
@@ -160,8 +147,6 @@ function afterSection() {
 Object.assign(extraPages,{
   profile:()=>panel("我的名片",lineItem(esc(state.user.name),esc(state.user.username)+" · "+state.user.gender,action("profile","修改资料","pencil"),avatar(state.user))+
     lineItem("生日",state.user.birthday||"尚未填写")+goPage("theme","更换主题","link","palette")+goPage("privacy","数据与隐私","link","shield-check")),
-  theme:()=>panel("我的外观",`<div class="theme-preview">${Object.entries(colors).map(([v,label])=>`<button type="button" data-do="color" data-value="${v}" aria-pressed="${state.user.theme===v}"><span class="avatar ${v}">${icon("palette")}</span>${label}</button>`).join("")}</div>`+
-    doBtn("theme","背景与主题设置","settings")),
   awards:()=>panel("相伴的证明",awardList()+(state.site.ranking||state.ranking.mine?serviceButton("rank","情侣榜单","trophy"):"")),
   pairing:()=>panel("双人空间",lineItem(nameOf(partner().id),`从 ${state.space.since} 开始 · ${state.separation?"有一条解绑申请":"已配对"}`,serviceButton("separation","配对管理","heart-handshake"),avatar(partner()))+
     doBtn("since","修改相伴日期","pencil","link")),

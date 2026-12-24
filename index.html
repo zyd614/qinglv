@@ -6,10 +6,15 @@
   <meta name="theme-color" content="#fcf8f6">
   <title>相遇 · 两个人的生活手记</title>
   <link rel="icon" href="/mark.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/app-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="相遇">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/journal.css">
   <link rel="stylesheet" href="/admin.css">
   <link rel="stylesheet" href="/explore.css">
+  <link rel="stylesheet" href="/space.css">
   <script defer src="/lucide.js"></script>
   <script defer src="/journal.js"></script>
   <script defer src="/admin.js"></script>
@@ -23,6 +28,9 @@
   <script defer src="/keepsakes.js"></script>
   <script defer src="/fflate.js"></script>
   <script defer src="/account-tools.js"></script>
+  <script defer src="/presence.js"></script>
+  <script defer src="/space.js"></script>
+  <script defer src="/install.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
@@ -73,6 +81,7 @@
   </main>
 
   <div id="signed" hidden>
+    <img id="wallpaper" alt="" hidden>
     <header class="top"><div class="wrap top-inner">
       <button class="wordmark" id="home"><img src="/mark.svg" alt=""><span>相遇</span></button>
       <nav id="nav" aria-label="空间导航" hidden>
@@ -84,6 +93,7 @@
       </nav>
       <div class="tools">
         <button id="staffPortal" type="button" class="icon" hidden title="管理后台" aria-label="管理后台"><i data-lucide="shield"></i></button>
+        <button id="mailJump" type="button" class="icon" hidden title="两人信箱" aria-label="信箱"><i data-lucide="message-circle"></i><span id="mailBadge" hidden></span></button>
         <button id="community" type="button" class="icon" title="消息与空间管理" aria-label="消息与空间管理"><i data-lucide="bell"></i></button>
         <button id="themeSettingsButton" class="icon" title="主题与背景" aria-label="主题与背景"><i data-lucide="palette"></i></button>
         <button id="me" title="个人设置" aria-label="个人设置"></button>
@@ -123,9 +133,11 @@
     </main>
     <main id="journal" class="wrap journal" hidden>
       <section id="welcome" class="hero">
+        <div class="hero-art" aria-hidden="true"></div>
         <div id="couple"></div>
         <h1>在一起的第 <strong id="days"></strong> 天</h1>
         <button id="editDate"><i data-lucide="calendar-heart"></i><span id="since"></span><i data-lucide="pencil"></i></button>
+        <div id="heartActions"></div>
       </section>
       <section id="page"></section>
       <footer>相遇 &nbsp; / &nbsp; MADE FOR TWO</footer>

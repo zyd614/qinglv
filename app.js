@@ -7,7 +7,7 @@ const escapeText = value => String(value ?? "").replace(/[&<>"']/g, ch =>
 const time = ms => new Date(ms).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 const genders = ["女", "男", "保密"];
 const colors = { rose: "樱粉", ocean: "雾蓝", sage: "薄荷", lilac: "紫藤", sunset: "晚霞" };
-const textures = { paper: "柔雾", lines: "细线", blush: "渐变" };
+const textures = { paper: "柔雾", lines: "细线", blush: "渐变",grid:"方格",dots:"点阵" };
 const moods = { "想你": "heart", "开心": "sun", "平静": "cloud", "抱抱": "hand-heart" };
 let state = null;
 let tab = currentPage();
@@ -40,6 +40,7 @@ async function api(route, method = "GET", body = {}) {
 }
 
 function signOut() {
+  stopChannel();
   state = null;
   version++;
   location.replace("/");
@@ -100,6 +101,7 @@ function render(next) {
   document.body.dataset.gender = user.gender || "";
   document.body.dataset.theme = user.theme || "";
   document.body.dataset.background = user.background || "";
+  applyLook(user);
   document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.body).getPropertyValue("--bg").trim();
   $("auth").hidden = true;
   $("signed").hidden = false;
@@ -107,6 +109,7 @@ function render(next) {
   $("me").hidden = $("themeSettingsButton").hidden = admin;
   $("pair").hidden = admin || !!space;
   $("nav").hidden = $("journal").hidden = !space;
+  $("mailJump").hidden=!space;
   document.body.classList.toggle("backoffice",admin);
   if (admin) renderAdmin();
   else {
@@ -115,6 +118,8 @@ function render(next) {
     if (space) renderJournal();
     else renderPair();
   }
+  connectChannel();
+  updateSignals();
   icons();
 }
 
@@ -122,10 +127,11 @@ async function refresh() {
   const startingVersion = version;
   if (state?.user.role==="admin") return;
   const result = await api("state");
-  const draft = $("noteForm")?.querySelector("textarea");
-  if (startingVersion === version && !$("modal").open && !$("viewer").open && !draft?.value && !hasLiveDraft()) {
+  if (startingVersion === version && !$("modal").open && !$("viewer").open && !hasLiveDraft()) {
     if (state && state.user.id !== result.user.id) return location.reload();
     if (JSON.stringify(result) === JSON.stringify(state)) return;
+    if (state?.space && result.space?.id===state.space.id && tab==="messages" && $("conversation") &&
+        JSON.stringify(state.user)===JSON.stringify(result.user)) return syncMail(result);
     const paired = state && !state.space && result.space;
     render(result);
     if (paired) toast("配对成功，欢迎来到你们的空间！");
@@ -232,7 +238,10 @@ function renderJournal() {
   const { user, space } = state;
   const other = partner();
   $("couple").innerHTML = `<div class="avatars">${avatar(user)}${avatar(other)}</div>
-    <div class="couple-name"><span>${escapeText(user.name)}</span>${icon("heart")}<span>${escapeText(other.name)}</span></div>`;
+    <div class="couple-name"><span>${escapeText(user.name)}</span>${icon("heart")}<span>${escapeText(other.name)}</span></div>
+    <small data-presence></small>`;
+  $("heartActions").innerHTML=doBtn("kiss","想你一下","heart","primary")+
+    doBtn("jumpUnread",unreadMail()?unreadMail()+" 条新消息":"发消息","send","outline");
   $("days").textContent = daysTogether();
   $("since").textContent = "从 " + space.since.replaceAll("-", ".") + " 开始";
   $("welcome").hidden = tab !== "home";
@@ -363,11 +372,7 @@ function editProfile() {
 }
 
 function editTheme() {
-  const user = state.user;
-  openEditor("主题与背景", `<p class="sub">主题只影响自己的界面，换设备登录也会保留。</p>
-    ${radio("theme",colors,user.theme,"主题色")}
-    ${radio("background",textures,user.background,"背景")}`, "保存主题",
-    data => change("profile","PATCH",data));
+  openStudio();
 }
 
 function editSince() {

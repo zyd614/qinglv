@@ -6,7 +6,7 @@ function anniversaryIn(date,year) {
 }
 function occasions() {
   return [
-    {title:"相伴周年",day:state.space.since,annual:true,lead:7},
+    {title:"相伴周年",day:state.space.since,annual:true,lead:7,anniversary:true},
     ...Object.values(state.profiles).filter(p=>p.birthday).map(p=>({title:p.name+"的生日",day:p.birthday,annual:true,lead:7})),
     ...rowsOf("event")
   ].map(r=>({...r,type:"event"}));
@@ -19,7 +19,8 @@ function upcoming() {
   const year=+todayKey().slice(0,4);
   return [...occasions(),...plans().filter(r=>!r.done)].map(r=>{
     let target=r.day;
-    if (r.annual && target<todayKey()) {
+    if (r.anniversary && target===todayKey()) target=anniversaryIn(r.day,year+1);
+    else if (r.annual && target<todayKey()) {
       target=anniversaryIn(r.day,year);
       if (target<todayKey()) target=anniversaryIn(r.day,year+1);
     }

@@ -49,6 +49,8 @@ function renderBook() {
     journalUI.mailBottom = false;
   }
   journalUI.newPage = false;
+  updateSignals();
+  checkReadSoon();
   icons();
 }
 
@@ -109,7 +111,7 @@ function homePage() {
   const note = messages.find(item => item.author===other.id && !item.question);
   const pending = wishes.filter(wish => !wish.completed);
   const next = pending.filter(w => w.due).sort((a,b)=>a.due.localeCompare(b.due))[0] || pending[0];
-  return homeExtras()+`<div class="home-grid">
+  return todayTogether()+`<div class="home-grid">
     <div class="home-column">
       <section class="home-diary">
         <div class="paper-head"><h2>最近的日常</h2><div class="quick">${tabLink("dailies","全部")}${action("post","写日常","plus")}</div></div>
@@ -124,6 +126,12 @@ function homePage() {
     </div>
     <aside class="home-column">
       ${promptCard()}${moodCard()}${partnerNews()}
+      <section class="paper more-together">
+        ${goPage("datebox","抽个约会","link","dices")}
+        ${goPage("review","本月回顾","link","book-heart")}
+        ${goPage("wishes","心愿单","link","sparkles")}
+        ${goPage("kiss","想念往来","link","heart")}
+      </section>
       <section class="paper upcoming">
         <div class="paper-head"><h2>一起期待</h2>${cmd("profile","设置生日","pencil","icon")}</div>
         ${[user,other].map(p=>`<div class="occasion">${icon("cake-slice")}
@@ -266,9 +274,10 @@ function conversation() {
     day = date;
     const mine = note.author === state.user.id;
     const sender = state.profiles[note.author];
-    return `${divider}<article class="note ${mine?"mine":""}" data-note="${note.id}">
+    return `${divider}<article class="note ${mine?"mine":""}" data-note="${note.id}" ${!mine&&note.seen===0?"data-unread":""}>
       ${avatar(sender)}<div class="message-body">
-        <div class="byline"><b>${escapeText(sender.name)}</b><time>${clockText(note.createdAt)}</time></div>
+        <div class="byline"><b>${escapeText(sender.name)}</b><time>${clockText(note.createdAt)}</time>
+        ${mine&&note.seen!=null?`<small class="receipt ${note.seen?"seen":""}">${note.seen?"已读":"已发送"}</small>`:""}</div>
         <div class="bubble">${note.question ? `<div class="question-copy">${icon("messages-square")}${escapeText(note.question)}</div>` : ""}
           <p>${escapeText(note.content)}</p></div>
       </div>${recordActions(note)}</article>`;
@@ -283,15 +292,17 @@ function messagePage() {
       <div class="mail-illustration paper">
         <img src="/letters.svg" alt="">
         <h1>两人信箱</h1>
-        <p>已交换 ${state.messages.length} 条留言</p>
+        <p>已交换 <span id="mailTotal">${state.messages.length}</span> 条留言</p>
         ${action("mail",state.user.email ? "已开启邮件提醒" : "邮件提醒","bell","link")}
       </div>
       ${promptCard()}
     </aside>
     <section class="mailbox paper">
       <div class="mail-header">
-        <div class="penpal">${avatar(other)}<div><h2>${escapeText(other.name)}</h2><span>${other.mood ? "此刻 · "+escapeText(other.mood) : "两人信箱"}</span></div></div>
+        <div class="penpal">${avatar(other)}<div><h2 id="penpalName">${escapeText(other.name)}</h2>
+        <span data-presence></span><span id="penpalMood">${other.mood?" · "+escapeText(other.mood):""}</span></div></div>
         <div class="quick">
+          <button type="button" id="unreadJump" data-do="jumpUnread" class="link" hidden></button>
           ${action("mail","邮件提醒","bell","mail-toggle mobile-mail")}
           ${cmd("findMail","搜索留言","search","icon")}</div>
       </div>
@@ -328,6 +339,7 @@ function journalInput(event) {
     journalUI.mailSearch = field.value;
     $("conversation").innerHTML = conversation();
     $("conversation").scrollTop = $("conversation").scrollHeight;
+    checkReadSoon();
     icons();
   } else if (field.name === "content") {
     journalUI.draft = field.value;

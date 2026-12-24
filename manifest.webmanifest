@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "相遇 · 两个人的生活手记",
+  "short_name": "相遇",
+  "description": "两个人的信箱、照片、心愿和日常。",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fcf8f6",
+  "theme_color": "#fcf8f6",
+  "icons": [
+    {"src": "/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ],
+  "shortcuts": [
+    {"name": "两人信箱", "url": "/record/messages/"},
+    {"name": "记录日常", "url": "/record/dailies/"},
+    {"name": "相遇小屋", "url": "/play/room/"}
+  ]
+}

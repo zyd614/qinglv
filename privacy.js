@@ -33,6 +33,8 @@ function personalExport(store,user) {
 function clearPersonal(store,user) {
   const {run,one,all}=store;
   retire(store,one("SELECT image FROM users WHERE id=?",user.id).image);
+  retire(store,one("SELECT image FROM appearance WHERE id=?",user.id)?.image);
+  run("UPDATE appearance SET image='',revision=revision+1 WHERE id=?",user.id);
   for (const table of ["mail_verifications","recovery","stars","tickets","ranking_votes","invites"]) {
     run(`DELETE FROM ${table} WHERE user_id=?`,user.id);
   }
@@ -48,6 +50,7 @@ function closeAccount(store,user) {
   if (user.space_id) fail(409,"请先完成双人空间的解绑，再注销账号。");
   const {run,all}=store;
   clearPersonal(store,user);
+  run("DELETE FROM appearance WHERE id=?",user.id);
   for (const table of ["entries","recycle"]) {
     for (const row of all(`SELECT image FROM ${table} WHERE author=? AND image LIKE 'r2:%'`,user.id)) retire(store,row.image);
     run(`DELETE FROM ${table} WHERE author=?`,user.id);

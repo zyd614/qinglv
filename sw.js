@@ -1,0 +1,27 @@
+"use strict";
+// Keep only the public connection-error page. Never cache logins, the app
+// shell, authenticated requests, journal content or personal media.
+const cacheKey="xiangyu-offline-v1";
+self.addEventListener("install",event=>event.waitUntil((async()=>{
+  const cache=await caches.open(cacheKey);
+  // Static Assets can redirect /offline.html to /offline. A redirected
+  // response cannot be returned directly for a navigation in manual mode.
+  const page=await fetch("/offline.html",{cache:"reload"});
+  if (!page.ok) throw new Error("Offline page unavailable");
+  await cache.put("/offline.html",new Response(await page.text(),{
+    headers:{"Content-Type":"text/html; charset=utf-8","Content-Security-Policy":"default-src 'none'; base-uri 'none'"}
+  }));
+  await self.skipWaiting();
+})()));
+self.addEventListener("activate",event=>event.waitUntil((async()=>{
+  for (const key of await caches.keys()) {
+    if (key!==cacheKey&&key.startsWith("xiangyu-offline-")) await caches.delete(key);
+  }
+  await self.clients.claim();
+})()));
+self.addEventListener("fetch",event=>{
+  const req=event.request;
+  const url=new URL(req.url);
+  if (req.method!=="GET" || req.mode!=="navigate" || url.origin!==self.location.origin || url.pathname.startsWith("/api/")) return;
+  event.respondWith(fetch(req).catch(()=>caches.match("/offline.html")));
+});
