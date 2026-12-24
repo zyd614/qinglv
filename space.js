@@ -69,11 +69,13 @@ function todayTogether() {
   const firstKiss=incoming()[0];
   const latest=rowsOf("kiss").find(isMe);
   const next=upcoming().find(item=>item.diff>=0);
+  const calendar=next?.anniversary?(next.diff===0?"今天是周年纪念日":`距周年 ${next.diff} 天`):
+    next?`${next.diff?next.diff+" 天后":"今天"} · ${next.title}`:"约好下一次见面";
   const alerts=ourUpdates().filter(([key,label])=>key!=="kiss"&&label!==next?.label);
   const topics=[
     ["photo","今日合拍",state.together.subject,"camera"],
     ["quiz","默契挑战","猜猜对方怎么选","messages-square"],
-    ["calendar","共同日历",next?.label||"约好下一次见面","calendar-heart"],
+    ["calendar","共同日历",calendar,"calendar-heart"],
     ["room","相遇小屋",state.together.balance+" 颗爱心","house"]
   ];
   const letter=firstKiss||latest?.reply&&latest;
@@ -82,7 +84,7 @@ function todayTogether() {
      <p>${esc(firstKiss?letter.message:letter.reply)}</p></div>
      ${firstKiss?doBtn("hug","回应","heart","soft",letter.id):goPage("kiss","看往来","link","arrow-up-right")}</section>`:""}
     <div class="today-topics">${topics.map(([key,title,copy,glyph])=>
-      `<a data-page="${key}" href="${pagePath(key)}"><span>${icon(glyph)}</span><div><b>${title}</b><small>${esc(copy)}</small></div></a>`).join("")}</div>
+      `<a data-page="${key}" href="${pagePath(key)}" title="${esc(copy)}"><span>${icon(glyph)}</span><div><b>${title}</b><small>${esc(copy)}</small></div></a>`).join("")}</div>
     ${alerts.length?`<div class="duo-alerts">${alerts.slice(0,2).map(([k,label])=>goPage(k,label,"link","bell")).join("")}
       ${alerts.length>2?goPage("inbox","查看全部"):""}</div>`:""}`;
 }
