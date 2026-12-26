@@ -26,21 +26,6 @@ function kissPage() {
     ${panel("想念往来",rowsOf("kiss").map(r=>lineItem(esc(r.message),byline(r)+(r.reply?`<br>回应 · ${esc(r.reply)}`:""),
       r.reply?"":isMe(r)?"<small>已送达</small>":doBtn("hug","回应","heart","soft",r.id),avatar(state.profiles[r.author]))).join("")||blank("点一下爱心，送出第一份想念。","heart"))}</div>`;
 }
-function quizPage() {
-  const list=rowsOf("quiz"),today=list.filter(r=>r.day===todayKey());
-  const q=togetherCatalog.quiz[state.together.quiz], mine=today.find(isMe);
-  const history=Object.values(Object.groupBy(list,r=>r.day)).filter(a=>a.length===2);
-  const matches=history.filter(([a,b])=>a.answer===b.answer).length;
-  return `<div class="duo-grid">${panel(q[0],
-    `<p class="sub">${todayKey()} · ${today.length} / 2 人已作答。每天一次，选好后无法修改。</p>
-    <div class="pick-answer">${q.slice(1).map((answer,i)=>`<button class="outline" data-do="quiz" data-value="${i+1}" ${mine?"disabled":""}>
-    <b>${"ABCD"[i]}</b>${esc(answer)}<div>${today.filter(r=>r.answer===i+1).map(r=>avatar(state.profiles[r.author])).join("")}</div></button>`).join("")}</div>
-    <h3>${today.length===2?today[0].answer===today[1].answer?"这次心有灵犀！":"不同的选择，也值得聊一聊。":mine?"等对方选好就揭晓。":"猜猜对方会选哪一个？"}</h3>`)}
-    ${panel("已有 "+matches+" 次默契",history.map(pair=>{
-      const answers=togetherCatalog.quiz[pair[0].index];
-      return lineItem(esc(answers[0]),pair[0].day+"<br>"+pair.map(r=>nameOf(r.author)+" · "+esc(answers[r.answer])).join("<br>"));
-    }).join("")||blank("揭晓后，答案会留在这里。","messages-square"))}</div>`;
-}
 function couponPage() {
   return `<div class="stack">${panel("把承诺送给对方","<p class='sub'>收券人申请兑换，送券人兑现后核销。每张券只能使用一次。</p>",addBtn("coupon","送一张券"))}
     <div class="portals">${rowsOf("coupon").map(r=>{
@@ -127,12 +112,11 @@ function uploadChallenge() {
       await change("dailies","POST",{challenge:day,content:`合拍 · ${subject}\n${data.content.trim()}`,image});
     });
 }
-Object.assign(extraPages,{kiss:kissPage,quiz:quizPage,datebox:dateBoxPage,coupons:couponPage,photo:photoPage,hundred:hundredPage});
+Object.assign(extraPages,{kiss:kissPage,datebox:dateBoxPage,coupons:couponPage,photo:photoPage,hundred:hundredPage});
 Object.assign(extraActions,{
   kiss:async()=>{await saveTogether("kiss",{});toast("想念送到了。");},
   customKiss:()=>newRecord("kiss","给你捎句话",noteBox("想说的话","message",180,"required")),
   hug:id=>newRecord("hug","回应想念",inputBox("reply","回应","text","我也想你啦！","maxlength=80 required"),d=>({...d,id})),
-  quiz:v=>saveTogether("quiz",{answer:+v,day:todayKey()}),
   coupon:()=>newRecord("coupon","送一张兑换券",inputBox("title","券名","text","抱抱券")+noteBox("使用说明")),
   redeem:id=>saveTogether("redeem",{id}),
   honor:id=>confirm("已经兑现这份承诺了吗？确认后不能再次使用。")&&saveTogether("honor",{id}),

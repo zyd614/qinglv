@@ -74,12 +74,7 @@
 .mood-dots {justify-content:center;gap:2px;}
 .mood-dots .avatar {height:23px;width:23px;padding:2px;}
 .mood-dots svg {width:15px;height:15px;}
-.pick-answer,.checklist {display:grid;gap:10px;}
-.pick-answer button {white-space:normal;justify-content:start;min-height:64px;}
-.pick-answer button:disabled {opacity:1;background:white;}
-.pick-answer button:has(.avatar) {color:var(--accent);background:var(--wash);}
-.pick-answer button div {margin-left:auto;display:flex;}
-.pick-answer .avatar {height:29px;width:29px;}
+.checklist {display:grid;gap:10px;}
 .checklist button {padding:10px;justify-content:start;text-align:left;gap:9px;}
 .checklist button[aria-pressed=true] {background:var(--wash);color:var(--accent);border-radius:11px;}
 .checklist small {margin-left:auto;}

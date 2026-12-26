@@ -49,13 +49,14 @@ function togetherState(store,data) {
   const rows=store.all(`SELECT id,author,kind,body,created,updated FROM together_log
     WHERE space_id=? ORDER BY created DESC,rowid DESC`,space)
     .map(({body,...fields})=>({...fields,...JSON.parse(body)}));
-  const quizzes=new Map();
+  const answered=new Set();
+  const quizKey=row=>row.kind==="quiz"?row.day:row.kind==="duelanswer"?row.challenge:null;
   const now=Date.now(),favorites=new Set();
   const tracks=new Set(store.all("SELECT id FROM track_files WHERE space_id=?",space).map(r=>r.id));
   for (const row of rows) {
     if (row.kind==="letterstar"&&row.author===data.user.id) favorites.add(row.letter);
     if (row.kind==="song"&&tracks.has(row.id)) row.track="/api/tracks/"+row.id;
-    if (row.kind==="quiz") quizzes.set(row.day,1+(quizzes.get(row.day)||0));
+    if (row.author===data.user.id&&quizKey(row)) answered.add(quizKey(row));
   }
   for (const row of rows) {
     if (row.kind==="letter") {
@@ -74,7 +75,12 @@ function togetherState(store,data) {
       delete row.content;
       delete row.title;
     }
-    if (row.kind==="quiz" && quizzes.get(row.day)<2 && row.author!==data.user.id) delete row.answer;
+    // Only reveal another player's sheet once the viewer has submitted their own.
+    if (quizKey(row)&&!answered.has(quizKey(row))) {
+      delete row.answer;
+      delete row.guess;
+      delete row.reason;
+    }
   }
   const photos=store.all("SELECT entry_id AS id,day,subject,author FROM photo_tasks WHERE space_id=? ORDER BY day DESC,author",space);
   const tasks=store.all("SELECT author,task FROM heart_log WHERE space_id=? AND day=?",space,day);
@@ -98,6 +104,11 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
   const mine=r=>requireValue(r.author===me,"只能操作自己添加的内容。",403);
   const current=()=>requireValue(b.day===day,"日期已切换，请刷新。",409);
   const task=name=>award(store,user,name,day);
+  const quizAnswer=count=>({
+    answer:integer(b.answer,1,count),
+    guess:b.guess==null?null:integer(b.guess,1,count),
+    reason:text(b.reason,120,true)
+  });
   function switchSeason(item) {
     if (!catalog.seasons.includes(item)) return;
     run(`UPDATE together_log SET body=json_set(body,'$.visible',json('false'))
@@ -211,8 +222,32 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
     case "quiz": {
       current();
       const index=rotation(day,catalog.quiz);
-      put(kind,{day,index,answer:integer(b.answer,1,catalog.quiz[index].length-1)},me+day);
+      put(kind,{day,index,...quizAnswer(catalog.quiz[index].length-1)},me+day);
       task("quiz");
+      break;
+    }
+    case "challenge": {
+      requireValue(Array.isArray(b.options)&&b.options.length>=2&&b.options.length<=4,"请提供 2 到 4 个选项。");
+      const options=b.options.map(value=>text(value,40));
+      requireValue(new Set(options.map(v=>v.normalize("NFKC").toLowerCase())).size===options.length,"选项不能重复。");
+      const sheet=quizAnswer(options.length);
+      const key=put(kind,{day,title:text(b.title,100),options});
+      put("duelanswer",{challenge:key,...sheet},key+":"+me);
+      break;
+    }
+    case "duelanswer": {
+      const row=get(id(),"challenge");
+      requireValue(row.author!==me,"你已经在出题时作答了。",403);
+      put(kind,{challenge:row.id,...quizAnswer(row.options.length)},row.id+":"+me);
+      break;
+    }
+    case "cancelchallenge": {
+      const row=get(id(),"challenge");
+      mine(row);
+      requireValue(!one(`SELECT 1 FROM together_log WHERE space_id=? AND kind='duelanswer'
+        AND author<>? AND json_extract(body,'$.challenge')=?`,space,me,row.id),"双方已作答，不能撤回。",409);
+      run("DELETE FROM together_log WHERE space_id=? AND kind='duelanswer' AND tag=?",space,row.id+":"+me);
+      run("DELETE FROM together_log WHERE space_id=? AND id=?",space,row.id);
       break;
     }
     case "coupon":

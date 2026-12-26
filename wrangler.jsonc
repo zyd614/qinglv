@@ -6,7 +6,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "keep_vars": true,
-  "build": { "command": "node build-assets.js", "watch_dir": ["app.js", "index.html", "journal.js", "styles.css", "journal.css","admin.js","community.js","admin.css","catalog.js","explore.js","life.js","play.js","arcade.js","cottage.js","keepsakes.js","account-tools.js","explore.css","space.css","space.js","presence.js","install.js","sw.js","manifest.webmanifest","offline.html","bloom.svg","harbor.svg","moments.js","voice.js","distance.js","together.css","dates.js","dates.css","seaside.svg","chat.js","chat.css","music.js","music.css","cities.js","travel.js","travel.css","postoffice.js","postoffice.css","seaside-letter.mp3"] },
+  "build": { "command": "node build-assets.js", "watch_dir": ["app.js", "index.html", "journal.js", "styles.css", "journal.css","admin.js","community.js","admin.css","catalog.js","explore.js","life.js","play.js","arcade.js","cottage.js","keepsakes.js","account-tools.js","explore.css","space.css","space.js","presence.js","install.js","sw.js","manifest.webmanifest","offline.html","bloom.svg","harbor.svg","moments.js","voice.js","distance.js","together.css","dates.js","dates.css","seaside.svg","chat.js","chat.css","music.js","music.css","cities.js","travel.js","travel.css","postoffice.js","postoffice.css","quizzes.js","quizzes.css","seaside-letter.mp3"] },
   "assets": { "directory": "./dist/public", "binding":"ASSETS", "run_worker_first": ["/api/*","/seaside-letter.mp3"] },
   "durable_objects": {
     "bindings": [{ "name": "JOURNAL", "class_name": "JournalDatabase" }]

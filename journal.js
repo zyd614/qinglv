@@ -480,10 +480,10 @@ function resetWishFilters() {
   journalUI.wishMode="all";
 }
 
-function editWish(id) {
+function editWish(id,seed="") {
   const wish = state.wishes.find(w=>w.id===id);
   openEditor(wish?"编辑心愿":"许个心愿", `<label for="wishInput">想和你一起</label>
-    <input name="content" id="wishInput" maxlength="100" required value="${escapeText(wish?.content)}" placeholder="比如，去海边看第一场日出">
+    <input name="content" id="wishInput" maxlength="100" required value="${escapeText(wish?.content??seed)}" placeholder="比如，去海边看第一场日出">
     <fieldset class="choices categories"><legend>分类</legend>${Object.entries(wishKinds).map(([name,glyph]) =>
       `<label><input type="radio" name="category" value="${name}" ${(wish?.category||"日常")===name?"checked":""}>
       <span>${icon(glyph)}${name}</span></label>`).join("")}</fieldset>

@@ -896,3 +896,67 @@ test("时光邮局只允许本人撤回未送达信，跨空间的附件、原�
   assert.equal(first(await b("state")).starred,false);
   assert.equal(first(await b("state")).content,post.content);
 });
+
+test("每日一题同时隐藏选项、猜测和理由，兼容只交选项的旧版并保留爱心奖励",async t=>{
+  const {a,b}=await platform(t);
+  const initial=await a("state"),day=initial.prompt.day;
+  const route="together/quiz",sheet={day,answer:2,guess:1,reason:"很想再去一次"};
+  const result=d=>d.together.rows.find(r=>r.kind==="quiz");
+  await a(route,{...sheet,day:"2000-01-01"},409);
+  await a(route,{...sheet,guess:5},400);
+  await a(route,{...sheet,reason:"好".repeat(121)},400);
+  const first=await a(route,sheet);
+  assert.equal(first.together.balance,initial.together.balance+1);
+  assert.equal(result(first).reason,sheet.reason);
+  await a(route,sheet,409);
+  const waiting=await b("state");
+  for (const key of ["answer","guess","reason"]) assert.ok(!(key in result(waiting)));
+  assert.ok(!JSON.stringify(waiting).includes(sheet.reason));
+  const revealed=await b(route,{day,answer:1});
+  assert.equal(revealed.together.balance,initial.together.balance+2);
+  assert.equal(revealed.together.rows.find(r=>r.id===result(first).id).reason,sheet.reason);
+  assert.equal(result(await a("state")).answer,1);
+});
+
+test("专属题只接受本空间另一人答一次，揭晓前双方隔离，导出只含本人回答",async t=>{
+  const {a,b,c,session,alice}=await platform(t);
+  const d=session();
+  await d("register",{username:"fourth",password},201);
+  await c("join",{code:(await d("invites",{})).invite.code});
+  const body={title:"周末想做什么？",options:[" 摘草莓 ","露营"],answer:2,guess:1,reason:"喜欢帐篷"};
+  const route="together/challenge",answer="together/duelanswer",cancel="together/cancelchallenge";
+  for (const options of [[],["A"],["a"," Ａ "],["a"," "],["a","b","c","d","e"],["a","b".repeat(41)]])
+    await a(route,{...body,options},400);
+  for (const bad of [{answer:3},{title:" "},{guess:0},{answer:"1"}]) await a(route,{...body,...bad},400);
+  const before=await a("state");
+  assert.equal(before.together.rows.length,0);
+  const created=await a(route,body);
+  const question=created.together.rows.find(r=>r.kind==="challenge");
+  const {id}=question;
+  assert.deepEqual(question.options,["摘草莓","露营"]);
+  const reply={id,answer:1,guess:2,reason:"想吃草莓"};
+  await c(answer,reply,404);
+  await c(cancel,{id},404);
+  await a(answer,reply,403);
+  await b(cancel,{id},403);
+  await b(answer,{...reply,guess:3},400);
+  const hidden=(await b("state")).together.rows;
+  assert.equal(hidden.length,2);
+  for (const row of hidden) for (const k of ["answer","guess","reason"]) assert.ok(!(k in row));
+  assert.ok(!JSON.stringify(await b("privacy/export",{password})).includes(body.reason));
+  const both=await b(answer,reply);
+  const first=both.together.rows.find(r=>r.challenge===id&&r.author===alice);
+  assert.deepEqual([first.answer,first.guess,first.reason],[2,1,body.reason]);
+  assert.equal((await a("state")).together.rows.find(r=>r.challenge===id&&r.author!==alice).reason,reply.reason);
+  assert.equal(both.together.balance,before.together.balance);
+  await b(answer,reply,409);
+  await a(cancel,{id},409);
+  const pack=JSON.stringify(await a("privacy/export",{password}));
+  assert.ok(pack.includes(body.reason)&&!pack.includes(reply.reason));
+  const again=await b(route,{...body,options:["春","夏","秋","冬"],answer:4});
+  const next=again.together.rows.find(r=>r.kind==="challenge").id;
+  const removed=await b(cancel,{id:next});
+  assert.equal(removed.together.rows.length,3);
+  assert.ok(!JSON.stringify(removed.together.rows).includes(next));
+  await a(answer,{id:next,answer:2},404);
+});

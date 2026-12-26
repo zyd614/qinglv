@@ -22,7 +22,7 @@ const togetherCatalog = {
     room:["相遇小屋","house","play","种树、养猫和添置家具"],
     gifts:["惊喜礼盒","gift","play","留一份到日子才能拆的惊喜"],
     kiss:["想你一下","heart","play","轻轻告诉对方，我想你了"],
-    quiz:["默契挑战","messages-square","play","各选一个答案，一起揭晓"],
+    quiz:["默契挑战","messages-square","play","每天答一题，也可以给对方出一道专属题。"],
     datebox:["约会盲盒","dices","play","选好预算和天气就出发"],
     coupons:["恋爱兑换券","ticket","play","给对方一份专属承诺"],
     photo:["每日拍照","camera","play","一人一张，拼成今天"],
