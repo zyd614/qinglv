@@ -730,3 +730,73 @@ test("云快照能恢复私有歌曲和留言，临时同听进度不会被恢�
     assert.equal(db.one("SELECT count(*) AS n FROM together_log WHERE kind='songnote'").n,1);
   } finally {db.close();}
 });
+
+test("旅行足迹支持旧记录、手选标记与版本校验，只有作者能编辑或恢复",async t=>{
+  const {a,b,c,store,space}=await platform(t);
+  const path="together/trip",draft={title:"厦门",day:"2023-05-20",note:"码头的晚霞"};
+  const trip=data=>data.together.rows.find(r=>r.kind==="trip");
+  await a(path,{...draft,day:"2099-01-01"},400);
+  await a(path,{...draft,pin:[1181,245]},400);
+  for (const pin of [[1810,40],[100,902],[20.1,40],[100],[1,2,3],["210",40],{lat:20},"else"])
+    await a(path,{...draft,pin,keepPoint:true},400);
+  const initial=trip(await a(path,draft));
+  assert.equal(initial.pin,"auto");
+  assert.equal(initial.rev,1);
+  const id=initial.id;
+  // Simulate the exact data shape stored by previous releases.
+  store.run("UPDATE together_log SET body=? WHERE id=?",JSON.stringify({...draft,photo:""}),id);
+  const edit={...draft,id,rev:0,pin:[1181,245],keepPoint:true};
+  await b(path,edit,403);
+  await c(path,edit,403);
+  const first=trip(await a(path,edit));
+  assert.deepEqual(first.pin,[1181,245]);
+  assert.equal(first.rev,1);
+  assert.equal(first.created,initial.created);
+  assert.deepEqual(trip(await b("state")).pin,first.pin);
+  assert.equal(store.one("SELECT count(*) AS n FROM distance_shares WHERE space_id=?",space).n,0);
+  await a(path,edit,409);
+  await b("together/remove",{id},403);
+  await a("together/remove",{id});
+  assert.equal(trip(await b("state")),undefined);
+  await b("privacy/restore",{id},403);
+  const restored=trip(await a("privacy/restore",{id}));
+  assert.deepEqual(restored.pin,first.pin);
+  const last=trip(await a(path,{...draft,id,rev:1,pin:"none"}));
+  assert.equal(last.pin,"none");
+  assert.equal(last.rev,2);
+  assert.equal(store.one("SELECT count(*) AS n FROM together_log WHERE kind='trip'").n,1);
+});
+
+test("记录足迹与完成旅行心愿在同一事务中进行，其他空间不可读写，导出不带另一半的私有引用",async t=>{
+  const {a,b,c,session}=await platform(t);
+  const d=session();
+  await d("register",{username:"outside",password},201);
+  await c("join",{code:(await d("invites",{})).invite.code});
+  const path="together/trip",draft={title:"苏州",day:"2024-02-29",note:"一起乘船听雨"};
+  const content="坐船看江南";
+  const wish=(await a("wishes",{category:"旅行",content},201)).wishes[0];
+  const other=(await a("wishes",{category:"日常",content},201)).wishes[0];
+  const photo=(await a("dailies",{image:picture,content:"私有相片"},201)).dailies[0];
+  const foreign=(await c("dailies",{image:picture},201)).dailies[0];
+  const claim={...draft,wish:wish.id,wishTitle:content};
+  await c(path,claim,409);
+  await b(path,{...claim,wish:other.id},409);
+  await b(path,{...claim,wishTitle:"过期的标题"},409);
+  await b(path,{...claim,photo:foreign.id},400);
+  assert.equal((await b("state")).wishes.find(w=>w.id===wish.id).completed,false);
+  const result=await b(path,{...claim,photo:photo.id});
+  const updated=result.wishes.find(w=>w.id===wish.id);
+  assert.ok(updated.completed&&updated.finished);
+  const trip=result.together.rows.find(r=>r.kind==="trip");
+  assert.equal(trip.photo,photo.id);
+  assert.equal(trip.wish,wish.id);
+  await b(path,claim,409);
+  await c(path,{...draft,id:trip.id,rev:1},404);
+  assert.ok(!(await c("state")).together.rows.some(r=>r.kind==="trip"));
+  const own=(await b("privacy/export",{password})).activities.filter(r=>r.kind==="trip");
+  assert.equal(own.length,1);
+  assert.equal(own[0].photo,undefined);
+  assert.equal(own[0].wish,undefined);
+  const pack=await a("privacy/export",{password});
+  assert.ok(!JSON.stringify(pack).includes(draft.note));
+});

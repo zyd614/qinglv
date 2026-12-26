@@ -8,24 +8,6 @@ function lettersPage() {
       (r.content?`<details><summary>拆开信笺</summary><p class="letter-body">${esc(r.content)}</p></details>`:
       `<div class="ribbon">${icon("lock-keyhole")}还有 ${daysFrom(r.day)} 天</div>`),"","postmark")).join("")||blank("等你寄出第一封信。","mail")}</div></div>`;
 }
-function tripPage() {
-  const trips=rowsOf("trip").sort((a,b)=>b.day.localeCompare(a.day));
-  const cities=[...new Set(trips.map(r=>r.title))];
-  const active=cities.includes(viewOptions.city)?viewOptions.city:"";
-  const stamps=cities.map((city,i)=>{
-    const stops=trips.filter(r=>r.title===city);
-    return `<button data-do="city" class="city-stamp tone-${i%5}" data-value="${esc(city)}" aria-pressed="${city===active}">
-      ${icon("map-pin")}<b>${esc(city)}</b><time>${stops.at(-1).day.replaceAll("-",".")}</time>
-      <span>到访 ${stops.length} 次</span></button>`;
-  }).join("");
-  return `<div class="stack">${panel("已点亮 "+cities.length+" 座城市",`<div class="stamp-set">${stamps||"去过的城市会成为一枚枚旅行印章。"}</div>
-    ${cities.length?`<p class="sub">${active?"再点印章查看所有足迹。":"点城市印章，翻看每一次停留。"}</p>`:""}`,addBtn("trip","点亮城市"),"passport")}
-    <div class="portals">${trips.filter(r=>!active||r.title===active).map(r=>{
-      const post=state.dailies.find(p=>p.id===r.photo&&p.image);
-      return `<article class="paper stack">${post?imageButton(post,"tile"):""}${lineItem(esc(r.title),`${r.day} · ${nameOf(r.author)}`,removeBtn(r),icon("map-pin"))}
-        <p>${esc(r.note)}</p>${post?`<small>${esc(post.content)}</small>`:""}</article>`;
-    }).join("")||blank("先记下一座一起去过的城市吧。","map-pin")}</div></div>`;
-}
 function pastToday() {
   return state.dailies.filter(r=>{
     const key=stampDay(r.createdAt);
@@ -123,16 +105,13 @@ async function savePhotoCard(day) {
   link.href=canvas.toDataURL();
   link.click();
 }
-Object.assign(extraPages,{letters:lettersPage,trips:tripPage,year:summaryPage,review:summaryPage,
+Object.assign(extraPages,{letters:lettersPage,year:summaryPage,review:summaryPage,
   book:bookPage,milestone:milestonesPage,memories:()=>`<div class="stack">${panel(dayLabel(todayKey())+" · 往年今日",
   pastToday().map(r=>`<h3>${stampDay(r.createdAt).slice(0,4)} 年</h3>`+postCard(r)).join("")||
   blank("往年这一天还没有日常，今天的记录会在未来重逢。","history"),action("post","写日常","plus"))}</div>`});
 Object.assign(extraActions,{
   letter:()=>newRecord("letter","寄往未来",inputBox("title","信封上的标题（双方可见）")+
     dateBox(addDays(todayKey(),30),`min="${addDays(todayKey(),1)}" required`)+noteBox("信件正文","content",2000,"required")),
-  trip:()=>newRecord("trip","记录一次旅行",inputBox("title","城市")+dateBox(todayKey(),`max="${todayKey()}" required`)+
-    selectBox("photo","关联相册里的照片",[["","暂不关联"],...photos().map(r=>[r.id,`${stampDay(r.createdAt)} · ${state.profiles[r.author].name} · ${r.content.slice(0,32)||"照片"}`])])+noteBox("旅行回忆")),
-  city:value=>{viewOptions.city=viewOptions.city===value?"":value;renderBook();},
   yearJump:v=>{viewOptions.year=Math.min(9999,Math.max(1900,Number(viewOptions.year||todayKey().slice(0,4))+(+v)));renderBook();},
   step:v=>{viewOptions.step=+v;renderBook();},
   print:printPages,savePhoto:savePhotoCard

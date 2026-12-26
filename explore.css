@@ -109,15 +109,6 @@
 .stamp-set {flex-wrap:wrap;}
 .stamp-set button {white-space:normal;overflow-wrap:anywhere;}
 .stamp-set button:nth-child(even) {transform:rotate(2deg);}
-.passport {background:linear-gradient(100deg,#fffaf1,#fffcf7 48%,#f7eddd 50%,#fffaf3 52%);}
-.city-stamp {flex-direction:column;width:132px;min-height:132px;border:4px double currentColor;padding:10px;border-radius:50%;gap:2px;color:#b05e4f;transform:rotate(-4deg);}
-.city-stamp b {font:600 18px var(--title);max-width:100%;}
-.city-stamp.tone-1,.city-stamp.tone-4 {color:#426487;border-radius:16px;}
-.city-stamp.tone-2 {color:#387865;}
-.city-stamp.tone-3 {color:#865599;border-radius:30px;}
-.city-stamp[aria-pressed=true],.city-stamp:hover {background:#fff;box-shadow:0 0 0 3px var(--tint);}
-.city-stamp time {font:13px Georgia,serif;letter-spacing:.1em;}
-.city-stamp span {font-size:12px;color:inherit;background:transparent;}
 .news-row {color:var(--copy);font-size:14px;flex-wrap:wrap;}
 .news-row:hover,.news-row svg {color:var(--accent);}
 .news-row span {flex:1;}

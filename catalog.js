@@ -13,7 +13,7 @@ const togetherCatalog = {
     messages:["信箱","mail","record","图文、语音、引用回复和每日问答"],
     yearbook:["年度回忆册","book-heart","record","一月一页，珍藏这一年"],
     letters:["时光邮局","mailbox","record","寄到未来某一天"],
-    trips:["旅行足迹","map-pin","record","收集城市和沿途的照片"],
+    trips:["旅行足迹","map-pinned","record","把走过的城市连成地图，把回忆做成明信片"],
     songs:["音乐空间","disc-3","record","两个人的歌单，隔着距离一起听"],
     memories:["那年今日","history","record","再读往年这一天的手记"],
     review:["恋爱月报","chart-no-axes-column","record","每月留下的小习惯"],

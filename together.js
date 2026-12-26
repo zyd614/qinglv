@@ -272,9 +272,33 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
       put(kind,{goal:id(),amount:cents(b.amount),note:optional(b.note)});
       break;
     case "trip": {
+      const old=b.id?get(id(),"trip"):null;
+      if (old) {
+        mine(old);
+        requireValue((old.rev||0)===b.rev,"足迹已更新，请刷新后再编辑。",409);
+      }
       const photo=text(b.photo,48,true);
-      if (photo) requireValue(one("SELECT 1 FROM entries WHERE space_id=? AND kind='dailies' AND image<>'' AND id=?",space,photo),"请选择自己的相册照片。");
-      put(kind,{title:title(),day:dateValue(b.day),note:optional(b.note),photo});
+      if (photo) requireValue(one("SELECT 1 FROM entries WHERE space_id=? AND kind='dailies' AND image<>'' AND id=?",space,photo),"请选择当前双人相册里的照片。");
+      // A custom marker belongs to this journal entry. Never use a temporary distance share.
+      let pin=b.pin??"auto";
+      if (Array.isArray(pin)) {
+        requireValue(pin.length===2&&b.keepPoint===true,"请确认将手选的标记保存到旅行足迹。");
+        pin=[integer(pin[0],-1800,1800),integer(pin[1],-900,900)];
+      } else choice(pin,["auto","none"]);
+      const fields={title:title(),day:dateValue(b.day),note:optional(b.note),photo,pin,rev:(old?.rev||0)+1};
+      requireValue(fields.day<=day,"请选择已经到访的日期。");
+      if (b.wish) {
+        requireValue(!old,"编辑足迹时不能同时完成心愿。");
+        const wish=text(b.wish,48);
+        const changed=run(`UPDATE entries SET completed=1 WHERE id=? AND space_id=? AND kind='wishes'
+          AND completed=0 AND content=? AND id IN (SELECT entry_id FROM plans WHERE category='旅行')`,
+          wish,space,text(b.wishTitle,100));
+        requireValue(changed.changes,"旅行心愿已变化，请重新选择。",409);
+        run("UPDATE plans SET finished=? WHERE entry_id=?",now,wish);
+        fields.wish=wish;
+      }
+      if (old) update(old,fields);
+      else put(kind,fields);
       break;
     }
     case "song": {

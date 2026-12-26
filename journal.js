@@ -130,6 +130,8 @@ function homePage() {
       <section class="paper more-together">
         ${goPage("dates","双人约会票","link","tickets")}
         ${goPage("songs","音乐空间","link","disc-3")}
+        ${goPage("trips","旅行足迹","link","route")}
+        ${goPage("letters","时光邮局","link","mailbox")}
         ${goPage("album","双人相册","link","images")}
         ${goPage("calendar","共享日历","link","calendar-days")}
         ${goPage("gifts","惊喜礼盒","link","gift")}
@@ -434,6 +436,7 @@ function wishTile(item) {
       </div>
     </div>
     <h3>${escapeText(item.content)}</h3>
+    ${!item.completed&&item.category==="旅行"?doBtn("tripWish","去过了，记一站","map-pin-plus","link",item.id):""}
     <div class="wish-who">${avatar(p)}<span>${escapeText(p.name)} 许下</span>
       ${item.completed?"":wishInviteButton(item)}</div>
     <div class="ticket-line">

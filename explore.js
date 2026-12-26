@@ -141,6 +141,7 @@ setInterval(()=>{
 
 function afterSection() {
   syncMusic();
+  mountTravel();
   if (tab==="distance") showDistance();
   if (arcadeKinds.includes(tab)) mountGame();
   const count=ourUpdates().length;
