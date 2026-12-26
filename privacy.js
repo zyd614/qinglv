@@ -23,7 +23,11 @@ function personalExport(store,user) {
     result.activities=togetherState(store,data).rows.filter(mine).map(row=>{
       // Do not package another person's reply or a link to their photograph.
       if (row.kind==="kiss") delete row.reply;
-      if (row.kind==="trip"&&!result.album.some(photo=>photo.id===row.photo)) delete row.photo;
+      if (["trip","meetnote"].includes(row.kind)&&!result.album.some(photo=>photo.id===row.photo)) delete row.photo;
+      if (row.kind==="meet") {
+        for (const field of ["offer","slot"]) if (row[field]?.by!==user.id) delete row[field];
+        if (!result.wishes.some(w=>w.id===row.wish)) delete row.wish;
+      }
       return row;
     });
     result.hearts=store.all("SELECT day,task,value FROM heart_log WHERE author=? AND space_id=?",user.id,user.space_id);

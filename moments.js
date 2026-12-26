@@ -73,10 +73,11 @@ function yearbookPage() {
     const trips=rowsOf("trip").filter(r=>r.day.startsWith(key));
     const fulfilled=state.wishes.filter(r=>r.finished&&stampDay(r.finished).startsWith(key));
     const presents=rowsOf("gift").filter(r=>r.opened&&stampDay(r.opened).startsWith(key));
+    const dates=rowsOf("meet").filter(r=>r.status==="done"&&r.slot.day.startsWith(key));
     const photos=diaries.filter(r=>r.image);
     const moment=diaries.find(r=>r.content);
-    const count=diaries.length+letters.length+trips.length+fulfilled.length+presents.length;
-    return {num:i+1,count,photos,diaries,letters,trips,fulfilled,presents,moment};
+    const count=diaries.length+letters.length+trips.length+fulfilled.length+presents.length+dates.length;
+    return {num:i+1,count,photos,diaries,letters,trips,fulfilled,presents,dates,moment};
   }).filter(m=>m.count>0);
   const at=Math.min(viewOptions.leaf||0,months.length);
   const pics=months.flatMap(m=>m.photos);
@@ -86,7 +87,7 @@ function yearbookPage() {
     <p>${months.length?`有 ${months.length} 个月留下了记录，珍藏了 ${pics.length} 张照片。`:"这一年还没有记录。换个年份，或从今天开始写一篇日常。"}</p>
     ${months.length?doBtn("leaf","开始翻阅","book-open","primary no-print",1):goPage("dailies","打开日常","link no-print","pen-line")}</div></article>`;
   const leaves=months.map(m=>{
-    const lines=[...m.trips.map(t=>"去过 · "+t.title),...m.fulfilled.map(w=>"实现了 · "+w.content),
+    const lines=[...m.dates.map(t=>"赴约 · "+t.title),...m.trips.map(t=>"去过 · "+t.title),...m.fulfilled.map(w=>"实现了 · "+w.content),
       ...m.presents.map(g=>"拆开了 · "+g.title)];
     return `<article class="folio"><div class="folio-art ${m.photos.length>1?"mosaic":""}">${
       m.photos.length?m.photos.slice(0,3).map(p=>imageButton(p,"tile")).join(""):`<img alt="" src="/${m.num<=6?"bloom":"harbor"}.svg">`}</div>

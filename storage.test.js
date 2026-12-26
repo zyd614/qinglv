@@ -49,8 +49,75 @@ async function platform(t) {
   await c("register",{username:"third",password},201);
   await admin("login",{username:"admin",password});
   const {space}=await b("join",{code:(await a("invites",{})).invite.code});
-  return {store,media,vault,a,b,c,admin,space:space.id,alice:aa.user.id,bob:bb.user.id};
+  return {store,media,vault,a,b,c,session,admin,space:space.id,alice:aa.user.id,bob:bb.user.id};
 }
+
+test("约会确认与改期须由另一人答复，过期或过时的操作不覆盖双方已确认的时间",async t=>{
+  const {a,b,c,store}=await platform(t);
+  const ticket=data=>data.together.rows.find(r=>r.kind==="meet");
+  const invite={action:"invite",title:"看日落",place:"海边",day:"2099-01-02",time:"18:00"};
+  const route="together/meet";
+  await a(route,{...invite,time:"24:01"},400);
+  await a(route,{...invite,day:"2001-06-01"},400);
+  const {id,rev}=ticket(await a(route,invite));
+  const accept={action:"accept",id,rev};
+  await a(route,accept,403);
+  await c(route,accept,403);
+  const later={action:"propose",id,rev,time:"19:00",place:"海边",day:invite.day};
+  assert.equal(ticket(await b(route,later)).slot,null);
+  await b(route,accept,409);
+  await b(route,{...accept,rev:2},403);
+  const agreed=ticket(await a(route,{...accept,rev:2}));
+  assert.equal(agreed.slot.time,"19:00");
+  const request=ticket(await a(route,{...later,time:"20:00",rev:3}));
+  assert.equal(request.slot.time,"19:00");
+  assert.equal(request.offer.time,"20:00");
+  const pass={action:"pass",id,rev:4};
+  const declined=ticket(await b(route,pass));
+  assert.equal(declined.slot.time,"19:00");
+  assert.equal(declined.offer,null);
+  await b(route,{...pass,action:"finish",rev:5},409);
+  assert.equal(ticket(await b(route,{...pass,action:"cancel",rev:5})).status,"cancelled");
+  await a(route,{...later,rev:6},409);
+  const second=ticket(await a(route,invite));
+  assert.equal(ticket(await b(route,{action:"pass",id:second.id,rev:1})).status,"declined");
+  const third=ticket(await a(route,invite));
+  store.run("UPDATE together_log SET body=json_set(body,'$.offer.start',1) WHERE id=?",third.id);
+  await b(route,{...accept,id:third.id},409);
+});
+
+test("约会联动心愿、个人回忆与相册，独立空间不能操作票根，导出只带自己的内容",async t=>{
+  const {a,b,c,session,store}=await platform(t);
+  const key="together/meet";
+  const name="看一次流星";
+  const wish=(await a("wishes",{content:name},201)).wishes[0];
+  const draft={title:name,action:"invite",time:"19:00",day:"2099-03-20",place:"天台",wish:wish.id};
+  await b(key,{...draft,title:"别的心愿"},409);
+  const {id}=(await b(key,draft)).together.rows[0];
+  const d=session();
+  await d("register",{username:"fourth",password},201);
+  await c("join",{code:(await d("invites",{})).invite.code});
+  await c(key,{action:"accept",id,rev:1},404);
+  await a(key,{action:"accept",id,rev:1});
+  const finish={action:"finish",id,rev:2,completeWish:true};
+  await b("together/meetnote",{id,content:"太早了"},409);
+  store.run("UPDATE together_log SET body=json_set(body,'$.slot.start',1) WHERE id=?",id);
+  const data=await b(key,finish);
+  assert.equal(data.wishes[0].completed,true);
+  assert.equal(data.together.balance,3);
+  await a(key,finish,409);
+  const note={id,content:"对方的独立记录"};
+  const outside=(await c("dailies",{image:picture},201)).dailies[0];
+  await b("together/meetnote",{...note,photo:outside.id},400);
+  const mine=(await b("dailies",{image:picture},201)).dailies[0];
+  await a("together/meetnote",{...note,photo:mine.id});
+  await b("together/meetnote",{id,content:"第一版"});
+  const latest=await b("together/meetnote",{id,content:"星光很亮"});
+  assert.equal(latest.together.rows.filter(r=>r.kind==="meetnote").length,2);
+  const pack=JSON.stringify(await b("privacy/export",{password}));
+  assert.ok(pack.includes("星光很亮")&&!pack.includes(note.content));
+  assert.ok(!JSON.stringify(await a("privacy/export",{password})).includes(mine.id));
+});
 
 test("位置需要双方确认，普通状态、个人导出和云快照不含坐标，停止或到期即失效",async t=>{
   const {store,a,b,c,vault}=await platform(t);

@@ -127,6 +127,8 @@ function homePage() {
     <aside class="home-column">
       ${promptCard()}${moodCard()}${partnerNews()}
       <section class="paper more-together">
+        ${goPage("dates","双人约会票","link","tickets")}
+        ${goPage("calendar","共享日历","link","calendar-days")}
         ${goPage("gifts","惊喜礼盒","link","gift")}
         ${goPage("distance","两地之间","link","map-pinned")}
         ${goPage("datebox","抽个约会","link","dices")}
@@ -414,7 +416,8 @@ function wishTile(item) {
       </div>
     </div>
     <h3>${escapeText(item.content)}</h3>
-    <p class="wish-who">${avatar(p)}<span>${escapeText(p.name)} 许下</span></p>
+    <div class="wish-who">${avatar(p)}<span>${escapeText(p.name)} 许下</span>
+      ${item.completed?"":wishInviteButton(item)}</div>
     <div class="ticket-line">
       <small>${icon(item.completed?"calendar-check":"calendar-days")}${when}</small>
       <button class="complete" data-toggle="${item.id}" aria-pressed="${item.completed}"
@@ -482,6 +485,7 @@ function drawWish(exclude) {
     <img src="/balloons.svg" alt="">${wishTag(chosen)}
     <h2>${escapeText(chosen.content)}</h2>
     <p class="sub">${chosen.due ? "原计划 · "+chosen.due : "从待完成的心愿里抽到"}</p>
+    ${wishInviteButton(chosen)}
     ${open.length>1?cmd("draw","再抽一次","dices","link",chosen.id):""}</div>`,
     "安排日期",()=>editWish(chosen.id));
 }

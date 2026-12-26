@@ -20,6 +20,10 @@ function currentPage() {
 }
 function routeTo(target,historyMove=false) {
   if (!Object.hasOwn(pageInfo,target)) target="home";
+  if (tab==="dates"&&target!=="dates") {
+    delete viewOptions.dateId;
+    delete viewOptions.dateHistory;
+  }
   if (!historyMove && target!==tab) history.pushState(null,"",pagePath(target));
   tab=target;
   journalUI.newPage=true;
@@ -96,6 +100,10 @@ function partnerNews() {
 }
 function ourUpdates() {
   const list=[];
+  const replies=rowsOf("meet").filter(needsDateReply);
+  if (replies.length) list.push(["dates",`有 ${replies.length} 张约会票等你答复`]);
+  else if (rowsOf("meet").some(t=>t.status==="accepted"&&t.slot.start<=Date.now()))
+    list.push(["dates","见过面了吗？去约会票写下回忆"]);
   if (state.distance?.other&&!state.distance.mine) list.push(["distance","对方邀请你查看两地距离"]);
   const gifts=rowsOf("gift").filter(r=>!isMe(r)&&!r.opened&&r.day<=todayKey());
   if (gifts.length) list.push(["gifts",`有 ${gifts.length} 份礼物可以拆开了`]);
@@ -104,7 +112,7 @@ function ourUpdates() {
   for (const r of rowsOf("coupon").filter(r=>r.status==="pending"&&isMe(r))) list.push(["coupons","等待兑现 · "+r.title]);
   for (const r of rowsOf("letter").filter(r=>!isMe(r)&&r.day===todayKey())) list.push(["letters","今天可以拆信了 · "+r.title]);
   if ([100,520,1314].includes(daysTogether())) list.push(["milestone","今天相伴 "+daysTogether()+" 天，打开纪念页"]);
-  for (const r of upcoming().filter(r=>r.diff<=r.lead)) list.push([r.type==="event"?"events":"calendar",r.label]);
+  for (const r of upcoming().filter(r=>r.diff>=0&&r.diff<=r.lead)) list.push([r.type==="event"?"events":r.type==="meet"?"dates":"calendar",r.label]);
   for (const kind of state.together.turns) {
     if (kind!==tab) list.push([kind,pageInfo[kind][0]+" · 轮到你了"]);
   }

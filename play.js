@@ -80,7 +80,8 @@ function dateBoxPage() {
     ${doBtn("drawDate",pick?"换一个":"打开盲盒","dices","primary")}`)}
     <article class="paper stack date-result"><img src="/balloons.svg" alt="">
     ${pick?`<small>${pick[3]} · 预计 ${pick[2]} 元</small><h2>${pick[0]}</h2><p>${pick[1]}</p>
-    ${doBtn("scheduleDate","加入共享日历","calendar-plus","primary")}`:"<h2>今天一起去哪儿？</h2><p>抽到喜欢的计划，就把时间留给彼此。</p>"}</article></div>`;
+    ${doBtn("invitePick","发一张约会票","tickets","primary")}
+    ${doBtn("scheduleDate","直接加入共享日历","calendar-plus","link")}`:"<h2>今天一起去哪儿？</h2><p>抽到喜欢的计划，就把时间留给彼此。</p>"+goPage("dates","查看约会票","link","tickets")}</article></div>`;
 }
 document.addEventListener("change",event=>{
   const filters=event.target.closest("#boxFilters");

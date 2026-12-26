@@ -167,6 +167,70 @@ function togetherAction(store,user,kind,b,{text,dateValue}) {
     case "event":
       put(kind,{title:title(),day:date(b.day),annual:b.annual===true,lead:integer(b.lead,0,90)});
       break;
+    case "meet": {
+      const slot=()=>{
+        const time=text(b.time,5);
+        requireValue(/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time),"请填写有效的时间。");
+        const target=date(b.day);
+        const start=Date.parse(`${target}T${time}:00+08:00`);
+        requireValue(start>now,"请选择将来的时间，按北京时间计算。");
+        return {day:target,time,start,place:text(b.place,60),by:me};
+      };
+      if (b.action==="invite") {
+        const wish=text(b.wish,48,true),name=text(b.title,100);
+        if (wish) requireValue(one(`SELECT 1 FROM entries WHERE id=? AND kind='wishes' AND space_id=?
+          AND completed=0 AND content=?`,wish,space,name),"心愿已变化，请重新选择。",409);
+        put(kind,{title:name,note:optional(b.note),wish,offer:slot(),slot:null,status:"pending",rev:1});
+        break;
+      }
+      const row=get(id(),kind);
+      const {status,offer,rev}=row;
+      requireValue(b.rev===rev && ["pending","accepted"].includes(status),"约会票已更新，请刷新后再试。",409);
+      const save=fields=>update(row,{...fields,rev:rev+1});
+      if (b.action==="accept") {
+        requireValue(offer&&offer.by!==me,"只有收到邀请的人可以确认。",403);
+        requireValue(offer.start>now,"这个时间已过，请提议新时间。",409);
+        save({status:"accepted",slot:offer,offer:null});
+      } else if (b.action==="propose") {
+        // Keep the agreed time on both calendars until the other person accepts the change.
+        const next=slot();
+        for (const existing of [offer,row.slot]) {
+          requireValue(!existing||existing.start!==next.start||existing.place!==next.place,"请修改时间或地点。");
+        }
+        save({offer:next});
+      } else if (b.action==="pass") {
+        requireValue(offer,"没有待处理的邀请。",409);
+        if (row.slot) save({offer:null});
+        else save({status:offer.by===me?"cancelled":"declined"});
+      } else if (b.action==="cancel") {
+        requireValue(row.slot,"目前没有已确认的约会。",409);
+        save({status:"cancelled",offer:null});
+      } else if (b.action==="finish") {
+        requireValue(row.slot&&row.slot.start<=now,"请在约定的时间到达后再完成。",409);
+        if (b.completeWish===true) {
+          const changed=run(`UPDATE entries SET completed=1 WHERE id=? AND space_id=? AND kind='wishes'
+            AND content=? AND completed=0`,row.wish,space,row.title);
+          requireValue(changed.changes,"心愿已变化，请刷新后重试。",409);
+          run(`INSERT INTO plans VALUES(?,'日常','',?) ON CONFLICT(entry_id) DO UPDATE SET finished=excluded.finished`,row.wish,now);
+        }
+        save({status:"done",offer:null,finished:now});
+        task("date");
+      } else fail(400,"请选择约会操作。");
+      break;
+    }
+    case "meetnote": {
+      const ticket=get(id(),"meet");
+      requireValue(ticket.status==="done","完成约会后再写回忆。",409);
+      const photo=text(b.photo,48,true);
+      if (photo) requireValue(one(`SELECT 1 FROM entries WHERE id=? AND space_id=? AND kind='dailies' AND image<>''`,
+        photo,space),"照片已不可用，请重新选择。");
+      const tag=ticket.id+":"+me;
+      const row=one("SELECT id,body FROM together_log WHERE space_id=? AND kind='meetnote' AND tag=?",space,tag);
+      const entry={ticket:ticket.id,photo,content:text(b.content,240)};
+      if (row) update(row,entry);
+      else put(kind,entry,tag);
+      break;
+    }
     case "plan":
       requireValue(!b.time||/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(text(b.time,5)));
       put(kind,{title:title(),day:date(b.day),time:b.time||"",note:optional(b.note),
