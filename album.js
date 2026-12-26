@@ -253,6 +253,7 @@ Object.assign(extraActions,{
 // Private message images stay in their own sequence without album comments.
 function visiblePhotos() {
   if (tab==="messages") return state.messages.filter(m=>m.image).reverse();
+  if (tab==="trips") return travelViewerPhotos();
   return tab==="album"?albumItems(albumRoute().book):photos();
 }
 function setPhotoThread(open) {

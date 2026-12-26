@@ -1155,3 +1155,63 @@ test("注销清除另一方相册中已注销用户的照片关联与评论，�
   assert.deepEqual(store.all("SELECT body FROM together_log WHERE kind='photocomment'").map(r=>JSON.parse(r.body)),
     [{photo:other,content:"贝壳"}]);
 });
+
+test("旅行相册兼容旧封面，合并相同照片，拒绝外部图片、信箱图片和超量选择，个人导出只留本人照片",async t=>{
+  const {a,b,c,session,store,space}=await platform(t);
+  const d=session();
+  await d("register",{username:"travelmate",password},201);
+  await c("join",{code:(await d("invites",{})).invite.code});
+  const trip=data=>data.together.rows.find(r=>r.kind==="trip");
+  const path="together/trip",draft={title:"杭州",day:"2024-02-12"};
+  const own=(await a("dailies",{image:picture},201)).dailies[0].id;
+  const other=(await b("dailies",{image:picture},201)).dailies[0].id;
+  const mail=(await a("messages",{image:picture},201)).messages[0].id;
+  const outside=(await c("dailies",{image:picture},201)).dailies[0].id;
+  const used=usage(store,space).used;
+  for (const bad of [outside,mail]) await a(path,{...draft,photos:[own,bad]},404);
+  await a(path,{...draft,photos:Array(13).fill(own)},400);
+  await a(path,{...draft,photos:own},400);
+  const {id}=trip(await a(path,{...draft,photo:own}));
+  store.run("UPDATE together_log SET body=? WHERE id=?",JSON.stringify({...draft,photo:own}),id);
+  assert.deepEqual(trip(await b("state")).photos,[own]);
+  const update={...draft,id,rev:0,photos:[other,own,other]};
+  await b(path,update,403);
+  await c(path,update,404);
+  const saved=trip(await a(path,update));
+  await a(path,update,409);
+  assert.equal(saved.photo,other);
+  assert.deepEqual(saved.photos,[other,own]);
+  const exported=(await a("privacy/export",{password})).activities.find(r=>r.id===id);
+  assert.deepEqual(exported.photos,[own]);
+  assert.ok(!JSON.stringify(exported).includes(other));
+  const legacy=trip(await a(path,{...draft,id,rev:1,photo:other}));
+  assert.deepEqual(legacy.photos,[other,own]);
+  assert.deepEqual(trip(await a(path,{...draft,id,rev:2,photos:[]})).photos,[]);
+  assert.equal(usage(store,space).used,used);
+});
+
+test("旅行照片下架后临时换封面，恢复后还原，永久删除也会清理回收站里的足迹",async t=>{
+  const {a,b,admin,store}=await platform(t);
+  const first=(await a("dailies",{image:picture},201)).dailies[0].id;
+  const second=(await b("dailies",{image:picture},201)).dailies[0].id;
+  const trip=data=>data.together.rows.find(r=>r.kind==="trip");
+  const {id}=trip(await a("together/trip",{title:"厦门",day:"2024-06-20",photos:[first,second]}));
+  const remove=async()=>{
+    await b("reports",{id:first});
+    await admin("admin/reports/"+first,{decision:"remove"},200,"PATCH");
+  };
+  await remove();
+  assert.deepEqual(trip(await b("state")).photos,[second]);
+  assert.equal(trip(await b("state")).photo,second);
+  await a("together/trip",{id,rev:1,title:"厦门",day:"2024-06-20",note:"傍晚的海",photos:[second]});
+  await admin("admin/restore/"+first,{});
+  assert.deepEqual(trip(await b("state")).photos,[first,second]);
+  await a("together/remove",{id});
+  await remove();
+  store.run("UPDATE recycle SET expires=1 WHERE id=?",first);
+  await cleanMedia(store);
+  assert.ok(!store.one("SELECT payload FROM recycle WHERE id=?",id).payload.includes(first));
+  const restored=trip(await a("privacy/restore",{id}));
+  assert.equal(restored.photo,second);
+  assert.deepEqual(restored.photos,[second]);
+});

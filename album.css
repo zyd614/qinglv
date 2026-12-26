@@ -70,7 +70,7 @@ button.news-row {text-align:left;width:100%;}
 .album-picker label {margin:0;position:relative;cursor:pointer;}
 .album-picker img,#uploadStrip img {display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:3px;}
 #uploadStrip img.sent {opacity:.35;}
-#modal[data-kind=album] .album-picker input {position:absolute;opacity:0;inset:0;margin:0;cursor:pointer;}
+#modal[data-kind] .album-picker input {position:absolute;opacity:0;inset:0;margin:0;cursor:pointer;}
 .album-picker span {position:absolute;top:5px;right:5px;color:transparent;border:1px solid white;background:#14181c36;width:22px;height:22px;
   border-radius:50%;display:grid;place-items:center;pointer-events:none;}
 .album-picker span svg {width:15px;height:15px;stroke-width:3;}

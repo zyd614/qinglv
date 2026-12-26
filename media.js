@@ -128,12 +128,23 @@ function forgetPhotos(store,ids) {
   const gone=new Set(ids);
   store.run(`DELETE FROM together_log WHERE kind='photocomment'
     AND json_extract(body,'$.photo') IN (SELECT value FROM json_each(?))`,JSON.stringify(ids));
-  for (const row of store.all("SELECT id,body FROM together_log WHERE kind='photobook'")) {
-    const book=JSON.parse(row.body),photos=book.photos.filter(id=>!gone.has(id));
-    if (photos.length===book.photos.length) continue;
-    book.photos=photos;
-    if (gone.has(book.cover)) book.cover=photos[0]||"";
-    store.run("UPDATE together_log SET body=? WHERE id=?",JSON.stringify(book),row.id);
+  function prune(row) {
+    const record=JSON.parse(row.body);
+    const original=record.photos||[record.photo].filter(Boolean);
+    const photos=original.filter(id=>!gone.has(id));
+    if (photos.length===original.length) return false;
+    record.photos=photos;
+    if (row.kind==="trip") record.photo=photos[0]||"";
+    else if (gone.has(record.cover)) record.cover=photos[0]||"";
+    row.body=JSON.stringify(record);
+    return true;
+  }
+  for (const row of store.all("SELECT id,kind,body FROM together_log WHERE kind IN ('photobook','trip')")) {
+    if (prune(row)) store.run("UPDATE together_log SET body=? WHERE id=?",row.body,row.id);
+  }
+  for (const row of store.all("SELECT id,payload FROM recycle WHERE kind='trip'")) {
+    const data=JSON.parse(row.payload);
+    if (prune(data.moment)) store.run("UPDATE recycle SET payload=? WHERE id=?",JSON.stringify(data),row.id);
   }
 }
 async function cleanMedia(store) {

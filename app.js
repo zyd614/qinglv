@@ -108,6 +108,7 @@ function render(next) {
     resetDateBox();
     resetCoupons();
     resetAlbum();
+    resetTravel();
     resetDailyFilters();
     coverSelection=coverKey="";
     $("coverPhoto").replaceChildren();
@@ -298,7 +299,7 @@ function openEditor(title, fields, label, action) {
 $("close").onclick = () => $("modal").close();
 $("modal").onclose = () => {
   const kind=$("modal").dataset.kind;
-  if (!$("modal").open&&(kind==="post"||kind==="album")) {
+  if (!$("modal").open&&["post","album","trip","postcard"].includes(kind)) {
     $("fields").replaceChildren();
     $("modal").removeAttribute("data-kind");
     saveAction=null;

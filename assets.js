@@ -17,6 +17,7 @@ const assets = new Map([
   ["/music.css",["music.css","text/css"]],
   ["/cities.js",["cities.js","text/javascript"]],
   ["/travel.js",["travel.js","text/javascript"]],
+  ["/postcards.js",["postcards.js","text/javascript"]],
   ["/travel.css",["travel.css","text/css"]],
   ["/postoffice.js",["postoffice.js","text/javascript"]],
   ["/postoffice.css",["postoffice.css","text/css"]],

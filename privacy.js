@@ -39,7 +39,10 @@ function personalExport(store,user) {
         delete row.replyTo;
         delete row.opened;
       }
-      if (row.kind==="trip"&&!result.wishes.some(w=>w.id===row.wish)) delete row.wish;
+      if (row.kind==="trip") {
+        row.photos=row.photos.filter(id=>ownPhotos.has(id));
+        if (!result.wishes.some(w=>w.id===row.wish)) delete row.wish;
+      }
       if (row.kind==="meet") {
         for (const field of ["offer","slot"]) if (row[field]?.by!==user.id) delete row[field];
         if (!result.wishes.some(w=>w.id===row.wish)) delete row.wish;

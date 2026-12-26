@@ -62,6 +62,11 @@ function togetherState(store,data) {
     if (row.author===data.user.id&&quizKey(row)) answered.add(quizKey(row));
   }
   for (const row of rows) {
+    if (row.kind==="trip") {
+      // Older trips stored just the cover. Hide moderated photos without changing the stored itinerary.
+      row.photos=(row.photos||[row.photo]).filter(id=>albumPhotos.has(id));
+      row.photo=row.photos[0]||"";
+    }
     if (row.kind==="photobook") {
       row.photos=row.photos.filter(id=>albumPhotos.has(id));
       if (!row.photos.includes(row.cover)) row.cover=row.photos[0]||"";
@@ -464,15 +469,33 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
         mine(old);
         requireValue((old.rev||0)===b.rev,"足迹已更新，请刷新后再编辑。",409);
       }
-      const photo=text(b.photo,48,true);
-      if (photo) requireValue(one("SELECT 1 FROM entries WHERE space_id=? AND kind='dailies' AND image<>'' AND id=?",space,photo),"请选择当前双人相册里的照片。");
+      let photos;
+      if (b.photos!==undefined) {
+        requireValue(Array.isArray(b.photos)&&b.photos.length<=12,"每一站最多可以选 12 张照片。");
+        photos=selectedPhotos(b.photos,true);
+        // Editing a caption while a photo is under review must not break restoration.
+        const previous=old?.photos||(old?.photo?[old.photo]:[]);
+        const removed=previous.filter(key=>!photos.includes(key));
+        if (removed.length) {
+          const hidden=new Set(store.all(
+            "SELECT id FROM recycle WHERE space_id=? AND kind='dailies' AND id IN (SELECT value FROM json_each(?))",
+            space,JSON.stringify(removed)).map(r=>r.id));
+          requireValue(photos.length+hidden.size<=12,"部分照片正在回收站中，请减少选图数量后再保存。",409);
+          previous.forEach((key,i)=>{if (hidden.has(key)) photos.splice(i,0,key);});
+        }
+      } else {
+        const cover=text(b.photo,48,true);
+        if (cover) requireValue(one("SELECT 1 FROM entries WHERE space_id=? AND kind='dailies' AND image<>'' AND id=?",space,cover),"请选择当前双人相册里的照片。");
+        // A client with only a cover field must not discard the rest of the roll.
+        photos=[...new Set([cover,...(old?.photos?.slice(1)||[])].filter(Boolean))];
+      }
       // A custom marker belongs to this journal entry. Never use a temporary distance share.
       let pin=b.pin??"auto";
       if (Array.isArray(pin)) {
         requireValue(pin.length===2&&b.keepPoint===true,"请确认将手选的标记保存到旅行足迹。");
         pin=[integer(pin[0],-1800,1800),integer(pin[1],-900,900)];
       } else choice(pin,["auto","none"]);
-      const fields={title:title(),day:dateValue(b.day),note:optional(b.note),photo,pin,rev:(old?.rev||0)+1};
+      const fields={title:title(),day:dateValue(b.day),note:optional(b.note),photo:photos[0]||"",photos,pin,rev:(old?.rev||0)+1};
       requireValue(fields.day<=day,"请选择已经到访的日期。");
       if (b.wish) {
         requireValue(!old,"编辑足迹时不能同时完成心愿。");

@@ -146,6 +146,7 @@ function renderSection() {
   if (!parent) return directory(tab);
   const crumb=`<div class="crumb">${goPage(parent,pageInfo[parent][0],"link","arrow-left")}</div>`;
   if (tab==="album") return (albumRoute().book?"":crumb)+albumPage();
+  if (tab==="trips") return crumb+tripPage();
   if (tab==="dailies") return crumb+dailyPage();
   if (tab==="wishes") return crumb+wishPage();
   if (tab==="messages") return crumb+messagePage();
