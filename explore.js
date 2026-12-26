@@ -25,6 +25,7 @@ function routeTo(target,historyMove=false) {
   if (!Object.hasOwn(pageInfo,target)) target="home";
   if (target!==tab&&(target==="letters"||tab==="letters")) resetPostView();
   if (target!==tab&&tab==="quiz") resetQuiz();
+  if (target!==tab&&tab==="calendar") resetCalendar();
   if (target==="album"||tab==="album") {
     resetAlbum();
     if (target!=="dailies"&&tab!=="dailies") resetDailyFilters();
@@ -133,7 +134,7 @@ function ourUpdates() {
   if (requests.length) list.push(["coupons",`有 ${requests.length} 张券等你兑现`]);
   if (soon.length) list.push(["coupons",`有 ${soon.length} 张券将在 3 天内到期`]);
   if ([100,520,1314].includes(daysTogether())) list.push(["milestone","今天相伴 "+daysTogether()+" 天，打开纪念页"]);
-  for (const r of upcoming().filter(r=>r.diff>=0&&r.diff<=r.lead)) list.push([r.type==="event"?"events":r.type==="meet"?"dates":"calendar",r.label]);
+  for (const r of upcoming().filter(r=>r.diff>=0&&r.diff<=r.lead)) list.push(["calendar",r.label,r.target]);
   for (const kind of state.together.turns) {
     if (kind!==tab) list.push([kind,pageInfo[kind][0]+" · 轮到你了"]);
   }
@@ -147,6 +148,7 @@ function renderSection() {
   const crumb=`<div class="crumb">${goPage(parent,pageInfo[parent][0],"link","arrow-left")}</div>`;
   if (tab==="album") return (albumRoute().book?"":crumb)+albumPage();
   if (tab==="trips") return crumb+tripPage();
+  if (tab==="calendar"||tab==="events") return crumb+extraPages[tab]();
   if (tab==="dailies") return crumb+dailyPage();
   if (tab==="wishes") return crumb+wishPage();
   if (tab==="messages") return crumb+messagePage();
@@ -158,6 +160,7 @@ setInterval(()=>{
 },60000);
 
 function afterSection() {
+  if (tab==="calendar") mountCalendar();
   scheduleLetters();
   syncMusic();
   mountTravel();
@@ -185,7 +188,7 @@ Object.assign(extraPages,{
   awards:()=>panel("相伴的证明",awardList()+(state.site.ranking||state.ranking.mine?serviceButton("rank","情侣榜单","trophy"):"")),
   pairing:()=>panel("双人空间",lineItem(nameOf(partner().id),`从 ${state.space.since} 开始 · ${state.separation?"有一条解绑申请":"已配对"}`,serviceButton("separation","配对管理","heart-handshake"),avatar(partner()))+
     doBtn("since","修改相伴日期","pencil","link")),
-  inbox:()=>`<div class="duo-grid">${panel("双人提醒",ourUpdates().map(([k,label])=>goPage(k,label,"link","bell")).join("")||blank("暂时没有新提醒。","bell"))}
+  inbox:()=>`<div class="duo-grid">${panel("双人提醒",ourUpdates().map(reminderLink).join("")||blank("暂时没有新提醒。","bell"))}
     ${panel("站点消息",state.notices.map(n=>lineItem(esc(n.title),esc(n.body))).join("")+state.tickets.map(t=>lineItem(esc(t.body),esc(t.reply||"等待回复"))).join("")+
       `<div class="quick">${serviceButton("feedback","意见反馈","message-square")}${action("mail","邮箱提醒","mail","link")}</div>`)}</div>`
 });

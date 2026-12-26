@@ -1215,3 +1215,70 @@ test("旅行照片下架后临时换封面，恢复后还原，永久删除也�
   assert.equal(restored.photo,second);
   assert.deepEqual(restored.photos,[second]);
 });
+
+test("周期日程按原始日期计算，月末、跨年、闰日、截止日和完成状态独立",()=>{
+  const rules=require("./schedule");
+  const monthly={day:"2024-01-31",repeat:"monthly",marks:{"2024-02-29":"done","2024-03-31":"skip"}};
+  assert.deepEqual(rules.monthDays(monthly,"2023-12"),[]);
+  assert.deepEqual(rules.monthDays(monthly,"2024-02"),["2024-02-29"]);
+  assert.deepEqual(rules.monthDays(monthly,"2024-03"),["2024-03-31"]);
+  assert.equal(rules.nextOpen(monthly,"2024-02-01"),"2024-04-30");
+  assert.equal(rules.nextOpen({...monthly,until:"2024-04-29"},"2024-02-01"),"");
+  const leap={day:"2024-02-29",repeat:"yearly"};
+  assert.equal(rules.nextOpen(leap,"2025-01-01"),"2025-02-28");
+  assert.equal(rules.nextOpen(leap,"2027-03-01"),"2028-02-29");
+  const weekly={day:"2025-12-31",repeat:"weekly",until:"2026-01-21",marks:{"2026-01-07":"skip"}};
+  assert.deepEqual(rules.monthDays(weekly,"2026-01"),["2026-01-07","2026-01-14","2026-01-21"]);
+  assert.equal(rules.nextOpen(weekly,"2026-01-01"),"2026-01-14");
+  assert.equal(rules.nextOpen(weekly,"2026-01-22"),"");
+  assert.equal(rules.monthDays({day:"1900-01-01",repeat:"daily"},"2024-02").length,29);
+  assert.equal(rules.nextOpen({day:"2024-01-01",done:true},"2024-01-01"),"");
+});
+
+test("共同日历逐次完成、跳过与撤销，编辑不覆盖另一方更新，旧日程和回收站兼容",async t=>{
+  const {a,b,c,store,session}=await platform(t);
+  const d=session();
+  await d("register",{username:"calendarfriend",password},201);
+  await c("join",{code:(await d("invites",{})).invite.code});
+  const plan=data=>data.together.rows.find(r=>r.kind==="plan");
+  const path="together/plan",mark="together/planstate";
+  const draft={day:"2024-01-31",title:"一起散步",who:"一起",time:"19:20",repeat:"monthly",lead:3,until:"2024-04-30"};
+  for (const bad of [{repeat:"tomorrow"},{time:"24:63"},{lead:91},{lead:-2},{until:"2023-12-31"},{until:"2024-02-30"}])
+    await a(path,{...draft,...bad},400);
+  const {id}=plan(await a(path,draft));
+  const update={id,day:"2024-02-29",rev:1,status:"done"};
+  await c(mark,update,404);
+  await b(path,{id,...draft,rev:1},403);
+  await b(mark,{...update,status:"skip"},403);
+  for (const day of ["2024-02-28","2024-05-31","2023-12-31"]) await a(mark,{...update,day},400);
+  assert.deepEqual(plan(await b(mark,update)).marks,{"2024-02-29":"done"});
+  await a(mark,update,409);
+  await a(path,{id,...draft,rev:1},409);
+  await a("together/remove",{id,rev:1},409);
+  const skip={id,day:"2024-03-31",rev:2,status:"skip"};
+  assert.deepEqual(plan(await a(mark,skip)).marks,{"2024-02-29":"done","2024-03-31":"skip"});
+  await b(mark,{...skip,rev:3,status:"open"},403);
+  await b(mark,{...update,rev:3,status:"open"});
+  const changed=plan(await a(path,{...draft,id,rev:4,lead:-1,who:"个人"}));
+  assert.deepEqual(changed.marks,{"2024-03-31":"skip"});
+  await b(mark,{...update,rev:5},403);
+  await a("together/remove",{id,rev:5});
+  assert.equal(plan(await b("state")),undefined);
+  assert.deepEqual(plan(await a("privacy/restore",{id})).marks,changed.marks);
+  await a(mark,{...skip,status:"open",rev:5});
+  store.run("UPDATE together_log SET body=? WHERE id=?",JSON.stringify({title:"旧记录",day:draft.day,who:"一起",done:false}),id);
+  assert.equal(plan(await b("together/finish",{id})).done,true);
+  assert.equal(plan(await a(mark,{id,rev:1,status:"open",day:draft.day})).done,false);
+});
+
+test("纪念日可修改年度提醒，仅创建者能编辑，过时操作被拒绝",async t=>{
+  const {a,b}=await platform(t);
+  const path="together/event",draft={day:"2024-02-29",title:"第一次见面",annual:true,lead:7};
+  const event=data=>data.together.rows.find(r=>r.kind==="event");
+  const {id,rev}=event(await a(path,draft));
+  await b(path,{...draft,id,rev},403);
+  await a(path,{...draft,id,rev,lead:91},400);
+  assert.equal(event(await a(path,{...draft,id,rev,lead:-1})).lead,-1);
+  await a(path,{...draft,id,rev},409);
+  assert.equal(event(await b("state")).lead,-1);
+});

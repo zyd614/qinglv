@@ -1,6 +1,7 @@
 const {randomUUID} = require("node:crypto");
 const {fail} = require("./database");
 const {togetherCatalog:catalog} = require("./catalog");
+const calendarRules=require("./schedule");
 const {currentRoom,controlRoom}=require("./listening");
 const {acceptMedia,checkSpace,unpack}=require("./media");
 
@@ -362,9 +363,18 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
       update(r,{status:"used",usedAt:now});
       break;
     }
-    case "event":
-      put(kind,{title:title(),day:date(b.day),annual:b.annual===true,lead:integer(b.lead,0,90)});
+    case "event": {
+      const old=b.id?get(id(),kind):null;
+      if (old) {
+        mine(old);
+        requireValue(b.rev===(old.rev||0),"纪念日已变更，请刷新后再修改。",409);
+      }
+      requireValue(typeof b.annual==="boolean","请选择重复方式。");
+      const fields={title:title(),day:date(b.day),annual:b.annual,lead:integer(b.lead,-1,90),rev:(old?.rev||0)+1};
+      if (old) update(old,fields);
+      else put(kind,fields);
       break;
+    }
     case "meet": {
       const slot=()=>{
         const time=text(b.time,5);
@@ -431,17 +441,55 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
       else put(kind,entry,tag);
       break;
     }
-    case "plan":
-      requireValue(!b.time||/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(text(b.time,5)));
-      put(kind,{title:title(),day:date(b.day),time:b.time||"",note:optional(b.note),
-        who:choice(b.who,["一起","个人"]),done:false});
+    case "plan": {
+      const old=b.id?get(id(),kind):null;
+      if (old) {
+        mine(old);
+        requireValue(b.rev===(old.rev||0),"日程刚有变化，请刷新后再修改。",409);
+      }
+      const repeat=choice(b.repeat??"none",calendarRules.periods);
+      const first=date(b.day),until=b.until?date(b.until):"";
+      requireValue(!until||repeat!=="none"&&until>=first,"结束日期不能早于重复日程的开始日期。");
+      const time=text(b.time,5,true);
+      requireValue(!time||/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time),"请填写有效的时间。");
+      const fields={title:title(),day:first,time,note:optional(b.note),who:choice(b.who,["一起","个人"]),
+        repeat,until,lead:integer(b.lead===undefined?1:b.lead,-1,90),rev:(old?.rev||0)+1,done:false,marks:{}};
+      // Keep marks only on dates that still belong to the edited series.
+      if (old) {
+        const prior=old.done?{[old.day]:"done"}:old.marks||{};
+        for (const [key,value] of Object.entries(prior)) {
+          if (!calendarRules.matches(fields,key)) continue;
+          if (repeat==="none") fields.done=value==="done";
+          else fields.marks[key]=value;
+        }
+        update(old,fields);
+      } else put(kind,fields);
       break;
+    }
+    case "planstate":
     case "finish": {
       const r=get(id(),"plan");
-      requireValue(!r.done,"已完成。",409);
       if (r.who==="个人") mine(r);
-      update(r,{done:true});
-      if (r.who==="一起") task("date");
+      const recurring=r.repeat&&r.repeat!=="none";
+      const legacy=kind==="finish"&&!recurring;
+      requireValue(legacy&&b.rev===undefined||b.rev===(r.rev||0),"日程已更新，请刷新后再试。",409);
+      const key=legacy&&b.day===undefined?r.day:date(b.day);
+      requireValue(calendarRules.matches(r,key),"这一天不在该日程中。");
+      const next=kind==="finish"?"done":choice(b.status,["done","skip","open"]);
+      const before=calendarRules.status(r,key);
+      if (next==="skip"||before==="skip") {
+        mine(r);
+        requireValue(recurring,"只能跳过重复日程中的一次。");
+      }
+      requireValue((before==="open")!==(next==="open"),"日程状态已变化。",409);
+      const rev=(r.rev||0)+1;
+      if (recurring) {
+        const marks={...r.marks};
+        if (next==="open") delete marks[key];
+        else marks[key]=next;
+        update(r,{marks,rev});
+      } else update(r,{done:next==="done",rev});
+      if (next==="done"&&r.who==="一起") task("date");
       break;
     }
     case "expense":
@@ -585,6 +633,8 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
       const r=get(id());
       choice(r.kind,["plan","event","expense","goal","deposit","trip","song"]);
       mine(r);
+      if (["plan","event"].includes(r.kind)&&b.rev!==undefined)
+        requireValue(b.rev===(r.rev||0),"内容已更新，请重新确认。",409);
       if (r.kind==="goal") requireValue(!one(`SELECT 1 FROM together_log WHERE space_id=? AND kind='deposit'
         AND json_extract(body,'$.goal')=?`,space,r.id),"请先分别撤销存入记录。",409);
       require("./recycling").stashMoment(store,space,r.id);

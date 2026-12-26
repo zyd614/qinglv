@@ -136,6 +136,7 @@ function inviteEditor(seed={},ticket) {
     }
     toast("已送到对方的票夹。");
   });
+  watchScheduleConflict(ticket?.id);
 }
 function finishDate(id) {
   const t=dateById(id);
@@ -177,12 +178,7 @@ Object.assign(extraActions,{
     const t=dateById(id);
     if (confirm("取消这次已确认的约会？双方的日历都会移除这条安排。")) return updateDate(t,"cancel");
   },
-  calendarDate:id=>{
-    const day=dateById(id).slot.day;
-    viewOptions.calendar=day.slice(0,7);
-    viewOptions.calendarDay=day;
-    navigate("calendar");
-  },
+  calendarDate:id=>goCalendarDay(dateById(id).slot.day),
   finishDate,noteDate,
   saveDate:id=>saveTicketCard(dateById(id))
 });

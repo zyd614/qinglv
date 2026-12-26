@@ -41,11 +41,14 @@ function renderBook() {
   const log = $("conversation");
   const fromEnd = log ? log.scrollHeight - log.scrollTop - log.clientHeight : 0;
   const previousScroll = log?.scrollTop || 0;
+  const agenda=!arriving&&tab==="calendar"&&$("agendaBody");
+  const agendaScroll=agenda?.scrollTop;
   $("journal").dataset.page = tab;
   document.title=pageInfo[tab][0]+" · "+state.site.title;
   $("page").innerHTML = renderSection();
   if (shortcutsOpen&&tab==="home") document.querySelector(".home-links").open=true;
   afterSection();
+  if (agendaScroll&&agenda.dataset.scope===$("agendaBody")?.dataset.scope) $("agendaBody").scrollTop=agendaScroll;
   if (tab === "messages") {
     const pane = $("conversation");
     pane.scrollTop = journalUI.newPage || journalUI.mailBottom || fromEnd < 60 ? pane.scrollHeight : previousScroll;

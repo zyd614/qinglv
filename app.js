@@ -109,6 +109,7 @@ function render(next) {
     resetCoupons();
     resetAlbum();
     resetTravel();
+    resetCalendar();
     resetDailyFilters();
     coverSelection=coverKey="";
     $("coverPhoto").replaceChildren();
@@ -299,7 +300,7 @@ function openEditor(title, fields, label, action) {
 $("close").onclick = () => $("modal").close();
 $("modal").onclose = () => {
   const kind=$("modal").dataset.kind;
-  if (!$("modal").open&&["post","album","trip","postcard"].includes(kind)) {
+  if (!$("modal").open&&["post","album","trip","postcard","calendar"].includes(kind)) {
     $("fields").replaceChildren();
     $("modal").removeAttribute("data-kind");
     saveAction=null;
@@ -485,6 +486,7 @@ document.addEventListener("click", event => {
   const anchor=event.target.closest("a[data-page]");
   if (anchor && state?.space && !event.ctrlKey && !event.shiftKey && !event.metaKey && !event.altKey) {
     event.preventDefault();
+    if (anchor.dataset.day&&anchor.dataset.page==="calendar") return goCalendarDay(anchor.dataset.day);
     return navigate(anchor.dataset.page);
   }
   const button = event.target.closest("button");

@@ -84,7 +84,7 @@ function todayTogether() {
      <p>${esc(firstKiss?letter.message:letter.reply)}</p></div>
      ${firstKiss?doBtn("hug","回应","heart","soft",letter.id):goPage("kiss","看往来","link","arrow-up-right")}</section>`:""}
     <div class="today-topics">${topics.map(([key,title,copy,glyph])=>
-      `<a data-page="${key}" href="${pagePath(key)}" title="${esc(copy)}"><span>${icon(glyph)}</span><div><b>${title}</b><small>${esc(copy)}</small></div></a>`).join("")}</div>
-    ${alerts.length?`<div class="duo-alerts">${alerts.slice(0,2).map(([k,label])=>goPage(k,label,"link","bell")).join("")}
+      `<a data-page="${key}" ${key==="calendar"&&next?`data-day="${next.target}" href="${calendarUrl(next.target)}"`:`href="${pagePath(key)}"`} title="${esc(copy)}"><span>${icon(glyph)}</span><div><b>${title}</b><small>${esc(copy)}</small></div></a>`).join("")}</div>
+    ${alerts.length?`<div class="duo-alerts">${alerts.slice(0,2).map(reminderLink).join("")}
       ${alerts.length>2?goPage("inbox","查看全部"):""}</div>`:""}`;
 }

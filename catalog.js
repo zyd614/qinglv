@@ -31,7 +31,7 @@ const togetherCatalog = {
     memory:["翻牌配对","grid-2x2","play","记住牌面，找出八对图案"],
     sketch:["你画我猜","pencil-ruler","play","轮流出题，画出那个词"],
     gomoku:["五子棋","circle-dot","play","黑白对弈，五子连珠"],
-    calendar:["共享日历","calendar-days","life","安排见面和纪念日"],
+    calendar:["共同日历","calendar-days","life","查看日程、约会与纪念日倒数"],
     dates:["双人约会票","tickets","life","约好时间，一起收藏每次见面"],
     distance:["两地之间","map-pinned","life","双方同意后，看看相距多远"],
     events:["纪念日","calendar-heart","life","自定义倒数与提前提醒"],
