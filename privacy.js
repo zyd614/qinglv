@@ -73,6 +73,8 @@ function closeAccount(store,user) {
     run("UPDATE recycle SET payload=? WHERE id=?",JSON.stringify(data),row.id);
   }
   run("DELETE FROM appearance WHERE id=?",user.id);
+  run(`DELETE FROM together_log WHERE kind='ideavote' AND json_extract(body,'$.idea') IN
+    (SELECT id FROM together_log WHERE kind='dateidea' AND author=?)`,user.id);
   run(`DELETE FROM together_log WHERE kind='letterstar' AND json_extract(body,'$.letter') IN
     (SELECT id FROM together_log WHERE kind='letter' AND author=?)`,user.id);
   run(`DELETE FROM together_log WHERE kind IN ('songnote','songlike') AND json_extract(body,'$.song') IN

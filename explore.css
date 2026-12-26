@@ -83,11 +83,8 @@
 .pulse-heart:active {transform:scale(.93);}
 .voucher,.postmark {background:linear-gradient(155deg,#fff,var(--wash));border-top:5px solid var(--accent);gap:12px;}
 .voucher>div:last-child {padding-top:16px;border-top:2px dashed var(--line);color:var(--accent);}
-.date-result,.celebration {text-align:center;align-items:center;}
-.date-result img,.celebration img {width:65%;max-height:208px;object-fit:contain;}
-.date-result {background:linear-gradient(150deg,#fff8ed,#fff);padding-block:38px;}
-#boxFilters label {margin-top:0;}
-#boxFilters select {width:100%;display:block;margin-top:5px;}
+.celebration {text-align:center;align-items:center;}
+.celebration img {width:65%;max-height:208px;object-fit:contain;}
 #fields label :is(input,select,textarea) {margin-top:6px;}
 .photo-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
 .photo-pair figcaption {font-size:14px;margin-top:6px;text-align:center;overflow-wrap:anywhere;}

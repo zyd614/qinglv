@@ -159,10 +159,6 @@ Object.assign(extraActions,{
   selectDate:id=>showDate(dateById(id)),
   openDate:id=>showDate(dateById(id)),
   inviteDay:day=>inviteEditor({day}),
-  invitePick:()=>{
-    const [title,desc,cost]=viewOptions.datePick;
-    inviteEditor({title,note:`${desc} 预计 ${cost} 元。`});
-  },
   inviteWish:id=>{
     const w=state.wishes.find(w=>w.id===id);
     inviteEditor({title:w.content,day:w.due,wish:w.id});

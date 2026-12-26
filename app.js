@@ -103,6 +103,7 @@ function render(next) {
   if (!next.space||state?.space?.id!==next.space.id||state?.user.id!==next.user.id) {
     clearPostOffice();
     resetQuiz();
+    resetDateBox();
     leaveMusic();
   }
   if (state&&(state.user.id!==next.user.id||state.space?.id!==next.space?.id)) clearChatDraft();

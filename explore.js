@@ -89,6 +89,7 @@ function incoming() {
 function partnerNews() {
   const labels={
     quiz:["quiz","参加了默契挑战"],challenge:["quiz","给你出了一道专属题"],
+    dateidea:["datebox","给约会盲盒添了新点子"],ideavote:["datebox","标记了想尝试的约会"],
     letter:["letters","寄出了一封信"],kiss:["kiss","发来一份想念"],
     goal:["goals","建立了存钱目标"],plan:["calendar","添加了日程"],item:["room","给小屋添了新装饰"],
     song:["songs","分享了一首歌"],trip:["trips","点亮了一座城市"],hundred:["hundred","完成了一件小事"],

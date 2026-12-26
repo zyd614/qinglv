@@ -960,3 +960,40 @@ test("专属题只接受本空间另一人答一次，揭晓前双方隔离，�
   assert.ok(!JSON.stringify(removed.together.rows).includes(next));
   await a(answer,{id:next,answer:2},404);
 });
+
+test("约会盲盒隔离双人空间，想去标记分别保存，移除点子不影响已发出的邀请",async t=>{
+  const {a,b,c,session,alice}=await platform(t);
+  const d=session();
+  await d("register",{username:"fourth",password},201);
+  await c("join",{code:(await d("invites",{})).invite.code});
+  const make="together/dateidea",vote="together/ideavote",remove="together/dropidea";
+  const form={title:"在家画地图",detail:"用画笔串起我们的回忆",cost:5,place:"家里",minutes:45};
+  for (const bad of [{title:" "},{cost:-1},{minutes:0},{minutes:3.5},{place:"其他"},{detail:"画".repeat(131)}])
+    await a(make,{...form,...bad},400);
+  const row=(await a(make,form)).together.rows.find(r=>r.kind==="dateidea");
+  const {id}=row;
+  const wanted={id,wanted:true};
+  const votes=d=>d.together.rows.filter(r=>r.kind==="ideavote"&&r.idea===id);
+  await c(vote,wanted,404);
+  await c(remove,{id},404);
+  await b(remove,{id},403);
+  await a(vote,{id,wanted:"false"},400);
+  await a(vote,{id:"bad",wanted:true},404);
+  await a(vote,wanted);
+  assert.equal(votes(await a(vote,wanted)).length,1);
+  assert.equal(votes(await b(vote,wanted)).length,2);
+  assert.equal(votes(await b(vote,{id,wanted:false}))[0].author,alice);
+  await b(vote,wanted);
+  await b(vote,{id:"cinema",wanted:true});
+  const pack=await b("privacy/export",{password});
+  assert.equal(pack.activities.filter(r=>r.kind==="ideavote").length,2);
+  assert.ok(!JSON.stringify(pack).includes(form.detail));
+  const meet=await b("together/meet",{action:"invite",title:form.title,place:form.place,day:"2099-01-02",time:"18:00",note:form.detail});
+  const ticket=meet.together.rows.find(r=>r.kind==="meet");
+  await b(vote,{id:ticket.id,wanted:true},404);
+  const result=await a(remove,{id});
+  assert.equal(votes(result).length,0);
+  assert.ok(result.together.rows.some(r=>r.kind==="ideavote"&&r.idea==="cinema"));
+  assert.ok(result.together.rows.some(r=>r.id===ticket.id&&r.note===form.detail));
+  await b(vote,wanted,404);
+});

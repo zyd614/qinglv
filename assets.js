@@ -22,6 +22,8 @@ const assets = new Map([
   ["/postoffice.css",["postoffice.css","text/css"]],
   ["/quizzes.js",["quizzes.js","text/javascript"]],
   ["/quizzes.css",["quizzes.css","text/css"]],
+  ["/datebox.js",["datebox.js","text/javascript"]],
+  ["/datebox.css",["datebox.css","text/css"]],
   ["/seaside-letter.mp3",["seaside-letter.mp3","audio/mpeg"]],
   ["/seaside.svg",["seaside.svg","image/svg+xml"]],
   ["/voice.js",["voice.js","text/javascript"]],

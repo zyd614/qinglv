@@ -36,58 +36,6 @@ function couponPage() {
         <h2>${esc(r.title)}</h2><p>${esc(r.note)}</p><div>${status}</div></article>`;
     }).join("")||blank("从一张抱抱券、奶茶券或早餐券开始。","ticket")}</div></div>`;
 }
-const datesForTwo={
-  家里:[
-    ["交换导演的家庭影院","各选一部短片，关掉大灯。看完猜对方最喜欢的镜头。",0],
-    ["客厅音乐会","各挑三首歌，轮流当电台主持人介绍这首歌。",0],
-    ["冰箱里的晚餐","限时选三样食材，一起设计新菜，再给它起个名字。",30],
-    ["甜点工作室","选购一份烘焙材料，为对方装饰一块小蛋糕。",90]
-  ],
-  室内:[
-    ["书店寻宝","分头找一本适合对方的书，在约定的书架碰头，互读第一页。",0],
-    ["展厅里的平行世界","选一个免费开放的展馆，分别选出最想带回家的展品。",0],
-    ["面馆评审团","挑一家没试过的小店，互相点单，饭后写一句点评。",48],
-    ["陶艺双人课","一起捏一对杯子，在杯底刻上对方的名字。",180]
-  ],
-  户外:[
-    ["颜色散步","抽一个颜色，沿路各拍五张同色照片，再一起选封面。",0],
-    ["日落收集者","带上水和一张垫子，在公园等日落，拍下同一个瞬间。",0],
-    ["公园野餐","各自准备一份惊喜小吃，在树荫下一起拆开。",45],
-    ["湖边骑行","租两辆车沿湖慢骑，中途停下买两杯饮料。",95]
-  ]
-};
-function dateBoxPage() {
-  const pick=viewOptions.datePick,filters=viewOptions.filters||{};
-  return `<div class="duo-grid">${panel("为下一次见面抽签",`<div id="boxFilters">
-    ${selectBox("budget","两人预算（元）",[["0","不花钱"],["50","50 元以内"],["100","100 元以内"],["300","300 元以内"]],filters.budget||"100")}
-    ${selectBox("weather","天气",["晴朗","阴天","下雨","酷热或严寒"],filters.weather)}
-    ${selectBox("place","场景",["随意","家里","室内","户外"],filters.place)}</div>
-    ${doBtn("drawDate",pick?"换一个":"打开盲盒","dices","primary")}`)}
-    <article class="paper stack date-result"><img src="/balloons.svg" alt="">
-    ${pick?`<small>${pick[3]} · 预计 ${pick[2]} 元</small><h2>${pick[0]}</h2><p>${pick[1]}</p>
-    ${doBtn("invitePick","发一张约会票","tickets","primary")}
-    ${doBtn("scheduleDate","直接加入共享日历","calendar-plus","link")}`:"<h2>今天一起去哪儿？</h2><p>抽到喜欢的计划，就把时间留给彼此。</p>"+goPage("dates","查看约会票","link","tickets")}</article></div>`;
-}
-document.addEventListener("change",event=>{
-  const filters=event.target.closest("#boxFilters");
-  if (filters) {
-    viewOptions.filters=Object.fromEntries(Array.from(filters.querySelectorAll("select"),s=>[s.name,s.value]));
-    if (viewOptions.datePick) {
-      viewOptions.datePick=null;
-      renderBook();
-    }
-  }
-});
-function drawDate() {
-  const {budget,weather,place}=viewOptions.filters||{budget:"100",weather:"晴朗",place:"随意"};
-  const indoors=["下雨","酷热或严寒"].includes(weather);
-  if (indoors && place==="户外") return toast("天气不适合户外活动，试试家里或室内吧。");
-  const options=Object.entries(datesForTwo).flatMap(([key,items])=>(
-    (place==="随意"||place===key)&&!(indoors&&key==="户外")?items.map(item=>[...item,key]):[]
-  )).filter(p=>p[2]<=+budget && p[0]!==viewOptions.datePick?.[0]);
-  viewOptions.datePick=options[Math.floor(Math.random()*options.length)];
-  renderBook();
-}
 const challengePairs=()=>Object.groupBy(state.together.photos,r=>r.day);
 function photoPage() {
   const pairs=challengePairs(), today=pairs[todayKey()]||[];
@@ -112,7 +60,7 @@ function uploadChallenge() {
       await change("dailies","POST",{challenge:day,content:`合拍 · ${subject}\n${data.content.trim()}`,image});
     });
 }
-Object.assign(extraPages,{kiss:kissPage,datebox:dateBoxPage,coupons:couponPage,photo:photoPage,hundred:hundredPage});
+Object.assign(extraPages,{kiss:kissPage,coupons:couponPage,photo:photoPage,hundred:hundredPage});
 Object.assign(extraActions,{
   kiss:async()=>{await saveTogether("kiss",{});toast("想念送到了。");},
   customKiss:()=>newRecord("kiss","给你捎句话",noteBox("想说的话","message",180,"required")),
@@ -120,8 +68,6 @@ Object.assign(extraActions,{
   coupon:()=>newRecord("coupon","送一张兑换券",inputBox("title","券名","text","抱抱券")+noteBox("使用说明")),
   redeem:id=>saveTogether("redeem",{id}),
   honor:id=>confirm("已经兑现这份承诺了吗？确认后不能再次使用。")&&saveTogether("honor",{id}),
-  drawDate,
-  scheduleDate:()=>editPlan(viewOptions.datePick[0],viewOptions.datePick[1]+" 预计 "+viewOptions.datePick[2]+" 元。"),
   hundred:v=>saveTogether("hundred",{index:+v,checked:!rowsOf("hundred").some(r=>r.index===+v)}),
   challenge:uploadChallenge
 });

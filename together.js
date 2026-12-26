@@ -250,6 +250,28 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
       run("DELETE FROM together_log WHERE space_id=? AND id=?",space,row.id);
       break;
     }
+    case "dateidea":
+      put(kind,{title:title(),detail:text(b.detail,130),place:choice(b.place,catalog.ideaPlaces),
+        cost:integer(b.cost,0,9999),minutes:integer(b.minutes,5,1440)});
+      break;
+    case "ideavote": {
+      const idea=id();
+      if (!catalog.ideas.some(item=>item.id===idea)) get(idea,"dateidea");
+      requireValue(typeof b.wanted==="boolean");
+      const tag=idea+":"+me;
+      if (!b.wanted) run("DELETE FROM together_log WHERE space_id=? AND kind=? AND tag=?",space,kind,tag);
+      else if (!one("SELECT 1 FROM together_log WHERE space_id=? AND kind=? AND tag=?",space,kind,tag))
+        put(kind,{idea},tag);
+      break;
+    }
+    case "dropidea": {
+      const row=get(id(),"dateidea");
+      mine(row);
+      run(`DELETE FROM together_log WHERE space_id=? AND kind='ideavote'
+        AND json_extract(body,'$.idea')=?`,space,row.id);
+      run("DELETE FROM together_log WHERE space_id=? AND id=?",space,row.id);
+      break;
+    }
     case "coupon":
       put(kind,{title:title(),note:optional(b.note),status:"issued"});
       break;
