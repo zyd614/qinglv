@@ -29,7 +29,7 @@ function personalExport(store,user) {
     result.activities=togetherState(store,data).rows.filter(mine).map(row=>{
       // Do not package another person's reply or a link to their photograph.
       if (row.kind==="kiss") delete row.reply;
-      if (["trip","meetnote","letter"].includes(row.kind)&&!result.album.some(photo=>photo.id===row.photo)) delete row.photo;
+      if (["trip","meetnote","couponmemo","letter"].includes(row.kind)&&!result.album.some(photo=>photo.id===row.photo)) delete row.photo;
       if (row.kind==="letter") {
         delete row.replyTo;
         delete row.opened;

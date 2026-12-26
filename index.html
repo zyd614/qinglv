@@ -23,6 +23,8 @@
   <link rel="stylesheet" href="/postoffice.css">
   <link rel="stylesheet" href="/quizzes.css">
   <link rel="stylesheet" href="/datebox.css">
+  <link rel="stylesheet" href="/coupons.css">
+  <link rel="stylesheet" href="/journal-look.css">
   <script defer src="/lucide.js"></script>
   <script defer src="/journal.js"></script>
   <script defer src="/admin.js"></script>
@@ -50,33 +52,32 @@
   <script defer src="/postoffice.js"></script>
   <script defer src="/quizzes.js"></script>
   <script defer src="/datebox.js"></script>
+  <script defer src="/coupons.js"></script>
+  <script defer src="/journal-look.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
   <main id="auth" class="auth-shell">
     <section class="cover">
-      <div class="wordmark"><img alt="" src="/mark.svg"><span>相遇</span></div>
-      <div class="cover-copy">
-        <p class="kicker">A JOURNAL FOR TWO</p>
-        <h1>各自的今天，<br>我们的<span>故事。</span></h1>
-        <p>把照片、悄悄话和小小心愿，留在两个人的书里。</p>
-      </div>
-      <img class="cover-scene" src="/landscape.svg" alt="两个人坐在湖边看日落">
-      <span class="cover-sign">相遇 &nbsp; / &nbsp; MADE FOR TWO</span>
+      <h1 class="wordmark"><img alt="" src="/mark.svg"><span>相遇</span></h1>
+      <figure class="cover-print">
+        <img class="cover-scene" src="/seawall.webp" fetchpriority="high" alt="海边并排停着两辆自行车，车筐里放着一束小雏菊">
+        <figcaption class="cover-copy"><p>把照片、悄悄话和小小心愿，留在两个人的书里。</p></figcaption>
+      </figure>
     </section>
     <section class="sign-in">
       <div class="auth-body">
-        <img src="/cranes.svg" class="cranes" alt="">
-        <h2 id="authTitle">欢迎回来</h2>
-        <p class="sub" id="authCopy">登录后，翻开你们的生活手记。</p>
-        <div class="tabs" aria-label="登录或注册">
-          <button type="button" id="toLogin" aria-pressed="true">登录</button>
-          <button type="button" id="toRegister" aria-pressed="false">注册</button>
+        <div class="auth-heading">
+          <h2 id="authTitle">欢迎回来</h2>
+          <div class="tabs" aria-label="登录或注册">
+            <button type="button" id="toLogin" aria-pressed="true">返回登录</button>
+            <button type="button" id="toRegister" aria-pressed="false">注册账号</button>
+          </div>
         </div>
         <form id="loginForm" method="post" action="/api/login">
           <label for="usernameInput">账号</label>
           <div class="field"><i data-lucide="user-round"></i><input id="usernameInput" name="username" placeholder="请输入账号" maxlength="32" autocapitalize="none" autocomplete="username" required></div>
-          <label for="passwordInput">密码</label>
+          <div class="password-label"><label for="passwordInput">密码</label><button class="link" type="button" id="recoverPassword">重设密码</button></div>
           <div class="field"><i data-lucide="lock-keyhole"></i><input type="password" id="passwordInput" name="password" placeholder="请输入密码" maxlength="128" autocomplete="current-password" required>
             <button class="icon" type="button" id="togglePassword" aria-label="显示密码"><i data-lucide="eye"></i></button>
           </div>
@@ -94,7 +95,6 @@
           <button class="primary wide" type="submit" id="authSubmit"><span>登录相遇</span><i data-lucide="arrow-right"></i></button>
         </form>
         <p class="footnote" id="accessNote"><i data-lucide="shield-check"></i> 两人分别注册，通过邀请码建立专属空间</p>
-        <button class="link" type="button" id="recoverPassword">重设密码</button>
       </div>
     </section>
   </main>
@@ -121,7 +121,6 @@
     </div></header>
     <div id="bulletin" class="wrap" hidden></div>
     <main id="pair" class="wrap pair" hidden>
-      <p class="kicker">AN INVITATION FOR TWO</p>
       <h1><span id="firstName"></span>，邀请你的另一半</h1>
       <p class="sub">两个人中，一人发送邀请码，另一人输入邀请码就好。</p>
       <div class="pair-grid">
@@ -152,14 +151,15 @@
     </main>
     <main id="journal" class="wrap journal" hidden>
       <section id="welcome" class="hero">
-        <div class="hero-art" aria-hidden="true"></div>
-        <div id="couple"></div>
-        <h1>在一起的第 <strong id="days"></strong> 天</h1>
-        <button id="editDate"><i data-lucide="calendar-heart"></i><span id="since"></span><i data-lucide="pencil"></i></button>
-        <div id="heartActions"></div>
+        <div class="journal-intro">
+          <div id="couple"></div>
+          <h1>在一起的第 <strong id="days"></strong> 天</h1>
+          <button id="editDate"><span id="since"></span><i data-lucide="pencil"></i></button>
+          <div id="heartActions"></div>
+        </div>
+        <div id="coverPhoto"></div>
       </section>
       <section id="page"></section>
-      <footer>相遇 &nbsp; / &nbsp; MADE FOR TWO</footer>
     </main>
     <main id="admin" hidden></main>
   </div>

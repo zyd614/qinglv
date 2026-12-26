@@ -25,6 +25,7 @@ function routeTo(target,historyMove=false) {
   if (!Object.hasOwn(pageInfo,target)) target="home";
   if (target!==tab&&(target==="letters"||tab==="letters")) resetPostView();
   if (target!==tab&&tab==="quiz") resetQuiz();
+  if (target!==tab&&(tab==="coupons"||tab==="redemptions")) resetCoupons();
   if (tab==="dates"&&target!=="dates") {
     delete viewOptions.dateId;
     delete viewOptions.dateHistory;
@@ -74,14 +75,7 @@ function directory(group) {
     mine:[state.user.name,`和 ${partner().name} 相伴的第 ${daysTogether()} 天`,"letters"]
   };
   const [heading,desc,image]=summaries[group];
-  const links=Object.entries(pageInfo).filter(([key,p])=>p[2]===group && key!==featured);
-  return `<section class="hub-cover paper ${group}">
-    <div><div class="ribbon">${icon(pageInfo[group][1])}${pageInfo[group][0]}</div>
-    <h1>${esc(heading)}</h1><p>${esc(desc)}</p>
-    ${goPage(featured,"进入"+pageInfo[featured][0],"primary","arrow-up-right")}</div>
-    ${image?`<img src="/${image}.svg" alt="">`:cottageScene()}</section>
-    <div class="portals">${links.map(([key,[name,glyph,,detail]],i)=>`<a href="${pagePath(key)}" data-page="${key}" class="paper portal tone-${i%5}">
-      <span>${icon(glyph)}</span><div><h3>${name}</h3><p>${detail}</p></div>${icon("chevron-right")}</a>`).join("")}</div>`;
+  return journalDirectory(group,featured,heading,desc,image);
 }
 function incoming() {
   return rowsOf("kiss").filter(k=>!isMe(k)&&!k.reply);
@@ -93,7 +87,7 @@ function partnerNews() {
     letter:["letters","寄出了一封信"],kiss:["kiss","发来一份想念"],
     goal:["goals","建立了存钱目标"],plan:["calendar","添加了日程"],item:["room","给小屋添了新装饰"],
     song:["songs","分享了一首歌"],trip:["trips","点亮了一座城市"],hundred:["hundred","完成了一件小事"],
-    coupon:["coupons","送来一张兑换券"],event:["events","记下了纪念日"]
+    coupon:["coupons","送来一张兑换券"],couponmemo:["redemptions","在兑换纪念册写下了回忆"],event:["events","记下了纪念日"]
   };
   const activities=state.together.rows.filter(r=>!isMe(r)&&labels[r.kind]).map(r=>[r.created,...labels[r.kind]]);
   const myQuestions=new Set(rowsOf("challenge").filter(isMe).map(r=>r.id));
@@ -125,7 +119,11 @@ function ourUpdates() {
   if (gifts.length) list.push(["gifts",`有 ${gifts.length} 份礼物可以拆开了`]);
   const kisses=incoming();
   if (kisses.length) list.push(["kiss",`${partner().name} 给你留了 ${kisses.length} 份想念`]);
-  for (const r of rowsOf("coupon").filter(r=>r.status==="pending"&&isMe(r))) list.push(["coupons","等待兑现 · "+r.title]);
+  const coupons=rowsOf("coupon");
+  const requests=coupons.filter(r=>r.status==="pending"&&isMe(r));
+  const soon=coupons.filter(r=>r.status==="issued"&&!isMe(r)&&r.expires&&daysFrom(r.expires)<=3);
+  if (requests.length) list.push(["coupons",`有 ${requests.length} 张券等你兑现`]);
+  if (soon.length) list.push(["coupons",`有 ${soon.length} 张券将在 3 天内到期`]);
   if ([100,520,1314].includes(daysTogether())) list.push(["milestone","今天相伴 "+daysTogether()+" 天，打开纪念页"]);
   for (const r of upcoming().filter(r=>r.diff>=0&&r.diff<=r.lead)) list.push([r.type==="event"?"events":r.type==="meet"?"dates":"calendar",r.label]);
   for (const kind of state.together.turns) {
@@ -136,16 +134,16 @@ function ourUpdates() {
 }
 function renderSection() {
   if (tab==="home") return homePage();
-  const [title,glyph,parent,detail]=pageInfo[tab];
+  const [title,,parent,detail]=pageInfo[tab];
   if (!parent) return directory(tab);
-  const crumb=`<div class="crumb">${goPage(parent,pageInfo[parent][0],"link","arrow-left")}${icon("chevron-right")}<span>${title}</span></div>`;
+  const crumb=`<div class="crumb">${goPage(parent,pageInfo[parent][0],"link","arrow-left")}</div>`;
   if (tab==="dailies"||tab==="album") {
     journalUI.dailyMode=tab==="album"?"album":"timeline";
     return crumb+dailyPage();
   }
   if (tab==="wishes") return crumb+wishPage();
   if (tab==="messages") return crumb+messagePage();
-  return `${crumb}<header class="subheading"><h1>${icon(glyph)}${title}</h1><p>${detail}</p></header>${extraPages[tab]()}`;
+  return `${crumb}<header class="subheading"><h1>${title}</h1><p>${detail}</p></header>${extraPages[tab]()}`;
 }
 setInterval(()=>{
   if (state?.space && (tab==="room"||tab==="play") && !document.hidden &&

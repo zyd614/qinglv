@@ -43,6 +43,8 @@ function roomBalance(store,space) {
 }
 
 const letterArrival=row=>row.arriveAt??Date.parse(row.day+"T00:00:00+08:00");
+// A timely request stays valid even if the giver fulfills it after the deadline.
+const expiredCoupon=(row,day)=>row.status==="issued"&&row.expires&&row.expires<day;
 
 function togetherState(store,data) {
   const space=data.space.id, day=data.prompt.day;
@@ -59,6 +61,7 @@ function togetherState(store,data) {
     if (row.author===data.user.id&&quizKey(row)) answered.add(quizKey(row));
   }
   for (const row of rows) {
+    if (row.kind==="coupon"&&expiredCoupon(row,day)) row.status="expired";
     if (row.kind==="letter") {
       // Original date-only records remain readable from midnight, including past deliveries.
       const legacy=row.arriveAt===undefined;
@@ -272,20 +275,26 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
       run("DELETE FROM together_log WHERE space_id=? AND id=?",space,row.id);
       break;
     }
-    case "coupon":
-      put(kind,{title:title(),note:optional(b.note),status:"issued"});
+    case "coupon": {
+      const expires=b.expires===undefined||b.expires===""?"":date(b.expires);
+      requireValue(!expires||expires>=day,"有效期不能早于今天。");
+      const color=choice(b.color??"berry",Object.keys(catalog.couponColors));
+      const motif=choice(b.motif??"heart",Object.keys(catalog.couponIcons));
+      put(kind,{title:title(),note:optional(b.note),status:"issued",expires,color,motif});
       break;
+    }
     case "redeem": {
       const r=get(id(),"coupon");
       requireValue(r.status==="issued" && r.author!==me,"只有收券人可以申请兑换未使用的券。",409);
-      update(r,{status:"pending"});
+      requireValue(!expiredCoupon(r,day),"这张券已过期，不能再申请兑换。",409);
+      update(r,{status:"pending",requestedAt:now});
       break;
     }
     case "honor": {
       const r=get(id(),"coupon");
       mine(r);
       requireValue(r.status==="pending","请先由收券人申请。",409);
-      update(r,{status:"used"});
+      update(r,{status:"used",usedAt:now});
       break;
     }
     case "event":
@@ -342,14 +351,16 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
       } else fail(400,"请选择约会操作。");
       break;
     }
+    case "couponmemo":
     case "meetnote": {
-      const ticket=get(id(),"meet");
-      requireValue(ticket.status==="done","完成约会后再写回忆。",409);
+      const coupon=kind==="couponmemo";
+      const ticket=get(id(),coupon?"coupon":"meet");
+      requireValue(ticket.status===(coupon?"used":"done"),coupon?"兑现后才能写下回忆。":"完成约会后再写回忆。",409);
       const photo=text(b.photo,48,true);
       if (photo) requireValue(one(`SELECT 1 FROM entries WHERE id=? AND space_id=? AND kind='dailies' AND image<>''`,
         photo,space),"照片已不可用，请重新选择。");
       const tag=ticket.id+":"+me;
-      const row=one("SELECT id,body FROM together_log WHERE space_id=? AND kind='meetnote' AND tag=?",space,tag);
+      const row=one("SELECT id,body FROM together_log WHERE space_id=? AND kind=? AND tag=?",space,kind,tag);
       const entry={ticket:ticket.id,photo,content:text(b.content,240)};
       if (row) update(row,entry);
       else put(kind,entry,tag);

@@ -58,7 +58,7 @@ function setAuthMode(register) {
   $("toRegister").setAttribute("aria-pressed", String(register));
   $("toLogin").setAttribute("aria-pressed", String(!register));
   $("authTitle").textContent = register ? "创建你的账号" : "欢迎回来";
-  $("authCopy").textContent = register ? "注册后就可以发送或接受另一半的邀请。" : "登录后，翻开你们的生活手记。";
+  $("recoverPassword").hidden=register;
   $("usernameInput").placeholder = register ? "2–32 位，可使用中文" : "请输入账号";
   $("passwordInput").placeholder = register ? "至少 8 个字符" : "请输入密码";
   $("passwordInput").autocomplete = register ? "new-password" : "current-password";
@@ -67,6 +67,7 @@ function setAuthMode(register) {
   $("authSubmit").querySelector("span").textContent = register ? "注册并继续" : "登录相遇";
   $("formError").textContent = "";
   setPasswordVisible(false);
+  enterPage([$("loginForm")],10);
 }
 
 function setPasswordVisible(show) {
@@ -104,6 +105,9 @@ function render(next) {
     clearPostOffice();
     resetQuiz();
     resetDateBox();
+    resetCoupons();
+    coverSelection=coverKey="";
+    $("coverPhoto").replaceChildren();
     leaveMusic();
   }
   if (state&&(state.user.id!==next.user.id||state.space?.id!==next.space?.id)) clearChatDraft();
@@ -259,6 +263,7 @@ function renderJournal() {
   $("days").textContent = daysTogether();
   $("since").textContent = "从 " + space.since.replaceAll("-", ".") + " 开始";
   $("welcome").hidden = tab !== "home";
+  if (tab==="home") renderCover();
   for (const button of $("nav").querySelectorAll("button")) {
     if (button.dataset.tab === (pageInfo[tab][2]||tab)) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");

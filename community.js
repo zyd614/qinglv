@@ -8,7 +8,14 @@ function applyBrand(site) {
     const src=site.logo || "/mark.svg";
     if (mark.querySelector("img").getAttribute("src")!==src) mark.querySelector("img").src=src;
   }
-  document.querySelector(".cover-scene").src=site.cover || "/landscape.svg";
+  const cover=document.querySelector(".cover-scene");
+  if (site.cover) {
+    cover.src=site.cover;
+    cover.alt=site.title+"封面";
+  } else if (cover.getAttribute("src")!=="/seawall.webp") {
+    cover.src="/seawall.webp";
+    cover.alt="海边并排停着两辆自行车";
+  }
   document.querySelector(".cover-copy p:last-child").textContent=site.tagline;
   $("toRegister").disabled=!site.registration || site.maintenance;
   if ($("toRegister").disabled) {

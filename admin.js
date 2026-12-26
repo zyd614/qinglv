@@ -327,7 +327,7 @@ function opsAppearance() {
   return `<div class="ops-split">${opsBox("品牌和主题",form)}
     ${opsBox("当前外观",`<div class="brand-sample">
       <img class="sample-logo" src="${s.logo||"/mark.svg"}" alt=""><b>${txt(s.title)}</b>
-      <p>${txt(s.tagline)}</p><img class="sample-cover" src="${s.cover||"/landscape.svg"}" alt=""></div>
+      <p>${txt(s.tagline)}</p><img class="sample-cover" src="${s.cover||"/seawall.webp"}" alt=""></div>
       <p class="ops-hint">标志推荐使用正方形图片，登录背景推荐使用横图。新主题不会覆盖现有用户的选择。</p>`)}
   </div>`;
 }

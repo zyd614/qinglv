@@ -27,7 +27,7 @@ function openStudio() {
     <div class="wall-row">${upload}<img id="wallThumb" alt="我的背景预览" hidden>
       <label class="outline" for="upload">${icon("image-plus")}自定义背景照片</label>
       <button id="removeWall" class="link" type="button">移除照片</button></div>
-    <p class="sub">装扮随账号同步，只有自己可见。照片作为页面背景，移除后显示纹理。字体效果取决于设备。</p>`,
+    <p class="sub">默认封面优先显示共享相册的近照。也可以固定一幅插画或选留白。装扮随账号同步，只有自己可见。</p>`,
     "保存装扮",async data=>{
       data.image=(await prepareImage(data.image,1500)) || (removed?"":undefined);
       await change("appearance","PATCH",data);

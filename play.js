@@ -26,16 +26,6 @@ function kissPage() {
     ${panel("想念往来",rowsOf("kiss").map(r=>lineItem(esc(r.message),byline(r)+(r.reply?`<br>回应 · ${esc(r.reply)}`:""),
       r.reply?"":isMe(r)?"<small>已送达</small>":doBtn("hug","回应","heart","soft",r.id),avatar(state.profiles[r.author]))).join("")||blank("点一下爱心，送出第一份想念。","heart"))}</div>`;
 }
-function couponPage() {
-  return `<div class="stack">${panel("把承诺送给对方","<p class='sub'>收券人申请兑换，送券人兑现后核销。每张券只能使用一次。</p>",addBtn("coupon","送一张券"))}
-    <div class="portals">${rowsOf("coupon").map(r=>{
-      let status=r.status==="used"?"已兑现":r.status==="pending"?"等待兑现":isMe(r)?"已送出":"待使用";
-      if (!isMe(r)&&r.status==="issued") status=doBtn("redeem","申请兑换","ticket","primary",r.id);
-      if (isMe(r)&&r.status==="pending") status=doBtn("honor","确认兑现","check","primary",r.id);
-      return `<article class="paper stack voucher"><div class="ribbon">${icon("ticket")}${byline(r)}</div>
-        <h2>${esc(r.title)}</h2><p>${esc(r.note)}</p><div>${status}</div></article>`;
-    }).join("")||blank("从一张抱抱券、奶茶券或早餐券开始。","ticket")}</div></div>`;
-}
 const challengePairs=()=>Object.groupBy(state.together.photos,r=>r.day);
 function photoPage() {
   const pairs=challengePairs(), today=pairs[todayKey()]||[];
@@ -60,14 +50,11 @@ function uploadChallenge() {
       await change("dailies","POST",{challenge:day,content:`合拍 · ${subject}\n${data.content.trim()}`,image});
     });
 }
-Object.assign(extraPages,{kiss:kissPage,coupons:couponPage,photo:photoPage,hundred:hundredPage});
+Object.assign(extraPages,{kiss:kissPage,photo:photoPage,hundred:hundredPage});
 Object.assign(extraActions,{
   kiss:async()=>{await saveTogether("kiss",{});toast("想念送到了。");},
   customKiss:()=>newRecord("kiss","给你捎句话",noteBox("想说的话","message",180,"required")),
   hug:id=>newRecord("hug","回应想念",inputBox("reply","回应","text","我也想你啦！","maxlength=80 required"),d=>({...d,id})),
-  coupon:()=>newRecord("coupon","送一张兑换券",inputBox("title","券名","text","抱抱券")+noteBox("使用说明")),
-  redeem:id=>saveTogether("redeem",{id}),
-  honor:id=>confirm("已经兑现这份承诺了吗？确认后不能再次使用。")&&saveTogether("honor",{id}),
   hundred:v=>saveTogether("hundred",{index:+v,checked:!rowsOf("hundred").some(r=>r.index===+v)}),
   challenge:uploadChallenge
 });

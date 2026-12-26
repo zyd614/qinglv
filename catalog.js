@@ -24,7 +24,8 @@ const togetherCatalog = {
     kiss:["想你一下","heart","play","轻轻告诉对方，我想你了"],
     quiz:["默契挑战","messages-square","play","每天答一题，也可以给对方出一道专属题。"],
     datebox:["约会盲盒","dices","play","抽一个好点子，把彼此都想去的地方约下来。"],
-    coupons:["恋爱兑换券","ticket","play","给对方一份专属承诺"],
+    coupons:["恋爱兑换券","ticket","play","送出一份承诺，把兑现的那天留在纪念册里。"],
+    redemptions:["兑换纪念册","book-heart","play","每一张兑现的券，都留着两个人的回忆。"],
     photo:["每日拍照","camera","play","一人一张，拼成今天"],
     hundred:["恋爱 100 件事","list-checks","play","从一件小事开始打勾"],
     memory:["翻牌配对","grid-2x2","play","记住牌面，找出八对图案"],
@@ -51,6 +52,8 @@ const togetherCatalog = {
   themeSong:{id:"seaside",title:"海风来信",artist:"相遇 · 原创试听曲",duration:36.5,
     track:"/seaside-letter.mp3",note:"当钢琴和吉他遇见，就像我们在海边的车站碰面。"},
   reactions:["❤️","🥰","😂","🥹","🤗","👍","😘","🌷"],
+  couponColors:{berry:"莓果粉",sea:"海盐蓝",honey:"蜂蜜金",leaf:"薄荷绿",iris:"鸢尾紫"},
+  couponIcons:{heart:"爱心",coffee:"饮品","clapperboard":"电影","utensils":"餐点",moon:"月亮","flower-2":"花朵","headphones":"耳机","map-pin":"旅行"},
   ideaPlaces:["家里","室内","户外","线上"],
   // Keep these identifiers stable. Each person's saved choices refer to them.
   ideas:[

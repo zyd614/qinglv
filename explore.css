@@ -81,8 +81,7 @@
 .pulse-heart {width:184px;height:184px;align-self:center;border-radius:50%;margin:32px;background:radial-gradient(circle at 38% 25%,#ff98a4,#e35470 75%);box-shadow:0 0 0 13px #f58c9617,0 0 0 27px #f58c9610,0 16px 36px #e2516333;flex-direction:column;color:white;font-size:17px;}
 .pulse-heart svg {width:62px;height:62px;fill:white;}
 .pulse-heart:active {transform:scale(.93);}
-.voucher,.postmark {background:linear-gradient(155deg,#fff,var(--wash));border-top:5px solid var(--accent);gap:12px;}
-.voucher>div:last-child {padding-top:16px;border-top:2px dashed var(--line);color:var(--accent);}
+.postmark {background:linear-gradient(155deg,#fff,var(--wash));border-top:5px solid var(--accent);gap:12px;}
 .celebration {text-align:center;align-items:center;}
 .celebration img {width:65%;max-height:208px;object-fit:contain;}
 #fields label :is(input,select,textarea) {margin-top:6px;}

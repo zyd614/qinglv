@@ -36,12 +36,15 @@ function segments(key, values, selected, label) {
 }
 
 function renderBook() {
+  const arriving=journalUI.newPage;
+  const shortcutsOpen=!arriving&&document.querySelector(".home-links")?.open;
   const log = $("conversation");
   const fromEnd = log ? log.scrollHeight - log.scrollTop - log.clientHeight : 0;
   const previousScroll = log?.scrollTop || 0;
   $("journal").dataset.page = tab;
   document.title=pageInfo[tab][0]+" · "+state.site.title;
   $("page").innerHTML = renderSection();
+  if (shortcutsOpen&&tab==="home") document.querySelector(".home-links").open=true;
   afterSection();
   if (tab === "messages") {
     const pane = $("conversation");
@@ -52,6 +55,7 @@ function renderBook() {
   updateSignals();
   checkReadSoon();
   icons();
+  if (arriving) animateJournal();
 }
 
 function recordActions(item) {
@@ -78,7 +82,8 @@ function authorStamp(item) {
 
 function postCard(item, home = false) {
   return `<article class="post paper ${home?"preview-post":""}">${authorStamp(item)}
-    ${item.image ? imageButton(item) : ""}
+    ${item.image ? home&&item.id===$("coverPhoto").dataset.photoId?
+      '<button type="button" class="link diary-original" data-photo="'+item.id+'">查看原图</button>':imageButton(item) : ""}
     ${item.content ? `<p>${escapeText(item.content)}</p>` : ""}</article>`;
 }
 
@@ -115,8 +120,9 @@ function homePage() {
   return todayTogether()+`<div class="home-grid">
     <div class="home-column">
       <section class="home-diary">
-        <div class="paper-head"><h2>最近的日常</h2><div class="quick">${tabLink("dailies","全部")}${action("post","写日常","plus")}</div></div>
-        ${dailies.length ? postCard(dailies[0],true) : emptyDiary(false)}
+        <div class="paper-head"><h2>最近的日常</h2><div class="quick">${dailies.length?tabLink("dailies","全部")+action("post","写日常","plus"):tabLink("dailies","日常手记")}</div></div>
+        ${dailies.length ? dailies.slice(0,2).map(r=>postCard(r,true)).join("") :
+          '<div class="first-line"><p>今天，想给对方留点什么？</p>'+action("post","写下第一篇","pen-line","link")+'</div>'}
       </section>
       <section class="postcard paper">
         <div><div class="ribbon">${icon("mail")} ${note ? "来自 " + escapeText(other.name) : "两人信箱"}</div>
@@ -127,7 +133,7 @@ function homePage() {
     </div>
     <aside class="home-column">
       ${promptCard()}${moodCard()}${partnerNews()}
-      <section class="paper more-together">
+      <details class="home-links"><summary>更多常用入口 ${icon("chevron-down")}</summary><div class="more-together">
         ${goPage("dates","双人约会票","link","tickets")}
         ${goPage("songs","音乐空间","link","disc-3")}
         ${goPage("trips","旅行足迹","link","route")}
@@ -140,7 +146,7 @@ function homePage() {
         ${goPage("yearbook","年度回忆册","link","book-heart")}
         ${goPage("wishes","心愿单","link","sparkles")}
         ${goPage("kiss","想念往来","link","heart")}
-      </section>
+      </div></details>
       <section class="paper upcoming">
         <div class="paper-head"><h2>一起期待</h2>${cmd("profile","设置生日","pencil","icon")}</div>
         ${[user,other].map(p=>`<div class="occasion">${icon("cake-slice")}
