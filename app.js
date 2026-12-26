@@ -43,6 +43,7 @@ async function api(route, method = "GET", body = {}) {
 }
 
 function signOut() {
+  resetAlbum();
   clearPostOffice();
   leaveMusic();
   clearChatDraft();
@@ -106,6 +107,8 @@ function render(next) {
     resetQuiz();
     resetDateBox();
     resetCoupons();
+    resetAlbum();
+    resetDailyFilters();
     coverSelection=coverKey="";
     $("coverPhoto").replaceChildren();
     leaveMusic();
@@ -132,7 +135,10 @@ function render(next) {
   else {
     renderCommunity();
     $("me").innerHTML = avatar(user);
-    if (space) renderJournal();
+    if (space) {
+      renderJournal();
+      if ($("viewer").open) syncAlbumViewer();
+    }
     else renderPair();
   }
   connectChannel();
@@ -145,7 +151,7 @@ async function refresh() {
   if (state?.user.role==="admin") return;
   const result = await api("state");
   const listening=tab==="songs"&&music.joined&&state?.space?.id===result.space?.id;
-  if (startingVersion === version && (listening||!$("modal").open) && !$("viewer").open && !hasLiveDraft()) {
+  if (startingVersion === version && (listening||!$("modal").open) && (!$("viewer").open||tab==="album") && !hasLiveDraft()) {
     if (state && state.user.id !== result.user.id) return location.reload();
     if (JSON.stringify(result) === JSON.stringify(state)) return;
     if (state?.space && result.space?.id===state.space.id && tab==="messages" && $("conversation") &&
@@ -168,6 +174,7 @@ async function busy(button, action) {
   try { await action(); }
   catch (error) {
     if ($("modal").open) $("modalError").textContent = error.message;
+    else if ($("viewer").open) $($("photoThread").hidden?"photoStatus":"commentStatus").textContent=error.message;
     else toast(error.message);
   } finally { button.disabled = false; }
 }
@@ -228,7 +235,7 @@ setInterval(() => {
 }, 5000);
 
 setInterval(() => {
-  if (state?.space && !document.hidden && !$("modal").open && !$("viewer").open && !document.activeElement.matches("textarea, input")) {
+  if (state?.space && !document.hidden && !$("modal").open && (!$("viewer").open||tab==="album") && !document.activeElement.matches("textarea, input")) {
     refresh().catch(() => {});
   }
 }, 15000);
@@ -290,11 +297,12 @@ function openEditor(title, fields, label, action) {
 
 $("close").onclick = () => $("modal").close();
 $("modal").onclose = () => {
-  if (!$("modal").open&&$("modal").dataset.kind==="post") {
+  const kind=$("modal").dataset.kind;
+  if (!$("modal").open&&(kind==="post"||kind==="album")) {
     $("fields").replaceChildren();
     $("modal").removeAttribute("data-kind");
     saveAction=null;
-    if (tab==="letters"&&state?.space) renderBook();
+    if (kind==="post"&&tab==="letters"&&state?.space) renderBook();
   }
   if (previewURL) URL.revokeObjectURL(previewURL);
   previewURL = null;
@@ -517,9 +525,11 @@ $("exitPhoto").onclick = () => $("viewer").close();
 $("previousPhoto").onclick = () => stepPhoto(-1);
 $("nextPhoto").onclick = () => stepPhoto(1);
 $("viewer").onkeydown = event => {
+  if (event.target.matches("input,textarea")) return;
   if (event.key === "ArrowLeft") stepPhoto(-1);
   if (event.key === "ArrowRight") stepPhoto(1);
 };
+bindAlbumViewer();
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden || !state || $("modal").open) return;

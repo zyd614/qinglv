@@ -1,7 +1,7 @@
 "use strict";
 
 const journalUI = {
-  dailyMode: "timeline", dailyDate: "", dailyMonth: "", dailyFilter: "all",
+  dailyDate: "", dailyMonth: "", dailyFilter: "all",
   mailMode: "all", mailSearch: "", wishMode: "all", wishCategory: "全部",
   draft: "", viewerId: null, newPage: true, mailBottom: false, calendarOpen: false,
 };
@@ -206,19 +206,16 @@ function datedTimeline(items) {
 }
 
 function dailyPage() {
-  const {dailyMode,dailyFilter,dailyDate}=journalUI;
+  const {dailyFilter,dailyDate}=journalUI;
   const items=filteredDays();
-  const pictures=items.filter(item=>item.image);
   const allPhotos=photos();
-  const timeline=dailyMode==="timeline";
-  const gallery=pictures.map(item=>`<figure>${imageButton(item,"tile")}<figcaption>${dayTitle(dateKey(item.createdAt))} · ${escapeText(state.profiles[item.author].name)}</figcaption></figure>`).join("");
   return `<header class="chapter">
     <div><h1>我们的日常</h1><p>${state.dailies.length} 篇手记<span>·</span>${allPhotos.length} 张照片</p></div>
     <img src="/camera.svg" alt="">${action("post","写日常","plus")}
   </header>
   <div class="diary-grid">
     <div class="diary-main">
-      <div class="paper-head switches">${segments("dailyMode",[["timeline","时间线","list"],["album","相册","layout-grid"]],dailyMode,"日常视图")}
+      <div class="paper-head switches">${segments("dailyMode",[["timeline","时间线","list"],["album","相册","layout-grid"]],"timeline","日常视图")}
         <div class="quick">
           ${cmd("calendar","记录日历","calendar-days","icon mobile-calendar")}
           <select id="dailyFilter" aria-label="筛选作者或收藏">
@@ -227,11 +224,10 @@ function dailyPage() {
         </div>
       </div>
       ${dailyDate?cmd("day",dailyDate.replaceAll("-","."),"x","soft clear-date",""):""}
-      ${timeline ? datedTimeline(items) || emptyDiary(dailyDate||dailyFilter!=="all") :
-        gallery ? `<div class="album">${gallery}</div>` : emptyDiary(state.dailies.length>0)}
+      ${datedTimeline(items) || emptyDiary(dailyDate||dailyFilter!=="all")}
     </div>
     <aside class="diary-side">${monthGrid()}
-      ${allPhotos.length&&timeline ? `<section class="little-album paper"><div class="paper-head"><h3>相册一角</h3>
+      ${allPhotos.length ? `<section class="little-album paper"><div class="paper-head"><h3>相册一角</h3>
          ${cmd("album","全部照片","arrow-up-right","link")}</div>
          <div class="thumbs">${allPhotos.slice(0,6).map(item=>imageButton(item,"tile")).join("")}</div></section>`:""}
     </aside>
@@ -239,33 +235,7 @@ function dailyPage() {
 }
 
 function resetDailyFilters() {
-  Object.assign(journalUI,{dailyMode:"timeline",dailyDate:"",dailyMonth:"",dailyFilter:"all",calendarOpen:false});
-}
-
-function showPhoto(id) {
-  const list = visiblePhotos();
-  const i = list.findIndex(photo => photo.id===id);
-  if (i===-1) return;
-  journalUI.viewerId=id;
-  const item=list[i];
-  $("fullPhoto").src=item.image;
-  $("fullPhoto").alt=tab==="messages"?"信箱图片":"日常照片";
-  $("photoText").textContent=item.content;
-  $("photoNumber").textContent=`${i+1} / ${list.length}　·　${time(item.createdAt)}`;
-  $("previousPhoto").disabled=$("nextPhoto").disabled=list.length<2;
-  if (!$("viewer").open) $("viewer").showModal();
-}
-
-function visiblePhotos() {
-  if (tab==="messages") return state.messages.filter(m=>m.image).reverse();
-  return tab === "album" ?
-    filteredDays().filter(item=>item.image) : photos();
-}
-
-function stepPhoto(delta) {
-  const list=visiblePhotos();
-  const index=list.findIndex(item=>item.id===journalUI.viewerId);
-  if (list.length) showPhoto(list[(index+delta+list.length)%list.length].id);
+  Object.assign(journalUI,{dailyDate:"",dailyMonth:"",dailyFilter:"all",calendarOpen:false});
 }
 
 function conversation() {

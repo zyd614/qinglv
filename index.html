@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="/datebox.css">
   <link rel="stylesheet" href="/coupons.css">
   <link rel="stylesheet" href="/journal-look.css">
+  <link rel="stylesheet" href="/album.css">
   <script defer src="/lucide.js"></script>
   <script defer src="/journal.js"></script>
   <script defer src="/admin.js"></script>
@@ -54,6 +55,7 @@
   <script defer src="/datebox.js"></script>
   <script defer src="/coupons.js"></script>
   <script defer src="/journal-look.js"></script>
+  <script defer src="/album.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
@@ -165,14 +167,29 @@
   </div>
 
   <dialog id="viewer" aria-label="查看照片">
-    <button id="exitPhoto" class="icon" aria-label="关闭照片"><i data-lucide="x"></i></button>
-    <img id="fullPhoto" alt="日常照片">
-    <div class="photo-controls">
-      <button class="icon" id="previousPhoto" aria-label="上一张"><i data-lucide="chevron-left"></i></button>
-      <span id="photoNumber" aria-live="polite"></span>
-      <button class="icon" id="nextPhoto" aria-label="下一张"><i data-lucide="chevron-right"></i></button>
+    <div class="lightbox">
+      <header>
+        <span id="photoNumber" aria-live="polite"></span>
+        <button class="icon" id="photoStar" aria-label="收藏照片"><i data-lucide="star"></i></button>
+        <button id="discussPhoto" aria-controls="photoThread" aria-expanded="false"><i data-lucide="message-circle"></i>评论 <span id="commentCount"></span></button>
+        <button id="exitPhoto" class="icon" aria-label="关闭照片" autofocus><i data-lucide="x"></i></button>
+      </header>
+      <div id="photoStage">
+        <img id="fullPhoto" alt="日常照片" draggable="false">
+        <button class="icon" id="previousPhoto" aria-label="上一张"><i data-lucide="chevron-left"></i></button>
+        <button class="icon" id="nextPhoto" aria-label="下一张"><i data-lucide="chevron-right"></i></button>
+      </div>
+      <div class="photo-credit"><span id="photoBy"></span><p id="photoText"></p><p id="photoStatus" role="status"></p></div>
     </div>
-    <p id="photoText"></p>
+    <aside id="photoThread" hidden>
+      <header><h2>照片评论</h2><button class="icon" id="hideThread" aria-label="收起评论"><i data-lucide="x"></i></button></header>
+      <div id="photoComments" aria-live="polite"></div>
+      <form id="commentForm">
+        <input id="photoComment" aria-label="评论内容" placeholder="说说这张照片…" maxlength="240" required autocomplete="off">
+        <button class="primary" id="commentSend">发送</button>
+        <p id="commentStatus" role="alert"></p>
+      </form>
+    </aside>
   </dialog>
   <dialog id="modal" aria-labelledby="modalTitle">
     <div class="section-head"><h2 id="modalTitle"></h2><button class="icon" id="close" aria-label="关闭"><i data-lucide="x"></i></button></div>

@@ -25,6 +25,10 @@ function routeTo(target,historyMove=false) {
   if (!Object.hasOwn(pageInfo,target)) target="home";
   if (target!==tab&&(target==="letters"||tab==="letters")) resetPostView();
   if (target!==tab&&tab==="quiz") resetQuiz();
+  if (target==="album"||tab==="album") {
+    resetAlbum();
+    if (target!=="dailies"&&tab!=="dailies") resetDailyFilters();
+  }
   if (target!==tab&&(tab==="coupons"||tab==="redemptions")) resetCoupons();
   if (tab==="dates"&&target!=="dates") {
     delete viewOptions.dateId;
@@ -82,6 +86,7 @@ function incoming() {
 }
 function partnerNews() {
   const labels={
+    photobook:["album","新建了一本共同相册"],photocomment:["album","在照片下写了评论"],
     quiz:["quiz","参加了默契挑战"],challenge:["quiz","给你出了一道专属题"],
     dateidea:["datebox","给约会盲盒添了新点子"],ideavote:["datebox","标记了想尝试的约会"],
     letter:["letters","寄出了一封信"],kiss:["kiss","发来一份想念"],
@@ -89,7 +94,7 @@ function partnerNews() {
     song:["songs","分享了一首歌"],trip:["trips","点亮了一座城市"],hundred:["hundred","完成了一件小事"],
     coupon:["coupons","送来一张兑换券"],couponmemo:["redemptions","在兑换纪念册写下了回忆"],event:["events","记下了纪念日"]
   };
-  const activities=state.together.rows.filter(r=>!isMe(r)&&labels[r.kind]).map(r=>[r.created,...labels[r.kind]]);
+  const activities=state.together.rows.filter(r=>!isMe(r)&&labels[r.kind]).map(r=>[r.created,...labels[r.kind],r]);
   const myQuestions=new Set(rowsOf("challenge").filter(isMe).map(r=>r.id));
   const reply=rowsOf("duelanswer").find(r=>!isMe(r)&&myQuestions.has(r.challenge));
   if (reply) activities.push([reply.created,"quiz","答完了你的专属题，去看结果"]);
@@ -99,8 +104,11 @@ function partnerNews() {
   }
   if (!activities.length) return "";
   return panel(nameOf(partner().id)+" 的最近动态",activities.sort((a,b)=>b[0]-a[0]).slice(0,3)
-    .map(([at,key,copy])=>`<a class="news-row" href="${pagePath(key)}" data-page="${key}">
-      ${icon(pageInfo[key][1])}<span>${copy}</span><small>${time(at)}</small></a>`).join(""));
+    .map(([at,key,copy,row])=>{
+      const content=`${icon(pageInfo[key][1])}<span>${copy}</span><small>${time(at)}</small>`;
+      if (key==="album") return `<button class="news-row" data-do="albumNews" data-value="${row.id}">${content}</button>`;
+      return `<a class="news-row" href="${pagePath(key)}" data-page="${key}">${content}</a>`;
+    }).join(""));
 }
 function ourUpdates() {
   const list=[];
@@ -137,10 +145,8 @@ function renderSection() {
   const [title,,parent,detail]=pageInfo[tab];
   if (!parent) return directory(tab);
   const crumb=`<div class="crumb">${goPage(parent,pageInfo[parent][0],"link","arrow-left")}</div>`;
-  if (tab==="dailies"||tab==="album") {
-    journalUI.dailyMode=tab==="album"?"album":"timeline";
-    return crumb+dailyPage();
-  }
+  if (tab==="album") return (albumRoute().book?"":crumb)+albumPage();
+  if (tab==="dailies") return crumb+dailyPage();
   if (tab==="wishes") return crumb+wishPage();
   if (tab==="messages") return crumb+messagePage();
   return `${crumb}<header class="subheading"><h1>${title}</h1><p>${detail}</p></header>${extraPages[tab]()}`;

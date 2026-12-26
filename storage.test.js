@@ -1066,3 +1066,92 @@ test("兑换纪念册仅限已兑现的券，双方分开写回忆且照片和�
   assert.ok(pack.includes(note.content)&&!pack.includes("多加点糖")&&!pack.includes(photo.id));
   assert.ok(!JSON.stringify(await b("privacy/export",{password})).includes(note.content));
 });
+
+test("共同相册可协作，跨空间、信箱和无图日常不能加入，移出与删除不影响原图",async t=>{
+  const {a,b,c,session,store,space}=await platform(t);
+  const d=session();
+  await d("register",{username:"fourth",password},201);
+  await c("join",{code:(await d("invites",{})).invite.code});
+  const book=data=>data.together.rows.find(r=>r.kind==="photobook");
+  const first=(await a("dailies",{image:picture},201)).dailies[0].id;
+  const plain=(await a("dailies",{content:"散步"},201)).dailies.find(p=>!p.image).id;
+  const mail=(await a("messages",{image:picture},201)).messages[0].id;
+  const elsewhere=(await c("dailies",{image:picture},201)).dailies[0].id;
+  const {id}=book(await a("together/photobook",{title:"有风的日子",photos:[first,first]}));
+  assert.deepEqual(book(await b("state")).photos,[first]);
+  for(const photo of [mail,plain,elsewhere]) {
+    await a("together/bookadd",{id,photos:[first,photo]},404);
+    await a("together/photocomment",{photo,content:"星星"},404);
+  }
+  await c("dailies",{album:id,image:picture},404);
+  assert.equal((await c("state")).dailies.length,1);
+  await b("together/bookedit",{id,title:"春天"},403);
+  await b("together/bookdelete",{id},403);
+  assert.equal(book(await a("together/bookedit",{id,title:"春天"})).title,"春天");
+  const next=await b("dailies",{image:picture,album:id},201);
+  const second=next.dailies.find(p=>p.id!==first&&p.image).id;
+  assert.deepEqual(book(next).photos,[second,first]);
+  assert.equal(book(await b("together/bookcover",{id,photo:second})).cover,second);
+  await a("together/photocomment",{photo:second,content:"星星"});
+  const pack=await a("privacy/export",{password});
+  assert.ok(!JSON.stringify(pack.activities).includes(second));
+  const remaining=book(await b("together/booktake",{id,photos:[second]}));
+  assert.deepEqual(remaining.photos,[first]);
+  assert.equal(remaining.cover,first);
+  await a("together/bookcover",{id,photo:second},409);
+  assert.equal(book(await a("together/bookdelete",{id})),undefined);
+  assert.deepEqual(await b("photos/"+first),png);
+  assert.deepEqual(await a("photos/"+second),png);
+  assert.equal(usage(store,space).used,png.length*3);
+});
+
+test("照片评论限本人删除，照片下架隐藏关联，恢复后可见，到期清除",async t=>{
+  const {a,b,admin,store}=await platform(t);
+  const id=(await a("dailies",{image:picture},201)).dailies[0].id;
+  const check=(data,visible)=>{
+    const rows=data.together.rows,book=rows.find(r=>r.kind==="photobook");
+    assert.equal(book.cover,visible?id:"");
+    assert.deepEqual(book.photos,visible?[id]:[]);
+    assert.equal(rows.filter(r=>r.kind==="photocomment").length,Number(visible));
+  };
+  await a("together/photobook",{title:"夏天",photos:[id]});
+  const body={photo:id,content:"记得那天"};
+  await b("together/photocomment",{...body,content:"   "},400);
+  await b("together/photocomment",{...body,content:"图".repeat(241)},400);
+  const comment=(await b("together/photocomment",body)).together.rows.find(r=>r.kind==="photocomment");
+  await a("together/deletecomment",{id:comment.id},403);
+  assert.ok(!(await b("together/deletecomment",{id:comment.id})).together.rows.some(r=>r.id===comment.id));
+  const remove=async()=>{
+    await b("reports",{id});
+    await admin("admin/reports/"+id,{decision:"remove"},200,"PATCH");
+    check(await b("state"),false);
+  };
+  await b("together/photocomment",body);
+  await remove();
+  await admin("admin/restore/"+id,{});
+  check(await a("state"),true);
+  await remove();
+  store.run("UPDATE recycle SET expires=1");
+  await cleanMedia(store);
+  assert.ok(!JSON.stringify(store.all("SELECT body FROM together_log WHERE kind IN ('photobook','photocomment')")).includes(id));
+});
+
+test("注销清除另一方相册中已注销用户的照片关联与评论，保留另一方原图",async t=>{
+  const {a,b,space,store,admin}=await platform(t);
+  const own=(await a("dailies",{image:picture},201)).dailies[0].id;
+  const other=(await b("dailies",{image:picture},201)).dailies[0].id;
+  await b("together/photobook",{title:"海边",photos:[own,other]});
+  await b("together/photocomment",{photo:own,content:"白浪"});
+  await b("together/photocomment",{photo:other,content:"贝壳"});
+  await a("separation",{spaceId:space,action:"request"});
+  await b("separation",{spaceId:space,action:"confirm"});
+  store.run("UPDATE separations SET confirmed=?",Date.now()-2*DAY);
+  await admin("admin/pairs/"+space,{decision:"approve"},200,"PATCH");
+  await a("login",{username:"alice",password});
+  await a("privacy/close",{password,confirm:"注销账号"});
+  const book=JSON.parse(store.one("SELECT body FROM together_log WHERE kind='photobook'").body);
+  assert.equal(book.cover,other);
+  assert.deepEqual(book.photos,[other]);
+  assert.deepEqual(store.all("SELECT body FROM together_log WHERE kind='photocomment'").map(r=>JSON.parse(r.body)),
+    [{photo:other,content:"贝壳"}]);
+});

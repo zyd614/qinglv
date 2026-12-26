@@ -162,6 +162,7 @@ function writeSpace(store, mail, user, route, method, body,uploaded) {
         if (replyTo||image&&!voice) run("INSERT INTO message_links VALUES(?,?,?)",id,replyTo,Number(!!image&&!voice));
       }
       if (kind === "dailies") {
+        if (body.album) togetherAction(store,user,"bookadd",{id:body.album,photos:[id]},{text,dateValue});
         award(store,user,"diary");
         if (body.challenge!==undefined) {
           if (!image) fail(400,"请添加照片。");

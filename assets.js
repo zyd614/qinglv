@@ -27,6 +27,8 @@ const assets = new Map([
   ["/coupons.js",["coupons.js","text/javascript"]],
   ["/coupons.css",["coupons.css","text/css"]],
   ["/journal-look.css",["journal-look.css","text/css"]],
+  ["/album.css",["album.css","text/css"]],
+  ["/album.js",["album.js","text/javascript"]],
   ["/journal-look.js",["journal-look.js","text/javascript"]],
   ["/seawall.webp",["seawall.webp","image/webp"]],
   ["/seaside-letter.mp3",["seaside-letter.mp3","audio/mpeg"]],

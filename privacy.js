@@ -2,7 +2,7 @@
 const {randomUUID}=require("node:crypto");
 const {fail}=require("./database");
 const {togetherState}=require("./together");
-const {retire,usage}=require("./media");
+const {retire,usage,forgetPhotos}=require("./media");
 const {listRecycle}=require("./recycling");
 
 function privateStatus(store,user) {
@@ -18,6 +18,7 @@ function personalExport(store,user) {
   };
   if (data.space) {
     result.album=data.dailies.filter(mine);
+    const ownPhotos=new Set(result.album.filter(r=>r.image).map(r=>r.id));
     const ownMessages=new Set(data.messages.filter(mine).map(m=>m.id));
     result.messages=data.messages.filter(mine).map(({reactions,replyTo,...message})=>({
       ...message,replyTo:ownMessages.has(replyTo)?replyTo:null
@@ -29,7 +30,11 @@ function personalExport(store,user) {
     result.activities=togetherState(store,data).rows.filter(mine).map(row=>{
       // Do not package another person's reply or a link to their photograph.
       if (row.kind==="kiss") delete row.reply;
-      if (["trip","meetnote","couponmemo","letter"].includes(row.kind)&&!result.album.some(photo=>photo.id===row.photo)) delete row.photo;
+      if (["trip","meetnote","couponmemo","letter","photocomment"].includes(row.kind)&&!ownPhotos.has(row.photo)) delete row.photo;
+      if (row.kind==="photobook") {
+        row.photos=row.photos.filter(id=>ownPhotos.has(id));
+        if (!ownPhotos.has(row.cover)) row.cover=row.photos[0]||"";
+      }
       if (row.kind==="letter") {
         delete row.replyTo;
         delete row.opened;
@@ -81,6 +86,7 @@ function closeAccount(store,user) {
     (SELECT id FROM together_log WHERE author=? AND kind='song'
      UNION ALL SELECT id FROM recycle WHERE author=? AND kind='song')`,user.id,user.id);
   for (const table of ["entries","recycle"]) {
+    forgetPhotos(store,all(`SELECT id FROM ${table} WHERE author=? AND kind='dailies' AND image<>''`,user.id).map(r=>r.id));
     for (const row of all(`SELECT image FROM ${table} WHERE author=? AND image LIKE 'r2:%'`,user.id)) retire(store,row.image);
     run(`DELETE FROM ${table} WHERE author=?`,user.id);
   }

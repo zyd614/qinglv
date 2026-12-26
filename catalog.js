@@ -9,7 +9,7 @@ const togetherCatalog = {
     life:["生活","coffee",""],
     mine:["我的","user-round",""],
     dailies:["日常","notebook-pen","record","沿时间线翻阅手记"],
-    album:["相册","images","record","把喜欢的照片收在一起"],
+    album:["双人相册","images","record","照片墙、时间轴和共同相册"],
     messages:["信箱","mail","record","图文、语音、引用回复和每日问答"],
     yearbook:["年度回忆册","book-heart","record","一月一页，珍藏这一年"],
     letters:["时光邮局","mailbox","record","写给此刻的你，也写给未来的我们"],

@@ -122,12 +122,28 @@ async function migrateImages(store,max=12) {
   }
   return moved;
 }
+// Keep links during the restore window. Remove them together only after permanent deletion.
+function forgetPhotos(store,ids) {
+  if (!ids.length) return;
+  const gone=new Set(ids);
+  store.run(`DELETE FROM together_log WHERE kind='photocomment'
+    AND json_extract(body,'$.photo') IN (SELECT value FROM json_each(?))`,JSON.stringify(ids));
+  for (const row of store.all("SELECT id,body FROM together_log WHERE kind='photobook'")) {
+    const book=JSON.parse(row.body),photos=book.photos.filter(id=>!gone.has(id));
+    if (photos.length===book.photos.length) continue;
+    book.photos=photos;
+    if (gone.has(book.cover)) book.cover=photos[0]||"";
+    store.run("UPDATE together_log SET body=? WHERE id=?",JSON.stringify(book),row.id);
+  }
+}
 async function cleanMedia(store) {
   const now=Date.now();
   store.transaction(()=>{
     store.run("DELETE FROM distance_shares WHERE expires<=?",now);
     store.run("DELETE FROM music_rooms WHERE changed<=?",now-DAY);
-    for (const row of store.all("SELECT id,kind,image FROM recycle WHERE expires<=? LIMIT 100",now)) {
+    const expired=store.all("SELECT id,kind,image FROM recycle WHERE expires<=? LIMIT 100",now);
+    forgetPhotos(store,expired.filter(r=>r.kind==="dailies"&&r.image).map(r=>r.id));
+    for (const row of expired) {
       if (row.kind==="song") store.run(`DELETE FROM together_log WHERE kind IN ('songnote','songlike')
         AND json_extract(body,'$.song')=?`,row.id);
       retire(store,row.image,now);
@@ -147,4 +163,4 @@ async function cleanMedia(store) {
     for (const {ref} of expired) store.run("DELETE FROM media_cleanup WHERE ref=?",ref);
   }
 }
-module.exports={usage,storageStats,setQuota,checkSpace,unpack,readMedia,retire,stageMedia,acceptMedia,migrateImages,cleanMedia,DAY};
+module.exports={usage,storageStats,setQuota,checkSpace,unpack,readMedia,retire,stageMedia,acceptMedia,migrateImages,cleanMedia,forgetPhotos,DAY};

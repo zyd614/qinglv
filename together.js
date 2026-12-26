@@ -54,6 +54,7 @@ function togetherState(store,data) {
   const answered=new Set();
   const quizKey=row=>row.kind==="quiz"?row.day:row.kind==="duelanswer"?row.challenge:null;
   const now=Date.now(),favorites=new Set();
+  const albumPhotos=new Set(data.dailies.filter(entry=>entry.image).map(entry=>entry.id));
   const tracks=new Set(store.all("SELECT id FROM track_files WHERE space_id=?",space).map(r=>r.id));
   for (const row of rows) {
     if (row.kind==="letterstar"&&row.author===data.user.id) favorites.add(row.letter);
@@ -61,6 +62,10 @@ function togetherState(store,data) {
     if (row.author===data.user.id&&quizKey(row)) answered.add(quizKey(row));
   }
   for (const row of rows) {
+    if (row.kind==="photobook") {
+      row.photos=row.photos.filter(id=>albumPhotos.has(id));
+      if (!row.photos.includes(row.cover)) row.cover=row.photos[0]||"";
+    }
     if (row.kind==="coupon"&&expiredCoupon(row,day)) row.status="expired";
     if (row.kind==="letter") {
       // Original date-only records remain readable from midnight, including past deliveries.
@@ -91,7 +96,8 @@ function togetherState(store,data) {
   const turns=store.all(`SELECT kind FROM game_tables WHERE space_id=? AND json_extract(data,'$.winner')=''
     AND json_extract(data,'$.turn')=?`,space,data.user.id).map(row=>row.kind);
   const songs=new Set([catalog.themeSong.id,...rows.filter(r=>r.kind==="song").map(r=>r.id)]);
-  return {rows:rows.filter(r=>r.kind!=="letterstar"&&(!["songnote","songlike"].includes(r.kind)||songs.has(r.song))),
+  return {rows:rows.filter(r=>r.kind!=="letterstar"&&(r.kind!=="photocomment"||albumPhotos.has(r.photo))&&
+      (!["songnote","songlike"].includes(r.kind)||songs.has(r.song))),
     radio:currentRoom(store,space),photos,tasks,turns,...roomBalance(store,space),growth:Object.fromEntries(growth.map(r=>[r.task,r.n])),
     quiz:rotation(day,catalog.quiz),subject:catalog.challenges[rotation(day,catalog.challenges)]};
 }
@@ -107,6 +113,22 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
   const mine=r=>requireValue(r.author===me,"只能操作自己添加的内容。",403);
   const current=()=>requireValue(b.day===day,"日期已切换，请刷新。",409);
   const task=name=>award(store,user,name,day);
+  const sharedPhoto=value=>{
+    const key=text(value,48);
+    requireValue(one("SELECT 1 FROM entries WHERE id=? AND space_id=? AND kind='dailies' AND image<>''",key,space),
+      "照片已不可用，请重新选择。",404);
+    return key;
+  };
+  function selectedPhotos(values,optional=false) {
+    requireValue(Array.isArray(values)&&values.length<=100&&(optional||values.length>0),"每次可选择 1 至 100 张照片。");
+    const ids=[...new Set(values.map(value=>text(value,48)))];
+    if (ids.length) {
+      const found=one(`SELECT count(*) AS n FROM entries WHERE space_id=? AND kind='dailies' AND image<>''
+        AND id IN (SELECT value FROM json_each(?))`,space,JSON.stringify(ids));
+      requireValue(found.n===ids.length,"照片已不可用，请重新选择。",404);
+    }
+    return ids;
+  }
   const quizAnswer=count=>({
     answer:integer(b.answer,1,count),
     guess:b.guess==null?null:integer(b.guess,1,count),
@@ -273,6 +295,44 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
       run(`DELETE FROM together_log WHERE space_id=? AND kind='ideavote'
         AND json_extract(body,'$.idea')=?`,space,row.id);
       run("DELETE FROM together_log WHERE space_id=? AND id=?",space,row.id);
+      break;
+    }
+    case "photobook": {
+      const photos=selectedPhotos(b.photos??[],true);
+      put(kind,{title:title(),note:optional(b.note),photos,cover:photos[0]||""});
+      break;
+    }
+    case "bookedit":
+    case "bookdelete": {
+      const r=get(id(),"photobook");
+      mine(r);
+      if (kind==="bookdelete") run("DELETE FROM together_log WHERE space_id=? AND id=?",space,r.id);
+      else update(r,{title:title(),note:optional(b.note)});
+      break;
+    }
+    case "bookadd":
+    case "booktake":
+    case "bookcover": {
+      const r=get(id(),"photobook");
+      if (kind==="bookcover") {
+        const cover=sharedPhoto(b.photo);
+        requireValue(r.photos.includes(cover),"请先把这张照片加入相册。",409);
+        update(r,{cover});
+      } else {
+        // Read the latest membership inside the write transaction so simultaneous edits compose.
+        const ids=new Set(selectedPhotos(b.photos));
+        const photos=kind==="bookadd"?[...new Set([...ids,...r.photos])]:r.photos.filter(id=>!ids.has(id));
+        update(r,{photos,cover:photos.includes(r.cover)?r.cover:photos[0]||""});
+      }
+      break;
+    }
+    case "photocomment":
+      put(kind,{photo:sharedPhoto(b.photo),content:text(b.content,240)});
+      break;
+    case "deletecomment": {
+      const r=get(id(),"photocomment");
+      mine(r);
+      run("DELETE FROM together_log WHERE space_id=? AND id=?",space,r.id);
       break;
     }
     case "coupon": {
