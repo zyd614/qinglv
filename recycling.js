@@ -1,7 +1,7 @@
 "use strict";
 const {fail}=require("./database");
 const {DAY,unpack,checkSpace}=require("./media");
-const children=["plans","answers","photo_tasks","stars","message_status"];
+const children=["plans","answers","photo_tasks","stars","message_status","message_links","message_reactions"];
 const supported=new Set(["dailies","messages","wishes","plan","event","expense","goal","deposit","trip","song"]);
 
 function stash(store,row,payload,image="") {

@@ -57,6 +57,7 @@ function renderBook() {
 function recordActions(item) {
   const label = item.starred ? "取消收藏" : "收藏";
   return `<div class="record-actions">
+    ${tab==="messages"?doBtn("replyNote","引用回复","reply","icon",item.id)+doBtn("reactNote","表情回应","smile-plus","icon",item.id):""}
     <button type="button" data-star="${item.id}" aria-pressed="${item.starred}" title="${label}" aria-label="${label}">${icon("star")}</button>
     <button type="button" data-report="${item.id}" title="${item.reported?"已反馈":"向管理员反馈"}"
       aria-label="${item.reported?"已反馈":"向管理员反馈"}" ${item.reported?"disabled":""}>${icon(item.reported?"check":"flag")}</button>
@@ -119,7 +120,7 @@ function homePage() {
       </section>
       <section class="postcard paper">
         <div><div class="ribbon">${icon("mail")} ${note ? "来自 " + escapeText(other.name) : "两人信箱"}</div>
-          <p class="excerpt">${note ? escapeText(note.content) : "有些话，写下来留给对方慢慢读。"}</p>
+          <p class="excerpt">${note ? escapeText(noteSummary(note)) : "有些话，写下来留给对方慢慢读。"}</p>
           ${tabLink("messages",note?"去回信":"写一封信")}</div>
         <img src="/letters.svg" alt="">
       </section>
@@ -238,6 +239,7 @@ function showPhoto(id) {
   journalUI.viewerId=id;
   const item=list[i];
   $("fullPhoto").src=item.image;
+  $("fullPhoto").alt=tab==="messages"?"信箱图片":"日常照片";
   $("photoText").textContent=item.content;
   $("photoNumber").textContent=`${i+1} / ${list.length}　·　${time(item.createdAt)}`;
   $("previousPhoto").disabled=$("nextPhoto").disabled=list.length<2;
@@ -245,6 +247,7 @@ function showPhoto(id) {
 }
 
 function visiblePhotos() {
+  if (tab==="messages") return state.messages.filter(m=>m.image).reverse();
   return tab === "album" ?
     filteredDays().filter(item=>item.image) : photos();
 }
@@ -258,10 +261,12 @@ function stepPhoto(delta) {
 function conversation() {
   const {mailMode, mailSearch} = journalUI;
   const term = mailSearch.trim().toLocaleLowerCase();
+  const sources=new Map(state.messages.map(n=>[n.id,n]));
   const items = state.messages.filter(note => {
     if (mailMode === "stars" && !note.starred) return false;
     if (mailMode === "answers" && !note.question) return false;
-    return !term || [note.content, note.question, state.profiles[note.author].name]
+    if (mailMode === "pictures" && !note.image) return false;
+    return !term || [noteSummary(note), note.question, state.profiles[note.author].name]
       .some(value => value?.toLocaleLowerCase().includes(term));
   }).reverse();
   if (!items.length) {
@@ -283,14 +288,17 @@ function conversation() {
         <div class="byline"><b>${escapeText(sender.name)}</b><time>${clockText(note.createdAt)}</time>
         ${mine&&note.seen!=null?`<small class="receipt ${note.seen?"seen":""}">${note.seen?"已读":"已发送"}</small>`:""}</div>
         <div class="bubble">${note.question ? `<div class="question-copy">${icon("messages-square")}${escapeText(note.question)}</div>` : ""}
-          ${note.voice?voiceButton(note):`<p>${escapeText(note.content)}</p>`}</div>
-      </div>${recordActions(note)}</article>`;
+          ${note.replyTo?quotePreview(sources.get(note.replyTo)):""}
+          ${note.image?imageButton(note,"mail-picture"):""}
+          ${note.voice?voiceButton(note):note.content?`<p>${escapeText(note.content)}</p>`:""}</div>
+        <div class="note-tools">${reactionBadges(note)}${recordActions(note)}</div>
+      </div></article>`;
   }).join("");
 }
 
 function messagePage() {
   const other = partner();
-  const filters = [["all","全部"],["stars","星标","star"],["answers","每日问答"]];
+  const filters = [["all","全部"],["pictures","图片","images"],["stars","星标","star"],["answers","每日问答"]];
   return `<div class="mailgrid">
     <aside class="mail-sidebar">
       <div class="mail-illustration paper">
@@ -315,9 +323,12 @@ function messagePage() {
       </div>
       <div class="conversation" id="conversation" role="log" aria-label="双方留言">${conversation()}</div>
       <form id="noteForm">
-        <textarea name="content" rows="2" aria-label="留言" placeholder="今天想对你说什么？" maxlength="300" required>${escapeText(journalUI.draft)}</textarea>
+        <div id="mailExtras" aria-live="polite">${mailExtras()}</div>
+        <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="mailPhoto" aria-label="选择留言图片">
+        <textarea name="content" rows="2" aria-label="留言" placeholder="今天想对你说什么？" maxlength="300" ${mailDraft.photo?"":"required"}>${escapeText(journalUI.draft)}</textarea>
         <div id="emojiBox" hidden>${["❤️","🥰","🥺","🤗","😘","😊","🌷","🌙","☀️","🎉","☕","✨"].map(emoji=>cmd("emoji",emoji,"","emoji",emoji)).join("")}</div>
         <div class="row-buttons"><div class="quick">${cmd("emojiBox","表情","smile","icon")}
+          ${doBtn("choosePicture","发送图片","image-plus","icon")}
           ${doBtn("voice","录制语音","mic","icon")}
           ${cmd("answer","今日一问","messages-square","link")}<small id="remaining">${journalUI.draft.length}/300</small></div>
           <button type="submit" class="primary">${icon("send")}发送</button>
@@ -362,18 +373,23 @@ function sendNote(event) {
   event.preventDefault();
   const form = event.target;
   const content = journalUI.draft.trim();
-  if (!content) return toast("请先写点什么。");
+  const photo=mailDraft.photo,replyTo=mailDraft.replyTo;
+  if (mailDraft.sending) return;
+  if (photo&&!photo.data) return toast("正在处理图片，请稍等。");
+  if (!content&&!photo) return toast("请写点什么或选择一张图片。");
   const button = form.querySelector("button[type=submit]");
   busy(button, async ()=>{
     const input = form.elements.content;
+    mailDraft.sending=true;
     input.readOnly = true;
     try {
-      const result = await api("messages","POST",{content});
+      const result = await api("messages","POST",{content,image:photo?.data,replyTo});
+      if (!state||state.user.id!==result.user.id||state.space?.id!==result.space?.id) return;
       clearMailFilter();
-      journalUI.draft = "";
+      clearChatDraft();
       render(result);
-      if (window.matchMedia("(pointer:fine)").matches) $("noteForm").elements.content.focus({preventScroll:true});
-    } finally { input.readOnly = false; }
+      if (tab==="messages"&&window.matchMedia("(pointer:fine)").matches) $("noteForm").elements.content.focus({preventScroll:true});
+    } finally { input.readOnly = false;mailDraft.sending=false; }
   });
 }
 

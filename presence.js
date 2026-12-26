@@ -80,6 +80,7 @@ function syncMail(next) {
   state=next;
   version++;
   pane.innerHTML=conversation();
+  refreshMailExtras();
   $("mailTotal").textContent=state.messages.length;
   const other=partner();
   $("penpalName").textContent=other.name;

@@ -1,0 +1,63 @@
+#conversation .message-body{max-width:min(82%,510px)}
+#conversation .note{margin-bottom:15px}
+#conversation .note-tools,#conversation .reaction-list,.react-people>div,#mailExtras>div{
+  display:flex;align-items:center;gap:6px;max-width:100%
+}
+#conversation .note-tools{margin-top:4px;flex-wrap:wrap}
+#conversation .mine .note-tools{flex-direction:row-reverse}
+#conversation .record-actions{margin:0;flex-direction:row;gap:2px}
+#conversation .record-actions button{height:29px;width:30px;color:var(--muted)}
+#conversation .record-actions button:hover{background:white;color:var(--accent)}
+#conversation .record-actions svg{width:16px;height:16px}
+#conversation .reaction{background:white;border:1px solid var(--line);padding:2px 9px;border-radius:16px;font-size:14px;min-height:29px}
+#conversation .reaction[aria-pressed=true]{border-color:var(--accent);background:var(--wash);color:var(--accent)}
+#conversation .bubble{overflow-wrap:anywhere;min-width:0}
+.mail-quote,.react-source,#mailExtras>div{
+  background:var(--wash);color:var(--copy);border-radius:7px;padding:8px 10px;
+  text-align:left;font-size:13px;max-width:100%;min-width:0
+}
+.mail-quote{display:flex;border-left:3px solid var(--accent);margin-bottom:8px;gap:6px}
+.mail-quote.unavailable{opacity:.74}
+.mine .mail-quote{background:#ffffffb5}
+.mail-quote>svg,.mail-reply>svg{color:var(--accent);width:16px;height:16px}
+.mail-quote>span,#mailExtras span,.react-source{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mail-quote:hover{box-shadow:0 0 0 1px var(--accent)}
+.note.is-source .bubble{outline:2px solid var(--accent);outline-offset:3px}
+.mail-picture{width:235px;max-width:100%;aspect-ratio:4/3;display:block;background:var(--wash);border-radius:12px;overflow:hidden}
+.mail-picture img{display:block;width:100%;height:100%;object-fit:cover}
+#conversation .bubble:has(.mail-picture){padding:6px}
+.mail-picture+p{margin:7px 8px}
+#mailExtras>div{margin:0 0 6px;padding:3px 5px 3px 10px;gap:8px}
+#mailExtras span{flex:1}
+#mailExtras .icon{width:29px;height:29px}
+#mailExtras img{border-radius:6px;width:44px;height:44px;object-fit:cover}
+.react-source{margin:12px 0;border-left:3px solid var(--accent)}
+.react-choices{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:15px 0}
+.react-choices button{min-height:54px;border:1px solid var(--line);font-size:26px;border-radius:14px}
+.react-choices button:is(:hover,[aria-pressed=true]){background:var(--wash);border-color:var(--accent)}
+.react-people>div{border-top:1px solid var(--line);padding:10px 0;margin-top:10px;gap:10px}
+.react-people .avatar{width:30px;height:30px;font-size:13px}
+.react-people>div span{overflow-wrap:anywhere}
+.react-people b{margin-left:auto;font-size:19px}
+@media(max-width:940px){
+  #noteForm #remaining{display:none}
+  #noteForm .quick{gap:4px}
+  .mail-filters .segments button{padding-inline:9px;font-size:13px}
+}
+@media(max-width:600px){
+  #conversation .note-tools{gap:4px}
+  #conversation .record-actions button{height:30px;width:31px}
+  #conversation .reaction-list{gap:3px}
+  #conversation .reaction{padding:2px 6px}
+  .mail-picture{width:200px}
+  .mailbox:has(#mailExtras>div){min-height:460px}
+  #noteForm .row-buttons .quick{gap:3px}
+  #noteForm .primary{padding-inline:12px}
+}
+@media(max-width:370px){
+  .mail-filters .segments button{padding-inline:8px}
+  .mail-filters .segments svg,#noteForm .primary svg{display:none}
+  #noteForm .row-buttons .quick .link{font-size:12px;padding-inline:2px}
+  #noteForm .primary{min-width:52px;padding-inline:8px}
+  #emojiBox{left:3px;max-width:97%}
+}

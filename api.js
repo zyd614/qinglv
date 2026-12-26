@@ -10,6 +10,7 @@ const {stashEntry,restore}=require("./recycling");
 const {privateStatus,personalExport,clearPersonal,closeAccount}=require("./privacy");
 const {liveUpdates,markRead}=require("./live");
 const {voiceValue,serveVoice,shareStatus,shareAction}=require("./sharing");
+const {togetherCatalog}=require("./catalog");
 
 const { Buffer } = require("node:buffer");
 
@@ -109,6 +110,14 @@ function planFields(body) {
   return [category, due];
 }
 
+function checkReply(store,space,body) {
+  if (body.replyTo==null) return null;
+  const id=text(body.replyTo,40);
+  if (!store.one("SELECT 1 FROM entries WHERE kind='messages' AND space_id=? AND id=?",space,id))
+    fail(404,"原留言已不可用，请取消引用后再发送。");
+  return id;
+}
+
 function writeSpace(store, mail, user, route, method, body,uploaded) {
   const space = user.space_id;
   if (!space) fail(403, "请先和另一半完成配对。");
@@ -121,10 +130,21 @@ function writeSpace(store, mail, user, route, method, body,uploaded) {
       run("UPDATE users SET mood=? WHERE id=?", body.mood, user.id);
       togetherAction(store,user,"mood",body,{text,dateValue});
     });
+  } else if (method==="POST"&&route==="/api/messages/react") {
+    const id=text(body.id,40);
+    if (body.emoji!==""&&!togetherCatalog.reactions.includes(body.emoji)) fail(400,"请选择支持的回应。");
+    store.transaction(()=>{
+      if (!store.one("SELECT 1 FROM entries WHERE kind='messages' AND id=? AND space_id=?",id,space))
+        fail(404,"这条留言已不可用。");
+      if (!body.emoji) run("DELETE FROM message_reactions WHERE entry_id=? AND user_id=?",id,user.id);
+      else run(`INSERT INTO message_reactions VALUES(?,?,?) ON CONFLICT(entry_id,user_id)
+        DO UPDATE SET emoji=excluded.emoji`,id,user.id,body.emoji);
+    });
   } else if (method === "POST" && /^\/api\/(dailies|messages|wishes)$/.test(route)) {
     const kind = route.slice(5);
     const image=uploaded||"";
-    const content=kind==="messages"&&image?`语音留言 · ${body.seconds} 秒`:
+    const voice=kind==="messages"&&body.voice!==undefined;
+    const content=voice?`语音留言 · ${body.seconds} 秒`:
       text(body.content, { dailies: 500, messages: 300, wishes: 100 }[kind], !!image);
     const id = randomUUID();
     store.transaction(() => {
@@ -134,7 +154,12 @@ function writeSpace(store, mail, user, route, method, body,uploaded) {
       }
       run(`INSERT INTO entries(id,space_id,author,kind,content,image,created_at) VALUES(?,?,?,?,?,?,?)`,
         id, space, user.id, kind, content, image, Date.now());
-      if (kind === "messages") run("INSERT INTO message_status(entry_id) VALUES(?)",id);
+      if (kind === "messages") {
+        const replyTo=checkReply(store,space,body);
+        run("INSERT INTO message_status(entry_id) VALUES(?)",id);
+        // Keep only an ID. Removing a quoted message must also hide its preview.
+        if (replyTo||image&&!voice) run("INSERT INTO message_links VALUES(?,?,?)",id,replyTo,Number(!!image&&!voice));
+      }
       if (kind === "dailies") {
         award(store,user,"diary");
         if (body.challenge!==undefined) {
@@ -233,7 +258,7 @@ function createApi(store, config, sendMail, waitUntil) {
     }
     if (entering) throttle(ip + route, route === "/api/register" ? 12 : 40);
     if (!entering && route !== "/api/logout" && !auth.current(req)) fail(401, "请先登录。");
-    const payload = await bodyOf(req, route==="/api/messages"?1500000:["/api/dailies", "/api/profile","/api/appearance","/api/admin/settings"].includes(route) ?
+    const payload = await bodyOf(req, ["/api/messages","/api/dailies", "/api/profile","/api/appearance","/api/admin/settings"].includes(route) ?
       6 * 1024 * 1024 : route==="/api/game/sketch" ? 128*1024 : 16384);
     const settings=ops.settings();
     if (route==="/api/register" && (!settings.registration || settings.maintenance)) fail(403,"暂未开放注册。");
@@ -319,7 +344,16 @@ function createApi(store, config, sendMail, waitUntil) {
       let uploaded;
       const isProfile=route==="/api/profile" && method==="PATCH";
       const isAppearance=route==="/api/appearance" && method==="PATCH";
-      if (payload.image!==undefined && (isProfile || isAppearance || (route==="/api/dailies" && method==="POST"))) {
+      const isMessage=route==="/api/messages"&&method==="POST";
+      if (isMessage) {
+        if (!user.space_id) fail(403,"请先和另一半完成配对。");
+        if (payload.voice!==undefined&&payload.image!==undefined) fail(400,"语音和图片请分开发送。");
+        if (payload.answerDay!==undefined&&(payload.voice!==undefined||payload.image!==undefined||payload.replyTo!=null))
+          fail(400,"每日问答请单独提交文字。");
+        // Check before R2 writes and again in the transaction if moderation raced the upload.
+        if (payload.image!==undefined||payload.voice!==undefined) checkReply(store,user.space_id,payload);
+      }
+      if (payload.image!==undefined && (isProfile || isAppearance || isMessage || (route==="/api/dailies" && method==="POST"))) {
         const raw=imageValue(payload.image,(isProfile?1:isAppearance?2:4)*1024*1024);
         if (raw) {
           throttle("upload:"+user.id,20);
@@ -328,7 +362,7 @@ function createApi(store, config, sendMail, waitUntil) {
           recheck();
         } else uploaded="";
       }
-      if (route==="/api/messages" && method==="POST" && payload.voice!==undefined) {
+      if (isMessage && payload.voice!==undefined) {
         throttle("upload:"+user.id,20);
         const raw=voiceValue(payload);
         checkSpace(store,user.space_id,unpack(raw).size);
@@ -382,6 +416,7 @@ function createApi(store, config, sendMail, waitUntil) {
         mail.disable(user.id);
       } else {
         if (route === "/api/messages") throttle("message:" + user.id, 20);
+        if (route === "/api/messages/react") throttle("react:" + user.id, 60);
         status = writeSpace(store, settings.mail ? mail : {notify(){}}, user, route, method, payload,uploaded);
       }
     }

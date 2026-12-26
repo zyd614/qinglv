@@ -11,6 +11,8 @@ const assets = new Map([
   ["/moments.js",["moments.js","text/javascript"]],
   ["/dates.js",["dates.js","text/javascript"]],
   ["/dates.css",["dates.css","text/css"]],
+  ["/chat.js",["chat.js","text/javascript"]],
+  ["/chat.css",["chat.css","text/css"]],
   ["/seaside.svg",["seaside.svg","image/svg+xml"]],
   ["/voice.js",["voice.js","text/javascript"]],
   ["/distance.js",["distance.js","text/javascript"]],

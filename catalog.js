@@ -10,7 +10,7 @@ const togetherCatalog = {
     mine:["我的","user-round",""],
     dailies:["日常","notebook-pen","record","沿时间线翻阅手记"],
     album:["相册","images","record","把喜欢的照片收在一起"],
-    messages:["信箱","mail","record","语音、文字和每日问答"],
+    messages:["信箱","mail","record","图文、语音、引用回复和每日问答"],
     yearbook:["年度回忆册","book-heart","record","一月一页，珍藏这一年"],
     letters:["时光邮局","mailbox","record","寄到未来某一天"],
     trips:["旅行足迹","map-pin","record","收集城市和沿途的照片"],
@@ -47,6 +47,7 @@ const togetherCatalog = {
     inbox:["消息与提醒","bell","mine","站内通知、反馈和邮件设置"],
     pairing:["配对管理","heart-handshake","mine","查看当前配对和解绑进度"]
   },
+  reactions:["❤️","🥰","😂","🥹","🤗","👍","😘","🌷"],
   quiz:[
     ["只有一天假期，你会选？","睡到自然醒","坐上早班车","在家做顿饭","临时去海边"],
     ["想住一晚的地方？","湖畔木屋","山顶帐篷","海边民宿","城市高楼"],

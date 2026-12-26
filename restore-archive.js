@@ -16,7 +16,8 @@ function restoreArchive(filename,vault,target) {
   const lines=source.toString("utf8").trimEnd().split("\n");
   const manifest=JSON.parse(lines.shift());
   const expected=manifest.format==="xiangyu-v1"?tables.slice(0,tables.indexOf("appearance")):
-    ["xiangyu-v2","xiangyu-v3"].includes(manifest.format)?tables:null;
+    ["xiangyu-v2","xiangyu-v3"].includes(manifest.format)?tables.slice(0,tables.indexOf("message_links")):
+    manifest.format==="xiangyu-v4"?tables:null;
   if (!expected||JSON.stringify(expected)!==JSON.stringify(manifest.tables))
     throw new Error("备份格式与当前版本不兼容。");
   for (const suffix of ["","-wal","-shm","-journal"]) {

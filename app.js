@@ -40,6 +40,7 @@ async function api(route, method = "GET", body = {}) {
 }
 
 function signOut() {
+  clearChatDraft();
   stopChannel();
   state = null;
   version++;
@@ -94,6 +95,7 @@ function avatar(person) {
 }
 
 function render(next) {
+  if (state&&(state.user.id!==next.user.id||state.space?.id!==next.space?.id)) clearChatDraft();
   version++;
   state = next;
   const { user, space } = state;

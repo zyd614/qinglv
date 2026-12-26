@@ -18,7 +18,13 @@ function personalExport(store,user) {
   };
   if (data.space) {
     result.album=data.dailies.filter(mine);
-    result.messages=data.messages.filter(mine);
+    const ownMessages=new Set(data.messages.filter(mine).map(m=>m.id));
+    result.messages=data.messages.filter(mine).map(({reactions,replyTo,...message})=>({
+      ...message,replyTo:ownMessages.has(replyTo)?replyTo:null
+    }));
+    result.reactions=data.messages.flatMap(m=>(m.reactions||[]).filter(mine).map(r=>({
+      emoji:r.emoji,entry:mine(m)?m.id:null,messageCreatedAt:m.createdAt
+    })));
     result.wishes=data.wishes.filter(mine);
     result.activities=togetherState(store,data).rows.filter(mine).map(row=>{
       // Do not package another person's reply or a link to their photograph.
@@ -55,6 +61,12 @@ function closeAccount(store,user) {
   if (user.space_id) fail(409,"请先完成双人空间的解绑，再注销账号。");
   const {run,all}=store;
   clearPersonal(store,user);
+  run("DELETE FROM message_reactions WHERE user_id=?",user.id);
+  for (const row of all("SELECT id,payload FROM recycle WHERE kind='messages' AND instr(payload,?)>0",user.id)) {
+    const data=JSON.parse(row.payload);
+    data.message_reactions=(data.message_reactions||[]).filter(r=>r.user_id!==user.id);
+    run("UPDATE recycle SET payload=? WHERE id=?",JSON.stringify(data),row.id);
+  }
   run("DELETE FROM appearance WHERE id=?",user.id);
   for (const table of ["entries","recycle"]) {
     for (const row of all(`SELECT image FROM ${table} WHERE author=? AND image LIKE 'r2:%'`,user.id)) retire(store,row.image);

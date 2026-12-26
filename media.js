@@ -11,9 +11,9 @@ const allImages=`SELECT image FROM entries WHERE image<>'' UNION ALL SELECT imag
   UNION ALL SELECT image FROM appearance WHERE image<>''
   UNION ALL SELECT image FROM recycle WHERE image<>''`;
 function usage(store,space) {
-  const row=store.one(`SELECT coalesce(sum(${sizeSQL}),0) AS used,count(CASE WHEN kind='dailies' THEN 1 END) AS count,
-    count(CASE WHEN kind='messages' THEN 1 END) AS voices
-    FROM entries WHERE space_id=? AND image<>''`,space);
+  const row=store.one(`SELECT coalesce(sum(${sizeSQL}),0) AS used,count(CASE WHEN kind='dailies' OR photo=1 THEN 1 END) AS count,
+    count(CASE WHEN kind='messages' AND coalesce(photo,0)=0 THEN 1 END) AS voices
+    FROM entries LEFT JOIN message_links ON entries.id=message_links.entry_id WHERE space_id=? AND image<>''`,space);
   return {...row,limit:store.one("SELECT capacity FROM space_limits WHERE space_id=?",space)?.capacity??DEFAULT_MB*MIB};
 }
 function checkSpace(store,space,bytes) {

@@ -12,12 +12,14 @@ document.addEventListener("click",event=>{
   $("modal").addEventListener("close",()=>{audio.pause();audio.removeAttribute("src");audio.load();},{once:true});
 });
 function recordVoice() {
+  if (mailDraft.photo||mailDraft.sending) return toast("请先发送或移除待发图片，再录语音。");
+  const replyTo=mailDraft.replyTo;
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder)
     return openEditor("语音留言","<p>此浏览器无法录音。请使用支持录音的浏览器，在安全连接下打开相遇。</p>");
   const mimeType=["audio/webm;codecs=opus","audio/mp4","audio/ogg;codecs=opus"].find(m=>MediaRecorder.isTypeSupported(m));
   if (!mimeType) return openEditor("语音留言","<p>当前设备没有可用的录音格式。</p>");
   let stream,recorder,start,interval,timeout,clip,localURL,seconds,active=true;
-  openEditor("录一条语音",`<div class="voice-studio">
+  openEditor("录一条语音",`${replyTo?`<p class="sub">将引用所选留言回复。</p>`:""}<div class="voice-studio">
     <button type="button" id="micAction" aria-label="开始录音">${icon("mic")}</button>
     <b id="recordClock">00:00</b><p id="micTip">点击麦克风开始，最长 60 秒</p>
     <audio class="voice-player" id="voicePreview" controls hidden></audio>
@@ -34,7 +36,8 @@ function recordVoice() {
           reader.readAsDataURL(clip);
         });
         if (!active) return;
-        const result=await api("messages","POST",{voice,seconds});
+        const result=await api("messages","POST",{voice,seconds,replyTo});
+        mailDraft.replyTo=null;
         clearMailFilter();
         render(result);
         toast("语音已送达。");

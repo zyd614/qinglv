@@ -159,6 +159,15 @@ function createStore({ exec, one, all, run, transaction, close }) {
     CREATE TABLE IF NOT EXISTS message_status (
       entry_id TEXT PRIMARY KEY REFERENCES entries(id) ON DELETE CASCADE, seen INTEGER NOT NULL DEFAULT 0
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS message_links (
+      entry_id TEXT PRIMARY KEY REFERENCES entries(id) ON DELETE CASCADE,
+      reply_to TEXT, photo INTEGER NOT NULL CHECK(photo IN (0,1))
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS message_reactions (
+      entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id), emoji TEXT NOT NULL,
+      PRIMARY KEY(entry_id,user_id)
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS distance_shares (
       space_id TEXT NOT NULL, user_id TEXT NOT NULL, lat INTEGER NOT NULL, lon INTEGER NOT NULL, expires INTEGER NOT NULL,
       PRIMARY KEY(space_id,user_id), FOREIGN KEY(space_id,user_id) REFERENCES members(space_id,user_id)
@@ -222,6 +231,8 @@ function createStore({ exec, one, all, run, transaction, close }) {
 
   const personColumns = `u.id,u.name,u.gender,u.avatar,u.birthday,u.theme,u.background,u.mood,
     CASE WHEN u.image='' THEN '' ELSE '/api/avatars/'||u.id END AS image`;
+  const attachmentFields=`CASE WHEN (e.kind='dailies' OR l.photo=1) AND e.image<>'' THEN '/api/photos/'||e.id ELSE '' END AS image,
+    CASE WHEN e.kind='messages' AND coalesce(l.photo,0)=0 AND e.image<>'' THEN '/api/voices/'||e.id ELSE '' END AS voice`;
   function state(id) {
     const account = member(id);
     if (!account || account.disabled) fail(401, "请重新登录。");
@@ -241,25 +252,31 @@ function createStore({ exec, one, all, run, transaction, close }) {
     const profiles = Object.fromEntries(people.map(person => [person.id, person]));
     const records = { dailies: [], messages: [], wishes: [] };
     const rows = all(`SELECT e.id,e.kind,e.author,e.content,e.created_at AS createdAt,e.completed,
-      CASE WHEN e.kind='dailies' AND e.image<>'' THEN '/api/photos/'||e.id ELSE '' END AS image,
-      CASE WHEN e.kind='messages' AND e.image<>'' THEN '/api/voices/'||e.id ELSE '' END AS voice,
+      ${attachmentFields},l.reply_to AS replyTo,
       EXISTS(SELECT 1 FROM reports r WHERE r.entry_id=e.id AND r.reporter=?) AS reported,
       EXISTS(SELECT 1 FROM stars s WHERE s.entry_id=e.id AND s.user_id=?) AS starred,
       p.category,p.due,p.finished,a.day,a.question,ms.seen
       FROM entries e LEFT JOIN plans p ON p.entry_id=e.id LEFT JOIN answers a ON a.entry_id=e.id
       LEFT JOIN message_status ms ON ms.entry_id=e.id
+      LEFT JOIN message_links l ON l.entry_id=e.id
       WHERE e.space_id=? ORDER BY e.created_at DESC,e.rowid DESC`, id, id, spaceId);
     for (const { kind, ...entry } of rows) {
       records[kind].push({ ...entry, completed: !!entry.completed, reported: !!entry.reported, starred: !!entry.starred });
+    }
+    const messages=new Map(records.messages.map(m=>[m.id,m]));
+    for (const r of all(`SELECT r.entry_id,r.user_id,r.emoji FROM entries e JOIN message_reactions r ON e.id=r.entry_id
+      WHERE e.space_id=? AND e.kind='messages' ORDER BY r.rowid`,spaceId)) {
+      const message=messages.get(r.entry_id);
+      (message.reactions??=[]).push({author:r.user_id,emoji:r.emoji});
     }
     return { user, space, profiles, prompt: questionFor(spaceId), ...records };
   }
 
   function overview(reviewOnly=false) {
     const reports = all(`SELECT e.id,e.kind,e.content,u.username AS author,p.username AS reporter,
-        r.created_at AS createdAt,CASE WHEN e.kind='dailies' AND e.image<>'' THEN '/api/photos/'||e.id ELSE '' END AS image,
-        CASE WHEN e.kind='messages' AND e.image<>'' THEN '/api/voices/'||e.id ELSE '' END AS voice
+        r.created_at AS createdAt,${attachmentFields}
       FROM reports r JOIN entries e ON e.id=r.entry_id JOIN users u ON u.id=e.author
+      LEFT JOIN message_links l ON l.entry_id=e.id
       JOIN users p ON p.id=r.reporter ORDER BY r.created_at DESC`);
     if (reviewOnly) return { reports };
     const users = all(`SELECT u.id,u.username,u.name,u.disabled,u.created_at AS createdAt,m.space_id AS spaceId,
@@ -273,20 +290,18 @@ function createStore({ exec, one, all, run, transaction, close }) {
 
   function picture(viewer, type, id) {
     let row;
-    if (viewer.admin) {
-      if (type === "photos" || type==="voices") {
-        row = one("SELECT image FROM entries JOIN reports ON reports.entry_id=entries.id WHERE entries.id=? AND kind=?", id,
-          type==="voices"?"messages":"dailies");
-      }
-    } else if (type==="voices") {
-      row=one("SELECT image FROM entries WHERE space_id=? AND id=? AND kind='messages'",viewer.space_id,id);
+    if (type==="photos"||type==="voices") {
+      const where=viewer.admin?"EXISTS(SELECT 1 FROM reports WHERE entry_id=e.id)":"e.space_id=?";
+      const file=one(`SELECT e.image AS ref,${attachmentFields} FROM entries e
+        LEFT JOIN message_links l ON l.entry_id=e.id WHERE e.id=? AND ${where}`,id,...(viewer.admin?[]:[viewer.space_id]));
+      if (file?.[type==="voices"?"voice":"image"]) row={image:file.ref};
+    } else if (viewer.admin) {
+      fail(404,"未找到媒体文件。");
     } else if (type === "backgrounds") {
       if (viewer.id===id) row=one("SELECT image FROM appearance WHERE id=?",id);
     } else if (type === "avatars") {
       row = one(`SELECT u.image FROM users u LEFT JOIN members m ON m.user_id=u.id AND m.active=1
         WHERE u.id=? AND (u.id=? OR m.space_id=?)`, id, viewer.id, viewer.space_id);
-    } else {
-      row = one("SELECT image FROM entries WHERE space_id=? AND id=? AND kind='dailies'", viewer.space_id, id);
     }
     if (!row?.image) fail(404, "未找到媒体文件。");
     return row.image;

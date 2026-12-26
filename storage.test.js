@@ -177,6 +177,90 @@ test("礼盒按约定日期由收礼人拆封，双方照料宠物及一起浇�
   assert.equal((await b("state")).together.rows.find(r=>r.kind==="petname").name,"橘宝");
 });
 
+test("信箱图片单独收发、引用和表情严格按空间隔离，只有原图被举报才允许审核",async t=>{
+  const {a,b,c,session,admin,space,store,media,alice}=await platform(t);
+  const d=session();
+  await d("register",{username:"dora",password},201);
+  await c("join",{code:(await d("invites",{})).invite.code});
+  const send="messages",react=send+"/react";
+  await a(send,{image:picture,answerDay:"2001-01-01"},400);
+  await a(send,{image:picture,voice:"invalid"},400);
+  const post=(await a("dailies",{content:"普通日常"},201)).dailies[0];
+  await a(send,{replyTo:post.id,content:"错误引用"},404);
+  const photo=(await a(send,{image:picture},201)).messages[0];
+  const {id}=photo,src=photo.image.slice(5);
+  assert.equal(src,"photos/"+id);
+  assert.equal(photo.voice,"");
+  assert.equal(usage(store,space).voices,0);
+  assert.equal(usage(store,space).count,1);
+  assert.equal(usage(store,space).used,png.length);
+  assert.equal(media.size,1);
+  assert.deepEqual(await b(src),png);
+  await b("voices/"+id,null,404);
+  await admin(src,null,404);
+  await c(src,null,404);
+  await c(send,{replyTo:id,content:"越界"},404);
+  await c(send,{replyTo:id,image:picture},404);
+  assert.equal(media.size,1);
+  await c(react,{id,emoji:"❤️"},404);
+  await a(react,{id:post.id,emoji:"❤️"},404);
+  await a(react,{id,emoji:"其他字符"},400);
+  await a(react,{id,emoji:"❤️"});
+  await b(react,{id,emoji:"🌷"});
+  const reactions=(await a(react,{id,emoji:"🥰"})).messages[0].reactions;
+  assert.equal(reactions.length,2);
+  assert.equal(reactions.find(r=>r.author===alice).emoji,"🥰");
+  assert.equal((await a(react,{id,emoji:""})).messages[0].reactions.length,1);
+  const reply=(await b(send,{content:"看到了",replyTo:id,image:picture},201)).messages[0];
+  assert.equal(reply.replyTo,id);
+  assert.equal((await b("state")).dailies.length,1);
+  const pack=await b("privacy/export",{password});
+  assert.equal(pack.messages[0].replyTo,null);
+  assert.equal(pack.messages[0].image,reply.image);
+  assert.equal(pack.reactions[0].emoji,"🌷");
+  assert.ok(!JSON.stringify((await a("privacy/export",{password})).messages).includes("🌷"));
+  await a("reports",{id:reply.id});
+  const report=(await admin("state")).reports[0];
+  assert.equal(report.replyTo,undefined);
+  assert.deepEqual(await admin(report.image.slice(5)),png);
+  await admin(src,null,404);
+  await b("reports",{id});
+  await admin("admin/reports/"+id,{decision:"remove"},200,"PATCH");
+  await b(src,null,404);
+  await b(react,{id,emoji:"❤️"},404);
+  assert.equal((await b("state")).messages.length,1);
+  await admin("admin/restore/"+id,{});
+  const restored=await a("state");
+  assert.equal(restored.messages.find(m=>m.id===id).reactions[0].emoji,"🌷");
+  assert.equal(restored.messages.find(m=>m.id===reply.id).replyTo,id);
+  assert.deepEqual(await b(src),png);
+});
+
+test("新版快照恢复后仍可独立读取图片、引用和表情回应",async t=>{
+  const {a,b,vault,store,alice}=await platform(t);
+  const src=(await a("messages",{content:"周末"},201)).messages[0];
+  const {id}=(await b("messages",{replyTo:src.id,image:picture},201)).messages[0];
+  await a("messages/react",{id,emoji:"👍"});
+  await store.maintenance();
+  const dir=fs.mkdtempSync(path.join(tmpdir(),"xiangyu-chat-"));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true,maxRetries:3}));
+  for (const [name,bytes] of vault) {
+    const dest=path.join(dir,name);
+    fs.mkdirSync(path.dirname(dest),{recursive:true});
+    fs.writeFileSync(dest,bytes);
+  }
+  const target=path.join(dir,"restored.sqlite");
+  const file=path.join(dir,store.one("SELECT id FROM snapshots").id);
+  assert.equal(restoreArchive(file,dir,target).files,1);
+  const restored=openStore(target);
+  try {
+    const reply=restored.state(alice).messages.find(m=>m.id===id);
+    assert.equal(reply.replyTo,src.id);
+    assert.equal(reply.reactions[0].emoji,"👍");
+    assert.equal(restored.picture(restored.member(alice),"photos",id),picture);
+  } finally {restored.close();}
+});
+
 test("语音支持分段读取，拒绝无效的播放区间",async()=>{
   const {serveVoice}=require("./sharing");
   const bytes=Buffer.from([1,2,3,4,5]);
@@ -317,12 +401,16 @@ test("装扮独立同步，背景照片仅本人可读，导出、清理和备�
   assert.equal(restoreArchive(snapshot,dir,target).files,1);
   // v2 contains appearance and receipts. v1 predates both.
   const [header,...rows]=fs.readFileSync(snapshot,"utf8").trimEnd().split("\n").map(line=>JSON.parse(line));
-  assert.equal(header.format,"xiangyu-v3");
-  const v2=[{...header,format:"xiangyu-v2"},...rows].map(row=>JSON.stringify(row)+"\n").join("");
-  const v2file=path.join(dir,"v2-"+require("./database").hash(v2)+".jsonl");
-  fs.writeFileSync(v2file,v2);
-  assert.equal(restoreArchive(v2file,dir,path.join(dir,"v2.sqlite")).files,1);
-  const tables=header.tables.filter(t=>!["message_status","appearance"].includes(t));
+  assert.equal(header.format,"xiangyu-v4");
+  const previous=header.tables.slice(0,header.tables.indexOf("message_links"));
+  for (const version of ["v2","v3"]) {
+    const text=[{...header,tables:previous,format:"xiangyu-"+version},...rows.filter(([t])=>previous.includes(t))]
+      .map(row=>JSON.stringify(row)+"\n").join("");
+    const file=path.join(dir,version+"-"+require("./database").hash(text)+".jsonl");
+    fs.writeFileSync(file,text);
+    assert.equal(restoreArchive(file,dir,path.join(dir,version+".sqlite")).files,1);
+  }
+  const tables=previous.slice(0,previous.indexOf("appearance"));
   const v1=[{...header,tables,format:"xiangyu-v1"},...rows.filter(([table])=>tables.includes(table))]
     .map(row=>JSON.stringify(row)+"\n").join("");
   const v1file=path.join(dir,"old-"+require("./database").hash(v1)+".jsonl");

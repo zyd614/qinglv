@@ -13,7 +13,7 @@ function privacyPage() {
   const percent=100*album.used/album.limit;
   const quota=`<div class="amount-panel"><div class="paper-head"><b>${album.count} 张照片 · ${album.voices} 条语音</b><b>${percent.toFixed(1)}%</b></div>
     ${progress(album.used,album.limit)}<p>${bytes(album.used)} / ${bytes(album.limit)} · 剩余 ${bytes(Math.max(0,album.limit-album.used))}</p></div>
-    <p class="sub">日常照片、每日合拍和语音共用额度，头像与背景单独计算。额度用完不影响阅读或写文字。</p>
+    <p class="sub">日常照片、每日合拍、信箱图片和语音共用额度，头像与背景单独计算。额度用完不影响阅读或写文字。</p>
     ${goPage("album","打开相册","link","images")}`;
   const deleted=recycle.map(r=>lineItem(esc(r.label),`${recycledNames[r.kind]} · ${time(r.expires)} 前可恢复`,
     doBtn("restoreMine","恢复","rotate-ccw","soft",r.id))).join("");
@@ -78,7 +78,7 @@ async function downloadPersonal(data) {
 Object.assign(extraActions,{
   presence:()=>change("appearance","PATCH",{visible:!state.user.appearance.visible}),
   restoreMine:id=>change("privacy/restore","POST",{id}),
-  personalZip:()=>verifyBox("导出我的数据","将在浏览器本地生成未加密的 ZIP，包含个人资料、头像、背景照片、反馈及当前空间中你发布的日常、照片、文字与语音留言、心愿和互动。未到期信件不包含正文。",downloadPersonal),
+  personalZip:()=>verifyBox("导出我的数据","将在浏览器本地生成未加密的 ZIP，包含个人资料、头像、背景照片、反馈及当前空间中你发布的日常、照片、图文与语音留言、表情回应、心愿和互动。未到期信件不包含正文。",downloadPersonal),
   clearPersonal:()=>verifyBox("清理资料","将结束位置分享，清除头像、背景照片、邮箱、生日、心情与历史、收藏、反馈和邀请码，同时退出榜单。保留账号、昵称和双人手记。这项操作不进入回收站。",
     async data=>{await change("privacy/clear","POST",data);toast("资料已清理。");},true),
   closeAccount:()=>{
