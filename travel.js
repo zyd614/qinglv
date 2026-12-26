@@ -78,6 +78,7 @@ function travelCard(t,index) {
       ${t.note?`<p>${esc(t.note)}</p>`:""}
       ${wish?`<p class="trip-wish">${icon("sparkles")}${esc(wish.content)}</p>`:""}
       <div class="trip-links">${doBtn("locateTrip","看这一站","locate-fixed","link",t.id)}
+        ${doBtn("tripBills","账单","wallet","link",t.id)}
         ${doBtn("postcard","制作明信片","mail","link",t.id)}</div>
     </div></article>`;
 }

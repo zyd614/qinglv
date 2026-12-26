@@ -27,7 +27,10 @@ function personalExport(store,user) {
       emoji:r.emoji,entry:mine(m)?m.id:null,messageCreatedAt:m.createdAt
     })));
     result.wishes=data.wishes.filter(mine);
-    result.activities=togetherState(store,data).rows.filter(mine).map(row=>{
+    const activities=togetherState(store,data).rows.filter(mine);
+    const ownTrips=new Set(activities.filter(row=>row.kind==="trip").map(row=>row.id));
+    result.activities=activities.map(row=>{
+      if (row.kind==="expense"&&!ownTrips.has(row.tripId)) delete row.tripId;
       // Do not package another person's reply or a link to their photograph.
       if (row.kind==="kiss") delete row.reply;
       if (["trip","meetnote","couponmemo","letter","photocomment"].includes(row.kind)&&!ownPhotos.has(row.photo)) delete row.photo;

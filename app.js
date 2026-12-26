@@ -300,7 +300,7 @@ function openEditor(title, fields, label, action) {
 $("close").onclick = () => $("modal").close();
 $("modal").onclose = () => {
   const kind=$("modal").dataset.kind;
-  if (!$("modal").open&&["post","album","trip","postcard","calendar"].includes(kind)) {
+  if (!$("modal").open&&["post","album","trip","postcard","calendar","ledger"].includes(kind)) {
     $("fields").replaceChildren();
     $("modal").removeAttribute("data-kind");
     saveAction=null;

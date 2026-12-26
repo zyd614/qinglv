@@ -148,7 +148,7 @@ function renderSection() {
   const crumb=`<div class="crumb">${goPage(parent,pageInfo[parent][0],"link","arrow-left")}</div>`;
   if (tab==="album") return (albumRoute().book?"":crumb)+albumPage();
   if (tab==="trips") return crumb+tripPage();
-  if (tab==="calendar"||tab==="events") return crumb+extraPages[tab]();
+  if (["calendar","events","ledger","goals"].includes(tab)) return crumb+extraPages[tab]();
   if (tab==="dailies") return crumb+dailyPage();
   if (tab==="wishes") return crumb+wishPage();
   if (tab==="messages") return crumb+messagePage();
@@ -161,6 +161,7 @@ setInterval(()=>{
 
 function afterSection() {
   if (tab==="calendar") mountCalendar();
+  if (tab==="ledger"||tab==="goals") mountLedger();
   scheduleLetters();
   syncMusic();
   mountTravel();

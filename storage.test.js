@@ -1282,3 +1282,80 @@ test("纪念日可修改年度提醒，仅创建者能编辑，过时操作被�
   await a(path,{...draft,id,rev},409);
   assert.equal(event(await b("state")).lead,-1);
 });
+
+
+test("双人分摊按分取整，双方均可标记结清，修改金额需重新确认",async t=>{
+  const {a,b,store}=await platform(t);
+  const expense="together/expense",settle="together/settleexpense";
+  const draft={title:"早餐",amount:"10.01",day:"2026-05-20",category:"饮食"};
+  const row=data=>data.together.rows.find(r=>r.kind==="expense");
+  const initial=row(await a(expense,draft));
+  assert.equal(initial.otherShare,0);
+  await b(settle,{id:initial.id,rev:initial.rev,settled:true},400);
+  store.run("UPDATE together_log SET body=? WHERE id=?",JSON.stringify({...draft,amount:1001}),initial.id);
+  const edit={...draft,id:initial.id,rev:0,split:"equal",payer:"partner"};
+  await b(expense,edit,403);
+  await a(expense,{...edit,payer:"unknown"},400);
+  await a(expense,{...edit,split:"custom",otherShare:"10.02"},400);
+  await a(expense,{...edit,split:"custom",otherShare:"1.999"},400);
+  const shared=row(await a(expense,{...edit,otherShare:"10",settled:true}));
+  assert.equal(shared.otherShare,500);
+  assert.equal(shared.payer,"partner");
+  assert.equal(shared.settled,false);
+  const mark={id:initial.id,rev:1,settled:true};
+  assert.equal(row(await b(settle,mark)).settled,true);
+  await b(settle,mark,409);
+  await a(expense,{...edit,rev:1},409);
+  await a("together/remove",{id:edit.id,rev:1},409);
+  assert.equal(row(await a(expense,{...edit,rev:2,note:"豆浆"})).settled,true);
+  const update=row(await a(expense,{...edit,rev:3,split:"custom",otherShare:"6.36"}));
+  assert.equal(update.otherShare,636);
+  assert.equal(update.settled,false);
+  await b(settle,{...mark,rev:4});
+  assert.equal(row(await a(settle,{...mark,rev:5,settled:false})).settled,false);
+  await a("together/remove",{id:edit.id,rev:6});
+  assert.equal(row(await a("privacy/restore",{id:edit.id})).otherShare,636);
+});
+
+test("旅行账单只能关联本空间足迹，预算冲突不覆盖，移除足迹保留消费",async t=>{
+  const {a,b,c,session}=await platform(t),d=session();
+  await d("register",{username:"fourth",password},201);
+  await c("join",{code:(await d("invites",{})).invite.code});
+  const day="2024-05-20";
+  const trip=(await b("together/trip",{title:"泉州",day})).together.rows[0];
+  const draft={title:"回程车票",amount:"91.50",day,category:"交通",tripId:trip.id,split:"equal"};
+  await c("together/expense",draft,404);
+  const bill=(await a("together/expense",draft)).together.rows.find(r=>r.kind==="expense");
+  assert.equal(bill.tripId,trip.id);
+  await c("together/settleexpense",{id:bill.id,rev:bill.rev,settled:true},404);
+  await b("together/expense",{...draft,tripId:bill.id},404);
+  assert.ok(!JSON.stringify((await a("privacy/export",{password})).activities).includes(trip.id));
+  await b("together/remove",{id:trip.id});
+  await a("together/expense",draft,404);
+  const edited=await a("together/expense",{...draft,id:bill.id,rev:1,note:"高铁"});
+  assert.equal(edited.together.rows.find(r=>r.id===bill.id).tripId,trip.id);
+  await b("privacy/restore",{id:trip.id});
+  const budget={month:"2024-05",amount:"500",trip:"100",rev:0};
+  await b("together/budget",{...budget,trip:"500.01"},400);
+  await a("together/budget",budget);
+  await b("together/budget",budget,409);
+  const updated=await b("together/budget",{...budget,rev:1,trip:"300"});
+  assert.deepEqual(updated.together.rows.filter(r=>r.kind==="budget").map(r=>[r.trip,r.rev]),[[30000,2]]);
+});
+
+test("共同存钱目标调整后保留双方记录，存入记录只能由本人撤销",async t=>{
+  const {a,b}=await platform(t);
+  const draft={title:"海边小住",amount:"1000",day:"2099-10-01"};
+  const {id,rev}=(await a("together/goal",draft)).together.rows[0];
+  await a("together/deposit",{id,amount:"500"});
+  const money=await b("together/deposit",{id,amount:"399.99",note:"这周结余"});
+  const deposit=money.together.rows.find(r=>r.note==="这周结余");
+  await a("together/remove",{id:deposit.id},403);
+  const edit={...draft,id,rev,amount:"800"};
+  await b("together/goal",edit,403);
+  const updated=(await a("together/goal",edit)).together.rows;
+  assert.equal(updated.find(r=>r.id===id).amount,80000);
+  assert.equal(updated.filter(r=>r.goal===id).reduce((n,r)=>n+r.amount,0),89999);
+  await a("together/goal",edit,409);
+  await a("together/remove",{id,rev:2},409);
+});

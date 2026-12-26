@@ -492,21 +492,54 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
       if (next==="done"&&r.who==="一起") task("date");
       break;
     }
-    case "expense":
-      put(kind,{title:title(),day:date(b.day),amount:cents(b.amount),
-        category:choice(b.category,["饮食","交通","居家","娱乐","旅行","其他"])});
+    case "expense": {
+      const old=b.id?get(id(),kind):null;
+      if (old) {
+        mine(old);
+        requireValue(b.rev===(old.rev||0),"这笔账已更新，请刷新后再编辑。",409);
+      }
+      const amount=cents(b.amount),payer=choice(b.payer??"author",["author","partner"]);
+      const split=choice(b.split??"none",["none","equal","custom"]);
+      const otherShare=split==="custom"?cents(b.otherShare):split==="equal"?Math.floor(amount/2):0;
+      requireValue(otherShare<=amount,"分摊金额不能超过整笔支出。");
+      const tripId=text(b.tripId,48,true);
+      if (tripId&&tripId!==old?.tripId) get(tripId,"trip");
+      const fields={title:title(),day:date(b.day),category:choice(b.category,["饮食","交通","居家","娱乐","旅行","其他"]),
+        amount,payer,split,otherShare,tripId,note:optional(b.note),rev:(old?.rev||0)+1,
+        settled:!!old?.settled&&payer===old.payer&&amount===old.amount&&otherShare===old.otherShare};
+      if (old) update(old,fields);
+      else put(kind,fields);
       break;
+    }
+    case "settleexpense": {
+      const row=get(id(),"expense");
+      requireValue(row.otherShare>0&&typeof b.settled==="boolean","这笔支出没有可结算的分摊。");
+      requireValue(row.rev===b.rev,"分摊已更新，请刷新后再确认。",409);
+      update(row,{settled:b.settled,rev:row.rev+1});
+      break;
+    }
     case "budget": {
       const month=date(b.month+"-01").slice(0,7);
       const r=one("SELECT id,body FROM together_log WHERE space_id=? AND kind='budget' AND tag=?",space,month);
-      const values={month,amount:cents(b.amount),trip:b.trip?cents(b.trip):0};
+      const rev=r?(JSON.parse(r.body).rev||1):0;
+      if (b.rev!==undefined) requireValue(b.rev===rev,"预算已更新，请刷新后再设置。",409);
+      const values={month,amount:cents(b.amount),trip:b.trip?cents(b.trip):0,rev:rev+1};
+      requireValue(values.trip<=values.amount,"旅行预算不能超过当月总预算。");
       if (r) update(r,values);
       else put(kind,values,month);
       break;
     }
-    case "goal":
-      put(kind,{title:title(),amount:cents(b.amount),day:b.day?date(b.day):""});
+    case "goal": {
+      const old=b.id?get(id(),kind):null;
+      if (old) {
+        mine(old);
+        requireValue(b.rev===(old.rev||0),"目标已更新，请刷新后再编辑。",409);
+      }
+      const fields={title:title(),amount:cents(b.amount),day:b.day?date(b.day):"",rev:(old?.rev||0)+1};
+      if (old) update(old,fields);
+      else put(kind,fields);
       break;
+    }
     case "deposit":
       get(id(),"goal");
       put(kind,{goal:id(),amount:cents(b.amount),note:optional(b.note)});
@@ -633,7 +666,7 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
       const r=get(id());
       choice(r.kind,["plan","event","expense","goal","deposit","trip","song"]);
       mine(r);
-      if (["plan","event"].includes(r.kind)&&b.rev!==undefined)
+      if (["plan","event","expense","goal"].includes(r.kind)&&b.rev!==undefined)
         requireValue(b.rev===(r.rev||0),"内容已更新，请重新确认。",409);
       if (r.kind==="goal") requireValue(!one(`SELECT 1 FROM together_log WHERE space_id=? AND kind='deposit'
         AND json_extract(body,'$.goal')=?`,space,r.id),"请先分别撤销存入记录。",409);
