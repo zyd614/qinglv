@@ -68,6 +68,9 @@ function closeAccount(store,user) {
     run("UPDATE recycle SET payload=? WHERE id=?",JSON.stringify(data),row.id);
   }
   run("DELETE FROM appearance WHERE id=?",user.id);
+  run(`DELETE FROM together_log WHERE kind IN ('songnote','songlike') AND json_extract(body,'$.song') IN
+    (SELECT id FROM together_log WHERE author=? AND kind='song'
+     UNION ALL SELECT id FROM recycle WHERE author=? AND kind='song')`,user.id,user.id);
   for (const table of ["entries","recycle"]) {
     for (const row of all(`SELECT image FROM ${table} WHERE author=? AND image LIKE 'r2:%'`,user.id)) retire(store,row.image);
     run(`DELETE FROM ${table} WHERE author=?`,user.id);
@@ -75,6 +78,9 @@ function closeAccount(store,user) {
   for (const table of ["sessions","staff","visits"]) run(`DELETE FROM ${table} WHERE user_id=?`,user.id);
   run("DELETE FROM reports WHERE reporter=?",user.id);
   run("DELETE FROM heart_log WHERE author=?",user.id);
+  for (const row of all(`SELECT f.image FROM track_files f JOIN together_log t ON t.id=f.id WHERE t.author=?`,user.id))
+    retire(store,row.image);
+  run("DELETE FROM music_rooms WHERE space_id IN (SELECT space_id FROM members WHERE user_id=?)",user.id);
   run("DELETE FROM together_log WHERE author=?",user.id);
   run(`UPDATE together_log SET body=json_set(body,'$.reply','') WHERE kind='kiss'
     AND space_id IN (SELECT space_id FROM members WHERE user_id=?)`,user.id);

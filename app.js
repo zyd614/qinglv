@@ -25,12 +25,16 @@ function toast(message) {
 }
 
 async function api(route, method = "GET", body = {}) {
+  const start=performance.now();
   const response = await fetch("/api/" + route, {
     method, headers: { "Content-Type": "application/json",
       ...(state?.space && { "X-Encounter-Space": state.space.id }),
       ...(state && { "X-Encounter-User": state.user.id || "admin" }) },
     body: method === "GET" ? undefined : JSON.stringify(body),
   });
+  const serverTime=Number(response.headers.get("X-Server-Time"));
+  if (serverTime && (route==="state"||route==="together/listen"))
+    musicClockSkew=serverTime+(performance.now()-start)/2-Date.now();
   const data = await response.json();
   if (!response.ok) {
     if ((response.status === 401 || response.status === 412) && route !== "login" && state) signOut();
@@ -40,6 +44,7 @@ async function api(route, method = "GET", body = {}) {
 }
 
 function signOut() {
+  leaveMusic();
   clearChatDraft();
   stopChannel();
   state = null;
@@ -95,6 +100,7 @@ function avatar(person) {
 }
 
 function render(next) {
+  if (!next.space||state?.space?.id!==next.space.id||state?.user.id!==next.user.id) leaveMusic();
   if (state&&(state.user.id!==next.user.id||state.space?.id!==next.space?.id)) clearChatDraft();
   version++;
   state = next;
@@ -129,7 +135,8 @@ async function refresh() {
   const startingVersion = version;
   if (state?.user.role==="admin") return;
   const result = await api("state");
-  if (startingVersion === version && !$("modal").open && !$("viewer").open && !hasLiveDraft()) {
+  const listening=tab==="songs"&&music.joined&&state?.space?.id===result.space?.id;
+  if (startingVersion === version && (listening||!$("modal").open) && !$("viewer").open && !hasLiveDraft()) {
     if (state && state.user.id !== result.user.id) return location.reload();
     if (JSON.stringify(result) === JSON.stringify(state)) return;
     if (state?.space && result.space?.id===state.space.id && tab==="messages" && $("conversation") &&

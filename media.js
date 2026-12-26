@@ -9,17 +9,20 @@ const sizeSQL=`CASE WHEN image='' THEN 0 WHEN image LIKE 'r2:%' THEN CAST(substr
  WHEN substr(image,-1)='=' THEN 1 ELSE 0 END END`;
 const allImages=`SELECT image FROM entries WHERE image<>'' UNION ALL SELECT image FROM users WHERE image<>''
   UNION ALL SELECT image FROM appearance WHERE image<>''
+  UNION ALL SELECT image FROM track_files
   UNION ALL SELECT image FROM recycle WHERE image<>''`;
 function usage(store,space) {
   const row=store.one(`SELECT coalesce(sum(${sizeSQL}),0) AS used,count(CASE WHEN kind='dailies' OR photo=1 THEN 1 END) AS count,
     count(CASE WHEN kind='messages' AND coalesce(photo,0)=0 THEN 1 END) AS voices
     FROM entries LEFT JOIN message_links ON entries.id=message_links.entry_id WHERE space_id=? AND image<>''`,space);
-  return {...row,limit:store.one("SELECT capacity FROM space_limits WHERE space_id=?",space)?.capacity??DEFAULT_MB*MIB};
+  const tracks=store.one(`SELECT coalesce(sum(${sizeSQL}),0) AS bytes,count(*) AS count FROM track_files WHERE space_id=?`,space);
+  return {...row,used:row.used+tracks.bytes,tracks:tracks.count,
+    limit:store.one("SELECT capacity FROM space_limits WHERE space_id=?",space)?.capacity??DEFAULT_MB*MIB};
 }
 function checkSpace(store,space,bytes) {
   if (!space) fail(403,"请先完成配对。");
   const {used,limit}=usage(store,space);
-  if (used+bytes>limit) fail(413,"照片和语音的共享额度不足。请联系站长调整额度。");
+  if (used+bytes>limit) fail(413,"媒体共享额度不足，请联系站长调整额度。");
 }
 function storageStats(store) {
   const images=store.one(`SELECT count(*) AS amount,coalesce(sum(${sizeSQL}),0) AS bytes,
@@ -29,7 +32,8 @@ function storageStats(store) {
   const spaces=store.all(`SELECT s.id,coalesce(l.capacity,?) AS capacity,coalesce(t.used,0) AS used,
     coalesce(t.n,0) AS count, x.archived FROM spaces s LEFT JOIN space_limits l ON s.id=l.space_id
     LEFT JOIN separations x ON s.id=x.space_id LEFT JOIN
-    (SELECT space_id,count(*) AS n,sum(${sizeSQL}) AS used FROM entries WHERE image<>'' GROUP BY space_id) t
+    (SELECT space_id,count(*) AS n,sum(${sizeSQL}) AS used FROM
+      (SELECT space_id,image FROM entries WHERE image<>'' UNION ALL SELECT space_id,image FROM track_files) GROUP BY space_id) t
     ON s.id=t.space_id ORDER BY used DESC,s.created_at DESC`,DEFAULT_MB*MIB);
   return {images,spaces,defaultMiB:DEFAULT_MB,objects:!!(store.media&&store.vault),
     jobs:store.all("SELECT * FROM storage_jobs"),
@@ -44,10 +48,10 @@ function setQuota(store,id,miB) {
 }
 function unpack(image) {
   if (image.startsWith("r2:")) {
-    const match=/^r2:(\d+):(png|jpeg|webp|webm|mp4|ogg):([a-f0-9-]{36}):([a-f0-9]{64})$/.exec(image);
+    const match=/^r2:(\d+):(png|jpeg|webp|webm|mp4|ogg|mpeg):([a-f0-9-]{36}):([a-f0-9]{64})$/.exec(image);
     if (!match) fail(500,"媒体文件引用异常。");
     const [,size,type,id,digest]=match;
-    const prefix=["webm","mp4","ogg"].includes(type)?"audio/":"image/";
+    const prefix=["webm","mp4","ogg","mpeg"].includes(type)?"audio/":"image/";
     return {size:Number(size),type:prefix+type,key:`media/${id}-${digest}`,digest};
   }
   const split=image.indexOf(",");
@@ -103,7 +107,7 @@ function acceptMedia(store,image) {
 async function migrateImages(store,max=12) {
   if (!store.media||!store.vault) fail(409,"当前没有连接两份对象存储。");
   let moved=0;
-  for (const table of ["users","entries","recycle","appearance"]) {
+  for (const table of ["users","entries","recycle","appearance","track_files"]) {
     const ids=store.all(`SELECT id FROM ${table} WHERE image LIKE 'data:%' LIMIT ?`,max-moved);
     for (const {id} of ids) {
       const before=store.one(`SELECT image FROM ${table} WHERE id=?`,id)?.image;
@@ -122,7 +126,10 @@ async function cleanMedia(store) {
   const now=Date.now();
   store.transaction(()=>{
     store.run("DELETE FROM distance_shares WHERE expires<=?",now);
-    for (const row of store.all("SELECT id,image FROM recycle WHERE expires<=? LIMIT 100",now)) {
+    store.run("DELETE FROM music_rooms WHERE changed<=?",now-DAY);
+    for (const row of store.all("SELECT id,kind,image FROM recycle WHERE expires<=? LIMIT 100",now)) {
+      if (row.kind==="song") store.run(`DELETE FROM together_log WHERE kind IN ('songnote','songlike')
+        AND json_extract(body,'$.song')=?`,row.id);
       retire(store,row.image,now);
       store.run("DELETE FROM recycle WHERE id=?",row.id);
     }

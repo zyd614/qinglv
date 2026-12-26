@@ -1,6 +1,8 @@
 const {randomUUID} = require("node:crypto");
 const {fail} = require("./database");
 const {togetherCatalog:catalog} = require("./catalog");
+const {currentRoom,controlRoom}=require("./listening");
+const {acceptMedia,checkSpace,unpack}=require("./media");
 
 const chinaDay = (now=Date.now()) => new Date(now+28800000).toISOString().slice(0,10);
 const rotation = (day,bank) => (Date.parse(day)/86400000)%bank.length;
@@ -46,7 +48,9 @@ function togetherState(store,data) {
     WHERE space_id=? ORDER BY created DESC,rowid DESC`,space)
     .map(({body,...fields})=>({...fields,...JSON.parse(body)}));
   const quizzes=new Map();
+  const tracks=new Set(store.all("SELECT id FROM track_files WHERE space_id=?",space).map(r=>r.id));
   for (const row of rows) {
+    if (row.kind==="song"&&tracks.has(row.id)) row.track="/api/tracks/"+row.id;
     if (row.kind==="quiz") quizzes.set(row.day,1+(quizzes.get(row.day)||0));
   }
   for (const row of rows) {
@@ -62,11 +66,13 @@ function togetherState(store,data) {
   const growth=store.all(`SELECT task,count(*) AS n FROM heart_log WHERE space_id=? AND task IN ('water','feed','brush','playcat') GROUP BY task`,space);
   const turns=store.all(`SELECT kind FROM game_tables WHERE space_id=? AND json_extract(data,'$.winner')=''
     AND json_extract(data,'$.turn')=?`,space,data.user.id).map(row=>row.kind);
-  return {rows,photos,tasks,turns,...roomBalance(store,space),growth:Object.fromEntries(growth.map(r=>[r.task,r.n])),
+  const songs=new Set([catalog.themeSong.id,...rows.filter(r=>r.kind==="song").map(r=>r.id)]);
+  return {rows:rows.filter(r=>!["songnote","songlike"].includes(r.kind)||songs.has(r.song)),
+    radio:currentRoom(store,space),photos,tasks,turns,...roomBalance(store,space),growth:Object.fromEntries(growth.map(r=>[r.task,r.n])),
     quiz:rotation(day,catalog.quiz),subject:catalog.challenges[rotation(day,catalog.challenges)]};
 }
 
-function togetherAction(store,user,kind,b,{text,dateValue}) {
+function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
   const {one,run}=store;
   const space=user.space_id, me=user.id, now=Date.now(), day=chinaDay(now);
   requireValue(space,"请先完成配对。",403);
@@ -89,9 +95,11 @@ function togetherAction(store,user,kind,b,{text,dateValue}) {
     return {...row,...JSON.parse(row.body)};
   };
   const put=(type,record,tag=null)=>{
+    const key=randomUUID();
     const result=run("INSERT OR IGNORE INTO together_log VALUES(?,?,?,?,?,?,?,?)",
-      randomUUID(),space,me,type,tag,JSON.stringify(record),now,now);
+      key,space,me,type,tag,JSON.stringify(record),now,now);
     requireValue(result.changes,"已记录，请刷新查看。",409);
+    return key;
   };
   const update=(row,fields)=>run("UPDATE together_log SET body=?,updated=? WHERE id=? AND space_id=?",
     JSON.stringify({...JSON.parse(row.body),...fields}),now,row.id,space);
@@ -270,9 +278,28 @@ function togetherAction(store,user,kind,b,{text,dateValue}) {
       break;
     }
     case "song": {
-      const url=text(b.url,500,true);
-      if (url) requireValue(URL.canParse(url) && new URL(url).protocol==="https:","请使用有效的 HTTPS 歌曲链接。");
-      put(kind,{title:title(),artist:text(b.artist,60,true),note:optional(b.note),url});
+      const key=put(kind,{...song,duration:uploaded?b.duration:0});
+      if (uploaded) {
+        checkSpace(store,space,unpack(uploaded).size);
+        acceptMedia(store,uploaded);
+        run("INSERT INTO track_files VALUES(?,?,?)",key,space,uploaded);
+      }
+      break;
+    }
+    case "listen":
+      controlRoom(store,user,b);
+      break;
+    case "songlike": case "songnote": {
+      const song=id();
+      if (song!==catalog.themeSong.id) get(song,"song");
+      const tag=song+":"+me;
+      const row=one("SELECT id,body FROM together_log WHERE space_id=? AND kind=? AND tag=?",space,kind,tag);
+      if (kind==="songlike") requireValue(typeof b.liked==="boolean");
+      const content=kind==="songnote"?text(b.content,240,true):"";
+      if (kind==="songlike"?!b.liked:!content) {
+        if (row) run("DELETE FROM together_log WHERE id=?",row.id);
+      } else if (row) update(row,{content});
+      else put(kind,{song,content},tag);
       break;
     }
     case "hundred": {

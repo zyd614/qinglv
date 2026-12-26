@@ -22,7 +22,9 @@ function stashEntry(store,id) {
 function stashMoment(store,space,id) {
   const moment=store.one("SELECT * FROM together_log WHERE space_id=? AND id=?",space,id);
   if (!moment) fail(404,"记录不存在。");
-  stash(store,moment,{moment});
+  const file=moment.kind==="song"&&store.one("SELECT image FROM track_files WHERE id=? AND space_id=?",id,space);
+  stash(store,moment,{moment},file?.image||"");
+  if (file) store.run("DELETE FROM music_rooms WHERE space_id=? AND song=?",space,id);
 }
 function listRecycle(store,user) {
   if (!user.space_id) return [];
@@ -60,6 +62,10 @@ function restore(store,user,id) {
       if (row.kind==="deposit" && !store.one(`SELECT 1 FROM together_log WHERE id=? AND space_id=? AND kind='goal'`,
         JSON.parse(data.moment.body).goal,row.space_id)) fail(409,"请先恢复存钱目标。");
       insertRow(store,"together_log",data.moment);
+      if (row.kind==="song"&&row.image) {
+        checkSpace(store,row.space_id,unpack(row.image).size);
+        store.run("INSERT INTO track_files VALUES(?,?,?)",id,row.space_id,row.image);
+      }
     }
     store.run("DELETE FROM recycle WHERE id=?",row.id);
   });

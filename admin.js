@@ -441,8 +441,8 @@ function onAdminClick(button,event) {
   if (op==="export") return exportUsers();
   if (op==="setQuota") {
     const row=state.storage.spaces.find(s=>s.id===key);
-    return openEditor("调整媒体额度",`<p class="sub">当前已用 ${bytes(row.used)}。额度降低到已用量以下时，暂停新增照片和语音，已有文件保留。</p>
-      ${inputBox("miB","照片和语音总额度（MiB）","number",row.capacity/1048576,'required min="1" max="102400" step="1"')}`,
+    return openEditor("调整媒体额度",`<p class="sub">当前已用 ${bytes(row.used)}。额度降低到已用量以下时，暂停新增照片、语音和音乐，已有文件保留。</p>
+      ${inputBox("miB","共享媒体总额度（MiB）","number",row.capacity/1048576,'required min="1" max="102400" step="1"')}`,
       "保存额度",data=>updateOffice("quota/"+key,"PATCH",{miB:Number(data.miB)}));
   }
   if (["role","editNotice","editQuestion","manage","reply"].includes(op)) return officeEditor(op,key);

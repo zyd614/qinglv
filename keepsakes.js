@@ -8,13 +8,6 @@ function lettersPage() {
       (r.content?`<details><summary>拆开信笺</summary><p class="letter-body">${esc(r.content)}</p></details>`:
       `<div class="ribbon">${icon("lock-keyhole")}还有 ${daysFrom(r.day)} 天</div>`),"","postmark")).join("")||blank("等你寄出第一封信。","mail")}</div></div>`;
 }
-function songPage() {
-  const songs=rowsOf("song");
-  return `<div class="stack">${panel("两个人的旋律",`<p class="sub">${songs.length} 首歌 · 点歌名旁的链接到音乐平台收听</p>`,addBtn("song","推荐歌曲"))}
-    <div class="duo-grid">${songs.map(r=>`<article class="paper stack">${lineItem(esc(r.title),esc(r.artist||"未知歌手"),
-    (r.url?`<a href="${esc(r.url)}" class="link" target="_blank" rel="noopener noreferrer" aria-label="去音乐平台收听">${icon("external-link")}</a>`:"")+removeBtn(r),`<span class="vinyl">${icon("music")}</span>`)}
-    <p>${esc(r.note)}</p><small>${byline(r)}</small></article>`).join("")||blank("把第一首想起对方的歌放进来。","music")}</div></div>`;
-}
 function tripPage() {
   const trips=rowsOf("trip").sort((a,b)=>b.day.localeCompare(a.day));
   const cities=[...new Set(trips.map(r=>r.title))];
@@ -130,15 +123,13 @@ async function savePhotoCard(day) {
   link.href=canvas.toDataURL();
   link.click();
 }
-Object.assign(extraPages,{letters:lettersPage,songs:songPage,trips:tripPage,year:summaryPage,review:summaryPage,
+Object.assign(extraPages,{letters:lettersPage,trips:tripPage,year:summaryPage,review:summaryPage,
   book:bookPage,milestone:milestonesPage,memories:()=>`<div class="stack">${panel(dayLabel(todayKey())+" · 往年今日",
   pastToday().map(r=>`<h3>${stampDay(r.createdAt).slice(0,4)} 年</h3>`+postCard(r)).join("")||
   blank("往年这一天还没有日常，今天的记录会在未来重逢。","history"),action("post","写日常","plus"))}</div>`});
 Object.assign(extraActions,{
   letter:()=>newRecord("letter","寄往未来",inputBox("title","信封上的标题（双方可见）")+
     dateBox(addDays(todayKey(),30),`min="${addDays(todayKey(),1)}" required`)+noteBox("信件正文","content",2000,"required")),
-  song:()=>newRecord("song","推荐一首歌",inputBox("title","歌名")+inputBox("artist","歌手","text","","maxlength=60")+
-    inputBox("url","音乐平台链接（可选，仅 HTTPS）","url","","maxlength=500")+noteBox("推荐理由")),
   trip:()=>newRecord("trip","记录一次旅行",inputBox("title","城市")+dateBox(todayKey(),`max="${todayKey()}" required`)+
     selectBox("photo","关联相册里的照片",[["","暂不关联"],...photos().map(r=>[r.id,`${stampDay(r.createdAt)} · ${state.profiles[r.author].name} · ${r.content.slice(0,32)||"照片"}`])])+noteBox("旅行回忆")),
   city:value=>{viewOptions.city=viewOptions.city===value?"":value;renderBook();},

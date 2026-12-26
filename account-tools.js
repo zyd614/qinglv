@@ -11,13 +11,13 @@ function personalControls() {
 function privacyPage() {
   const {album,recycle}=state.privacy;
   const percent=100*album.used/album.limit;
-  const quota=`<div class="amount-panel"><div class="paper-head"><b>${album.count} 张照片 · ${album.voices} 条语音</b><b>${percent.toFixed(1)}%</b></div>
+  const quota=`<div class="amount-panel"><div class="paper-head"><b>${album.count} 张照片 · ${album.voices} 条语音 · ${album.tracks} 首歌</b><b>${percent.toFixed(1)}%</b></div>
     ${progress(album.used,album.limit)}<p>${bytes(album.used)} / ${bytes(album.limit)} · 剩余 ${bytes(Math.max(0,album.limit-album.used))}</p></div>
-    <p class="sub">日常照片、每日合拍、信箱图片和语音共用额度，头像与背景单独计算。额度用完不影响阅读或写文字。</p>
+    <p class="sub">日常照片、每日合拍、信箱图片、语音和音乐共用额度，头像与背景单独计算。额度用完不影响阅读或写文字。</p>
     ${goPage("album","打开相册","link","images")}`;
   const deleted=recycle.map(r=>lineItem(esc(r.label),`${recycledNames[r.kind]} · ${time(r.expires)} 前可恢复`,
     doBtn("restoreMine","恢复","rotate-ccw","soft",r.id))).join("");
-  return `<div class="duo-grid"><section class="stack">${panel("照片与语音",quota)}
+  return `<div class="duo-grid"><section class="stack">${panel("共享媒体容量",quota)}
     ${panel("位置分享",`<p class="sub">${state.distance.mine?"本次大致位置已提交，随时可结束分享。":"没有分享你的位置。"}</p>`+goPage("distance","管理位置分享","link","map-pinned"))}
     ${panel("在线状态",`<p class="sub">开启后，对方可以看到你正在使用相遇。打开信箱并看到新留言时，会发送已读回执。</p>`+
       doBtn("presence",state.user.appearance.visible?"隐藏我的在线状态":"显示我的在线状态",state.user.appearance.visible?"eye-off":"eye","outline"))}
@@ -52,17 +52,19 @@ async function downloadPersonal(data) {
     entry.push(bytes,true);
     if (error) throw error;
   };
-  const media=[pack.profile,pack.profile.appearance,...pack.album,...pack.messages].filter(row=>row?.image||row?.voice);
+  const media=[pack.profile,pack.profile.appearance,...pack.album,...pack.messages,...pack.activities.filter(r=>r.track)]
+    .filter(row=>row?.image||row?.voice||row?.track);
   const headers={"X-Encounter-User":me};
   if (pack.space) headers["X-Encounter-Space"]=pack.space.id;
   for (const [i,row] of media.entries()) {
     if (!$("modal").open) return;
     $("save").textContent=`正在整理文件 ${i+1} / ${media.length}`;
-    const key=row.voice?"voice":"image";
+    const key=row.track?"track":row.voice?"voice":"image";
     const response=await fetch(row[key],{headers});
-    const ext=response.headers.get("content-type")?.match(/^(?:image|audio)\/(png|jpeg|webp|mp4|webm|ogg)/)?.[1];
+    const ext=response.headers.get("content-type")?.match(/^(?:image|audio)\/(png|jpeg|webp|mp4|webm|ogg|mpeg)/)?.[1];
     if (!response.ok||!ext) throw new Error("有文件未能读取，请重新导出。");
-    row[key]=`${key==="voice"?"voices":"images"}/${row===pack.profile.appearance?"background":row.id}.${ext}`;
+    const folder={track:"music",voice:"voices",image:"images"}[key];
+    row[key]=`${folder}/${row===pack.profile.appearance?"background":row.id}.${ext==="mpeg"?"mp3":ext}`;
     add(row[key],new Uint8Array(await response.arrayBuffer()));
   }
   add("my-data.json",fflate.strToU8(JSON.stringify(pack,null,2)));
@@ -78,7 +80,7 @@ async function downloadPersonal(data) {
 Object.assign(extraActions,{
   presence:()=>change("appearance","PATCH",{visible:!state.user.appearance.visible}),
   restoreMine:id=>change("privacy/restore","POST",{id}),
-  personalZip:()=>verifyBox("导出我的数据","将在浏览器本地生成未加密的 ZIP，包含个人资料、头像、背景照片、反馈及当前空间中你发布的日常、照片、图文与语音留言、表情回应、心愿和互动。未到期信件不包含正文。",downloadPersonal),
+  personalZip:()=>verifyBox("导出我的数据","将在浏览器本地生成未加密的 ZIP，包含个人资料、头像、背景照片、反馈及当前空间中你发布的日常、照片、图文与语音留言、上传的音乐、表情回应、心愿和互动。未到期信件不包含正文。",downloadPersonal),
   clearPersonal:()=>verifyBox("清理资料","将结束位置分享，清除头像、背景照片、邮箱、生日、心情与历史、收藏、反馈和邀请码，同时退出榜单。保留账号、昵称和双人手记。这项操作不进入回收站。",
     async data=>{await change("privacy/clear","POST",data);toast("资料已清理。");},true),
   closeAccount:()=>{
@@ -97,7 +99,7 @@ function storagePanel() {
     return `<div class="ops-detail">${title}${labelStatus(label,entry?.error?"red":entry?.succeeded?"green":"gray")}</div>`+
       (entry?.error?`<p class="ops-hint">${esc(entry.error)}</p>`:"");
   };
-  const cards=[["数据库",bytes(s.bytes)],["照片、语音、背景和头像",bytes(s.images.bytes)],["已存入 R2",s.images.objects+" 个"],
+  const cards=[["数据库",bytes(s.bytes)],["照片、语音、音乐、背景和头像",bytes(s.images.bytes)],["已存入 R2",s.images.objects+" 个"],
     [cloud?"等待迁移":"本地媒体",s.images.inline+" 个"],["待清理文件",s.pending+" 个"]];
   const summary=cards.map(([k,v])=>`<div class="ops-detail">${k}<b>${v}</b></div>`).join("");
   const jobs=jobStatus("daily","每日备份")+jobStatus("clean","过期清理")+
@@ -117,7 +119,7 @@ function storagePanel() {
       labelStatus(s.objects?"R2 双份存储":cloud?"R2 未连接":"本地 SQLite",cloud&&!s.objects?"red":"blue"))}
     ${opsBox("维护任务",jobs+`<p class="ops-hint">${cloud?"按北京时间每日 03:15 备份，失败后逐小时重试。恢复书签和独立云备份分开保存。":"服务器运行时每日备份至 backups 目录。请另存副本到安全位置。"}</p>`,
     s.objects?opsBtn("archiveNow","立即云备份","database-backup"):"")}</div>
-    ${opsBox("照片和语音额度",`<p class="ops-hint">新空间默认 ${s.defaultMiB} MiB，按文件字节数计量。调低额度不会删除现有文件。</p>${quotas||adminBlank("还没有配对空间")}`)}
+    ${opsBox("共享媒体额度",`<p class="ops-hint">新空间默认 ${s.defaultMiB} MiB，按文件字节数计量。调低额度不会删除现有文件。</p>${quotas||adminBlank("还没有配对空间")}`)}
     ${opsBox("审核回收站",`<p class="ops-hint">保留 7 天。恢复将使原空间重新看到该条记录，未通过审核的违规内容请勿恢复。</p>${trash||adminBlank("暂无记录")}`)}
     ${opsBox("备份与恢复书签",`<p class="ops-hint">自动备份保留 30 天。展开记录可复制文件名或书签。整库恢复需先在独立环境校验。</p>`+(backups||adminBlank("还没有备份记录")))}`;
 }

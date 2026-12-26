@@ -2,6 +2,8 @@ import { DurableObject } from "cloudflare:workers";
 import storeModule from "./database.js";
 import apiModule from "./api.js";
 import archives from "./archives.js";
+import sharing from "./sharing.js";
+import catalog from "./catalog.js";
 
 function cloudMail(env) {
   if (!env.RESEND_API_KEY || !env.MAIL_FROM) return null;
@@ -62,8 +64,19 @@ export default {
   async scheduled(_event,env) {
     await env.JOURNAL.getByName("platform").maintain();
   },
-  fetch(request, env) {
-    if (!new URL(request.url).pathname.startsWith("/api/")) return new Response("Not found", { status: 404 });
+  async fetch(request, env) {
+    const path=new URL(request.url).pathname;
+    if (path===catalog.togetherCatalog.themeSong.track) {
+      // Supply byte ranges even when the static asset service returns a whole file.
+      const range=request.headers.get("Range");
+      if (!range||request.method!=="GET") return env.ASSETS.fetch(request);
+      const asset=await env.ASSETS.fetch(request.url);
+      if (asset.status!==200) return asset;
+      const headers=new Headers({"Content-Type":"audio/mpeg","Cross-Origin-Resource-Policy":"same-origin",
+        "X-Content-Type-Options":"nosniff","Cache-Control":"no-cache"});
+      return sharing.serveVoice(new Uint8Array(await asset.arrayBuffer()),headers,range);
+    }
+    if (!path.startsWith("/api/")) return new Response("Not found", { status: 404 });
     return env.JOURNAL.getByName("platform").fetch(request);
   },
 };

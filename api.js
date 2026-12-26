@@ -11,6 +11,7 @@ const {privateStatus,personalExport,clearPersonal,closeAccount}=require("./priva
 const {liveUpdates,markRead}=require("./live");
 const {voiceValue,serveVoice,shareStatus,shareAction}=require("./sharing");
 const {togetherCatalog}=require("./catalog");
+const {validateTrack,songFields}=require("./listening");
 
 const { Buffer } = require("node:buffer");
 
@@ -258,7 +259,7 @@ function createApi(store, config, sendMail, waitUntil) {
     }
     if (entering) throttle(ip + route, route === "/api/register" ? 12 : 40);
     if (!entering && route !== "/api/logout" && !auth.current(req)) fail(401, "请先登录。");
-    const payload = await bodyOf(req, ["/api/messages","/api/dailies", "/api/profile","/api/appearance","/api/admin/settings"].includes(route) ?
+    const payload = await bodyOf(req, ["/api/messages","/api/dailies","/api/together/song","/api/profile","/api/appearance","/api/admin/settings"].includes(route) ?
       6 * 1024 * 1024 : route==="/api/game/sketch" ? 128*1024 : 16384);
     const settings=ops.settings();
     if (route==="/api/register" && (!settings.registration || settings.maintenance)) fail(403,"暂未开放注册。");
@@ -300,16 +301,19 @@ function createApi(store, config, sendMail, waitUntil) {
       if (!latest || latest.id!==user.id || latest.space_id!==user.space_id || latest.tier!==user.tier ||
           latest.admin!==user.admin) fail(412,"会话或配对已变更，请重新登录。");
     }
-    const media = route.match(/^\/api\/(avatars|photos|backgrounds|voices)\/([a-f0-9-]+)$/);
+    const media = route.match(/^\/api\/(avatars|photos|backgrounds|voices|tracks)\/([a-f0-9-]+)$/);
     if (method === "GET" && media) {
       const staffReport=user.tier && ["photos","voices"].includes(media[1]) && store.one("SELECT 1 FROM reports WHERE entry_id=?",media[2]);
-      const authorized=()=>store.picture(staffReport ? {admin:true} : user, media[1], media[2]);
+      const authorized=()=>media[1]==="tracks"?
+        user.space_id&&store.one("SELECT image FROM track_files WHERE id=? AND space_id=?",media[2],user.space_id)?.image:
+        store.picture(staffReport ? {admin:true} : user, media[1], media[2]);
       const image=authorized();
+      if (!image) fail(404,"找不到这份媒体文件。");
       const file=await readMedia(store,image);
       recheck();
       if (authorized()!==image) fail(404,"媒体文件已更新。");
       res.set("Content-Type",file.type);
-      if (media[1]==="voices") return serveVoice(file.bytes,res,req.headers.range);
+      if (media[1]==="voices"||media[1]==="tracks") return serveVoice(file.bytes,res,req.headers.range);
       return new Response(file.bytes,{headers:res});
     }
 
@@ -395,7 +399,16 @@ function createApi(store, config, sendMail, waitUntil) {
         }
       } else if (/^\/api\/together\/[a-z]+$/.test(route) && route!=="/api/together/mood" && method==="POST") {
         throttle(route+user.id,route.endsWith("/kiss")?10:60);
-        store.transaction(()=>togetherAction(store,user,route.split("/").pop(),payload,{text,dateValue}));
+        const song=route==="/api/together/song"?songFields(payload,text):null;
+        if (song&&payload.audio!==undefined) {
+          if (!user.space_id) fail(403,"请先完成配对。");
+          throttle("upload:"+user.id,20);
+          const raw=validateTrack(payload);
+          checkSpace(store,user.space_id,unpack(raw).size);
+          uploaded=await stageMedia(store,raw);
+          recheck();
+        }
+        store.transaction(()=>togetherAction(store,user,route.split("/").pop(),payload,{text,dateValue,uploaded,song}));
       } else if (["/api/separation","/api/ranking","/api/tickets"].includes(route) && method==="POST") {
         throttle(route+user.id,10);
         ops.memberAction(user,route,payload);
@@ -429,6 +442,7 @@ function createApi(store, config, sendMail, waitUntil) {
       data.together=togetherState(store,data);
       data.distance=shareStatus(store,{id:user.id,space_id:data.space.id});
     }
+    res.set("X-Server-Time",String(Date.now()));
     return json(res, status, data);
   }
 

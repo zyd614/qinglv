@@ -100,6 +100,8 @@ function partnerNews() {
 }
 function ourUpdates() {
   const list=[];
+  const room=state.together.radio;
+  if (room.actor!==state.user.id&&roomIsPlaying()) list.push(["songs",`${partner().name} 发起了同听，点这里加入`]);
   const replies=rowsOf("meet").filter(needsDateReply);
   if (replies.length) list.push(["dates",`有 ${replies.length} 张约会票等你答复`]);
   else if (rowsOf("meet").some(t=>t.status==="accepted"&&t.slot.start<=Date.now()))
@@ -138,6 +140,7 @@ setInterval(()=>{
 },60000);
 
 function afterSection() {
+  syncMusic();
   if (tab==="distance") showDistance();
   if (arcadeKinds.includes(tab)) mountGame();
   const count=ourUpdates().length;

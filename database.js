@@ -124,6 +124,15 @@ function createStore({ exec, one, all, run, transaction, close }) {
       UNIQUE(space_id,kind,tag), FOREIGN KEY(space_id,author) REFERENCES members(space_id,user_id)
     ) STRICT;
     CREATE INDEX IF NOT EXISTS together_recent ON together_log(space_id,created DESC);
+    CREATE TABLE IF NOT EXISTS track_files (
+      id TEXT PRIMARY KEY REFERENCES together_log(id) ON DELETE CASCADE,
+      space_id TEXT NOT NULL REFERENCES spaces(id), image TEXT NOT NULL
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS track_space ON track_files(space_id);
+    CREATE TABLE IF NOT EXISTS music_rooms (
+      space_id TEXT PRIMARY KEY REFERENCES spaces(id), song TEXT NOT NULL, rev INTEGER NOT NULL,
+      playing INTEGER NOT NULL, position REAL NOT NULL, changed INTEGER NOT NULL, actor TEXT NOT NULL
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS heart_log (
       space_id TEXT NOT NULL, author TEXT NOT NULL, day TEXT NOT NULL, task TEXT NOT NULL, value INTEGER NOT NULL,
       PRIMARY KEY(space_id,author,day,task), FOREIGN KEY(space_id,author) REFERENCES members(space_id,user_id)

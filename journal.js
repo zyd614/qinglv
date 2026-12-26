@@ -129,6 +129,8 @@ function homePage() {
       ${promptCard()}${moodCard()}${partnerNews()}
       <section class="paper more-together">
         ${goPage("dates","双人约会票","link","tickets")}
+        ${goPage("songs","音乐空间","link","disc-3")}
+        ${goPage("album","双人相册","link","images")}
         ${goPage("calendar","共享日历","link","calendar-days")}
         ${goPage("gifts","惊喜礼盒","link","gift")}
         ${goPage("distance","两地之间","link","map-pinned")}

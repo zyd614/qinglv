@@ -50,7 +50,7 @@ function openStore(filename) {
         const copy=new DatabaseSync(file);
         const output=path.join(folder,name);
         try {
-          copy.exec("PRAGMA secure_delete=ON; DELETE FROM distance_shares;");
+          copy.exec("PRAGMA secure_delete=ON; DELETE FROM distance_shares; DELETE FROM music_rooms;");
           fs.closeSync(fs.openSync(output,"wx",0o600));
           try {copy.prepare("VACUUM INTO ?").run(output);}
           catch (err) {fs.unlinkSync(output);throw err;}

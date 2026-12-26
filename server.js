@@ -6,6 +6,7 @@ const { fail } = require("./database");
 const { assets, pages, htmlFor } = require("./assets");
 const { createApi } = require("./api");
 const { maintenance } = require("./archives");
+const { serveVoice } = require("./sharing");
 
 function smtp(config) {
   const transport = config.SMTP_HOST && config.SMTP_USER && config.SMTP_PASS
@@ -46,6 +47,11 @@ function createServer(config = process.env) {
       const asset = assets.get(route) || (pages.has(page) && assets.get("/"));
       if (!asset || !["GET","HEAD"].includes(req.method)) fail(404, "页面不存在。");
       const data = await fs.promises.readFile(path.join(__dirname, asset[0]));
+      if (asset[1]==="audio/mpeg") {
+        const result=serveVoice(data,new Headers({"Content-Type":asset[1]}),req.headers.range);
+        res.writeHead(result.status,Object.fromEntries(result.headers));
+        return res.end(req.method==="HEAD"?undefined:Buffer.from(await result.arrayBuffer()));
+      }
       res.writeHead(200, { "Content-Type": asset[1] + "; charset=utf-8" });
       res.end(asset[0]==="index.html"?htmlFor(page,data.toString()):data);
     } catch (error) {

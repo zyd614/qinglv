@@ -401,10 +401,11 @@ test("装扮独立同步，背景照片仅本人可读，导出、清理和备�
   assert.equal(restoreArchive(snapshot,dir,target).files,1);
   // v2 contains appearance and receipts. v1 predates both.
   const [header,...rows]=fs.readFileSync(snapshot,"utf8").trimEnd().split("\n").map(line=>JSON.parse(line));
-  assert.equal(header.format,"xiangyu-v4");
+  assert.equal(header.format,"xiangyu-v5");
   const previous=header.tables.slice(0,header.tables.indexOf("message_links"));
-  for (const version of ["v2","v3"]) {
-    const text=[{...header,tables:previous,format:"xiangyu-"+version},...rows.filter(([t])=>previous.includes(t))]
+  for (const version of ["v2","v3","v4"]) {
+    const schema=version==="v4"?header.tables.slice(0,header.tables.indexOf("track_files")):previous;
+    const text=[{...header,tables:schema,format:"xiangyu-"+version},...rows.filter(([t])=>schema.includes(t))]
       .map(row=>JSON.stringify(row)+"\n").join("");
     const file=path.join(dir,version+"-"+require("./database").hash(text)+".jsonl");
     fs.writeFileSync(file,text);
@@ -609,4 +610,123 @@ test("个人导出排除对方和待揭晓内容，清理需验密，解绑后�
   assert.equal(store.one("SELECT count(*) AS n FROM entries").n,1);
   assert.equal((await admin("state")).users.some(r=>r.id===alice),false);
   assert.deepEqual(store.all("PRAGMA foreign_key_check"),[]);
+});
+
+function songUpload() {
+  const bytes=fs.readFileSync(path.join(__dirname,"seaside-letter.mp3"));
+  return {title:"两个人的歌",audio:"data:audio/mpeg;base64,"+bytes.toString("base64"),duration:36.5,permission:true};
+}
+test("同听仅限本空间的音频，校验进度、版本和权限，暂停与点歌不会互相覆盖",async t=>{
+  const {a,b,c,session,admin,space,store}=await platform(t);
+  const d=session();
+  await d("register",{username:"fourth",password},201);
+  await c("join",{code:(await d("invites",{})).invite.code});
+  const route="together/listen";
+  const play={song:"seaside",position:3.5,playing:true,rev:0};
+  const link=(await a("together/song",{title:"外部分享",url:"https://example.org/"})).together.rows[0];
+  await a(route,{...play,song:link.id},404);
+  await a(route,{...play,position:-1},400);
+  await a(route,{...play,position:36.5},400);
+  await a(route,{...play,playing:1},400);
+  const initial=(await a(route,play)).together.radio;
+  assert.equal(initial.playing,1);
+  assert.equal(initial.position,3.5);
+  assert.deepEqual((await b("state")).together.radio,initial);
+  await b(route,play,409);
+  const paused=(await b(route,{...play,rev:initial.rev,position:15,playing:false})).together.radio;
+  assert.equal(paused.playing,0);
+  assert.equal(paused.position,15);
+  assert.ok(paused.rev>initial.rev);
+  const song=(await a("together/song",songUpload())).together.rows[0];
+  await b(route,{...play,rev:paused.rev,song:song.id});
+  assert.equal((await c("state")).together.radio.rev,0);
+  await c(route,{...play,song:song.id},404);
+  await c("together/songnote",{id:song.id,content:"拒绝跨空间留言"},404);
+  await c("together/songlike",{id:song.id,liked:true},404);
+  await c(song.track.slice(5),null,404);
+  await admin(song.track.slice(5),null,404);
+  store.run("UPDATE music_rooms SET changed=? WHERE space_id=?",Date.now()-DAY-1,space);
+  assert.equal((await a("state")).together.radio.rev,0);
+  await cleanMedia(store);
+  assert.equal(store.one("SELECT count(*) AS n FROM music_rooms").n,0);
+});
+
+test("音乐上传检查文件和共享额度，个人导出只含自己的上传与留言，回收及还原保留权限",async t=>{
+  const {a,b,c,media,vault,store,space}=await platform(t);
+  const upload=songUpload(),route="together/song";
+  await c(route,upload,403);
+  await a(route,{...upload,permission:false},400);
+  await a(route,{...upload,audio:picture},400);
+  await a(route,{...upload,audio:"data:audio/mpeg;base64,"+png.toString("base64")},400);
+  await a(route,{...upload,duration:3601},400);
+  await a(route,{...upload,duration:30},400);
+  await a(route,{...upload,url:"http://example.org"},400);
+  await a(route,{...upload,audio:"data:audio/mpeg;base64,"+Buffer.alloc(4194305).toString("base64")},413);
+  assert.equal(media.size,0);
+  require("./media").setQuota(store,space,1);
+  const song=(await a(route,upload)).together.rows[0];
+  const id=song.id,link=song.track.slice(5);
+  const bytes=unpack(upload.audio).bytes;
+  assert.equal(usage(store,space).tracks,1);
+  assert.equal(usage(store,space).used,bytes.length);
+  await b(route,upload,413);
+  assert.equal(media.size,1);
+  assert.equal(vault.size,1);
+  assert.deepEqual(await b(link),bytes);
+  await a("together/songlike",{id,liked:true});
+  await a("together/songlike",{id,liked:true});
+  await b("together/songlike",{id,liked:true});
+  await b("together/songnote",{id,content:"旧留言"});
+  await b("together/songnote",{id,content:"新留言"});
+  const pack=await a("privacy/export",{password});
+  assert.equal(pack.activities.filter(r=>r.kind==="songlike").length,1);
+  assert.equal(pack.activities.find(r=>r.kind==="song").track,song.track);
+  assert.ok(!JSON.stringify(pack).includes("新留言"));
+  assert.ok(!JSON.stringify(await b("privacy/export",{password})).includes(song.track));
+  await a("together/listen",{song:id,position:5,playing:true,rev:0});
+  await b("together/remove",{id},403);
+  const removed=await a("together/remove",{id});
+  assert.equal(removed.together.radio.rev,0);
+  assert.equal(removed.together.rows.length,0);
+  assert.equal(usage(store,space).used,0);
+  await b(link,null,404);
+  await b("privacy/restore",{id},403);
+  const data=await a("privacy/restore",{id});
+  assert.deepEqual(await b(link),bytes);
+  assert.deepEqual(data.together.rows.filter(r=>r.kind==="songnote").map(r=>r.content),["新留言"]);
+  assert.equal(data.together.rows.filter(r=>r.kind==="songlike").length,2);
+  await a("together/songlike",{id,liked:false});
+  await b("together/songnote",{id,content:""});
+  const rows=(await b("state")).together.rows;
+  assert.equal(rows.filter(r=>r.kind==="songlike").length,1);
+  assert.ok(!rows.some(r=>r.kind==="songnote"));
+  await a("together/remove",{id});
+  store.run("UPDATE recycle SET expires=0 WHERE id=?",id);
+  await cleanMedia(store);
+  assert.equal(media.size,0);
+  assert.equal(store.one("SELECT count(*) AS n FROM together_log").n,0);
+});
+
+test("云快照能恢复私有歌曲和留言，临时同听进度不会被恢复",async t=>{
+  const {a,b,store,vault}=await platform(t);
+  const upload=songUpload();
+  const {id}=(await a("together/song",upload)).together.rows[0];
+  await b("together/songnote",{id,content:"海风"});
+  await a("together/listen",{song:id,position:3,playing:true,rev:0});
+  await store.maintenance();
+  const dir=fs.mkdtempSync(path.join(tmpdir(),"xiangyu-song-"));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true,maxRetries:3}));
+  for (const [key,bytes] of vault) {
+    fs.mkdirSync(path.dirname(path.join(dir,key)),{recursive:true});
+    fs.writeFileSync(path.join(dir,key),bytes);
+  }
+  const file=path.join(dir,store.one("SELECT id FROM snapshots").id);
+  const target=path.join(dir,"restored.sqlite");
+  assert.equal(restoreArchive(file,dir,target).files,1);
+  const db=openStore(target);
+  try {
+    assert.ok(db.one("SELECT image FROM track_files WHERE id=?",id).image===upload.audio);
+    assert.equal(db.one("SELECT count(*) AS n FROM music_rooms").n,0);
+    assert.equal(db.one("SELECT count(*) AS n FROM together_log WHERE kind='songnote'").n,1);
+  } finally {db.close();}
 });
