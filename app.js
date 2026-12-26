@@ -9,8 +9,6 @@ const genders = ["女", "男", "保密"];
 const colors = { rose: "樱粉", ocean: "雾蓝", sage: "薄荷", lilac: "紫藤", sunset: "晚霞" };
 const textures = { paper: "柔雾", lines: "细线", blush: "渐变",grid:"方格",dots:"点阵" };
 const moods = { "想你": "heart", "开心": "sun", "平静": "cloud", "抱抱": "hand-heart" };
-let state = null;
-let tab = currentPage();
 let signingUp = false;
 let toastTimer;
 let version = 0;

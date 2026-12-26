@@ -1,5 +1,8 @@
 "use strict";
 const pageInfo=togetherCatalog.pages;
+// Timers and visibility handlers in later scripts can fire before app.js finishes loading.
+let state=null;
+let tab=currentPage();
 const extraPages={}, extraActions={};
 const viewOptions={};
 const esc=value=>escapeText(value);
