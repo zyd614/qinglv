@@ -20,6 +20,7 @@ function currentPage() {
 }
 function routeTo(target,historyMove=false) {
   if (!Object.hasOwn(pageInfo,target)) target="home";
+  if (target!==tab&&(target==="letters"||tab==="letters")) resetPostView();
   if (tab==="dates"&&target!=="dates") {
     delete viewOptions.dateId;
     delete viewOptions.dateHistory;
@@ -83,7 +84,7 @@ function incoming() {
 }
 function partnerNews() {
   const labels={
-    quiz:["quiz","参加了默契挑战"],letter:["letters","寄出一封未来信"],kiss:["kiss","发来一份想念"],
+    quiz:["quiz","参加了默契挑战"],letter:["letters","寄出了一封信"],kiss:["kiss","发来一份想念"],
     goal:["goals","建立了存钱目标"],plan:["calendar","添加了日程"],item:["room","给小屋添了新装饰"],
     song:["songs","分享了一首歌"],trip:["trips","点亮了一座城市"],hundred:["hundred","完成了一件小事"],
     coupon:["coupons","送来一张兑换券"],event:["events","记下了纪念日"]
@@ -100,6 +101,8 @@ function partnerNews() {
 }
 function ourUpdates() {
   const list=[];
+  const mail=rowsOf("letter").filter(waitingToOpen);
+  if (mail.length) list.push(["letters",`有 ${mail.length} 封信等你拆开`]);
   const room=state.together.radio;
   if (room.actor!==state.user.id&&roomIsPlaying()) list.push(["songs",`${partner().name} 发起了同听，点这里加入`]);
   const replies=rowsOf("meet").filter(needsDateReply);
@@ -112,7 +115,6 @@ function ourUpdates() {
   const kisses=incoming();
   if (kisses.length) list.push(["kiss",`${partner().name} 给你留了 ${kisses.length} 份想念`]);
   for (const r of rowsOf("coupon").filter(r=>r.status==="pending"&&isMe(r))) list.push(["coupons","等待兑现 · "+r.title]);
-  for (const r of rowsOf("letter").filter(r=>!isMe(r)&&r.day===todayKey())) list.push(["letters","今天可以拆信了 · "+r.title]);
   if ([100,520,1314].includes(daysTogether())) list.push(["milestone","今天相伴 "+daysTogether()+" 天，打开纪念页"]);
   for (const r of upcoming().filter(r=>r.diff>=0&&r.diff<=r.lead)) list.push([r.type==="event"?"events":r.type==="meet"?"dates":"calendar",r.label]);
   for (const kind of state.together.turns) {
@@ -140,6 +142,7 @@ setInterval(()=>{
 },60000);
 
 function afterSection() {
+  scheduleLetters();
   syncMusic();
   mountTravel();
   if (tab==="distance") showDistance();

@@ -1,13 +1,4 @@
 "use strict";
-function lettersPage() {
-  const letters=rowsOf("letter").sort((a,b)=>a.day.localeCompare(b.day));
-  return `<div class="stack"><section class="paper hub-cover">
-    <div><h2>写给未来的我们</h2><p>到约定那天的北京时间零点，两个人都能拆开。寄出后无法提前阅读或修改。</p>
-    ${addBtn("letter","写一封信")}</div><img src="/letters.svg" alt=""></section>
-    <div class="duo-grid">${letters.map(r=>panel(esc(r.title),`<p class="sub">${byline(r)} 寄出 · ${r.day} 开启</p>`+
-      (r.content?`<details><summary>拆开信笺</summary><p class="letter-body">${esc(r.content)}</p></details>`:
-      `<div class="ribbon">${icon("lock-keyhole")}还有 ${daysFrom(r.day)} 天</div>`),"","postmark")).join("")||blank("等你寄出第一封信。","mail")}</div></div>`;
-}
 function pastToday() {
   return state.dailies.filter(r=>{
     const key=stampDay(r.createdAt);
@@ -105,13 +96,11 @@ async function savePhotoCard(day) {
   link.href=canvas.toDataURL();
   link.click();
 }
-Object.assign(extraPages,{letters:lettersPage,year:summaryPage,review:summaryPage,
+Object.assign(extraPages,{year:summaryPage,review:summaryPage,
   book:bookPage,milestone:milestonesPage,memories:()=>`<div class="stack">${panel(dayLabel(todayKey())+" · 往年今日",
   pastToday().map(r=>`<h3>${stampDay(r.createdAt).slice(0,4)} 年</h3>`+postCard(r)).join("")||
   blank("往年这一天还没有日常，今天的记录会在未来重逢。","history"),action("post","写日常","plus"))}</div>`});
 Object.assign(extraActions,{
-  letter:()=>newRecord("letter","寄往未来",inputBox("title","信封上的标题（双方可见）")+
-    dateBox(addDays(todayKey(),30),`min="${addDays(todayKey(),1)}" required`)+noteBox("信件正文","content",2000,"required")),
   yearJump:v=>{viewOptions.year=Math.min(9999,Math.max(1900,Number(viewOptions.year||todayKey().slice(0,4))+(+v)));renderBook();},
   step:v=>{viewOptions.step=+v;renderBook();},
   print:printPages,savePhoto:savePhotoCard

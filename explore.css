@@ -113,9 +113,7 @@
 .news-row:hover,.news-row svg {color:var(--accent);}
 .news-row span {flex:1;}
 .news-row small {font-size:12px;}
-.letter-body,.book-leaf p {white-space:pre-wrap;line-height:2.1;}
-.letter-body {margin-top:15px;}
-.postmark summary {cursor:pointer;color:var(--accent);}
+.book-leaf p {white-space:pre-wrap;line-height:2.1;}
 .celebration strong {font:500 1.4em Georgia,serif;color:var(--accent);}
 .recap-cover {padding:40px;}
 .recap-cover h1 {margin:12px 0;}

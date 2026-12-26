@@ -18,6 +18,8 @@ const assets = new Map([
   ["/cities.js",["cities.js","text/javascript"]],
   ["/travel.js",["travel.js","text/javascript"]],
   ["/travel.css",["travel.css","text/css"]],
+  ["/postoffice.js",["postoffice.js","text/javascript"]],
+  ["/postoffice.css",["postoffice.css","text/css"]],
   ["/seaside-letter.mp3",["seaside-letter.mp3","audio/mpeg"]],
   ["/seaside.svg",["seaside.svg","image/svg+xml"]],
   ["/voice.js",["voice.js","text/javascript"]],

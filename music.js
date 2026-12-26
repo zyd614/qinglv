@@ -3,7 +3,6 @@
 // The player lives outside the page markup so live updates never restart it.
 const roomAudio=new Audio();
 const music={id:"",joined:false,pending:false,favorites:false,source:"",dragging:false,request:0};
-let musicClockSkew=0;
 const songList=()=>[togetherCatalog.themeSong,...rowsOf("song")];
 const findSong=id=>id===togetherCatalog.themeSong.id?togetherCatalog.themeSong:
   state.together.rows.find(r=>r.kind==="song"&&r.id===id);
@@ -11,7 +10,7 @@ const selectedSong=()=>findSong(music.joined?state.together.radio.song:music.id)
 const trackTime=n=>`${Math.floor(n/60)}:${pad(Math.floor(n%60))}`;
 function musicPosition() {
   const room=state.together.radio;
-  const elapsed=room.playing?Math.max(0,Date.now()+musicClockSkew-room.changed)/1000:0;
+  const elapsed=room.playing?Math.max(0,Date.now()+serverClockSkew-room.changed)/1000:0;
   return Math.min(findSong(room.song)?.duration||0,room.position+elapsed);
 }
 function roomIsPlaying() {

@@ -12,7 +12,7 @@ const togetherCatalog = {
     album:["相册","images","record","把喜欢的照片收在一起"],
     messages:["信箱","mail","record","图文、语音、引用回复和每日问答"],
     yearbook:["年度回忆册","book-heart","record","一月一页，珍藏这一年"],
-    letters:["时光邮局","mailbox","record","寄到未来某一天"],
+    letters:["时光邮局","mailbox","record","写给此刻的你，也写给未来的我们"],
     trips:["旅行足迹","map-pinned","record","把走过的城市连成地图，把回忆做成明信片"],
     songs:["音乐空间","disc-3","record","两个人的歌单，隔着距离一起听"],
     memories:["那年今日","history","record","再读往年这一天的手记"],
@@ -47,6 +47,7 @@ const togetherCatalog = {
     inbox:["消息与提醒","bell","mine","站内通知、反馈和邮件设置"],
     pairing:["配对管理","heart-handshake","mine","查看当前配对和解绑进度"]
   },
+  stationery:{peach:["春日花信","flower-2"],ocean:["海边来信","waves"],pine:["山野手记","trees"],night:["星夜密语","moon-star"]},
   themeSong:{id:"seaside",title:"海风来信",artist:"相遇 · 原创试听曲",duration:36.5,
     track:"/seaside-letter.mp3",note:"当钢琴和吉他遇见，就像我们在海边的车站碰面。"},
   reactions:["❤️","🥰","😂","🥹","🤗","👍","😘","🌷"],

@@ -800,3 +800,99 @@ test("记录足迹与完成旅行心愿在同一事务中进行，其他空间�
   const pack=await a("privacy/export",{password});
   assert.ok(!JSON.stringify(pack).includes(draft.note));
 });
+
+test("时光邮局按北京时间的分钟投递，提前拆信、回信、珍藏均被拒绝，拆信时间只写入一次",async t=>{
+  const {a,b}=await platform(t);
+  const base=Date.now();
+  const at=(Math.floor(base/60000)+2)*60000;
+  const [day,time]=new Date(at+8*3600000).toISOString().slice(0,16).split("T");
+  const photo=(await b("dailies",{image:picture},201)).dailies[0].id;
+  const post={title:"只在拆开后出现",content:"藏在信里的话",delivery:"later",day,time,paper:"night",blind:true,photo};
+  const letter=data=>data.together.rows.find(r=>r.kind==="letter");
+  for (const bad of [{time:"24:00"},{time:"12:90"},{time:"12:00:05"},{paper:"unknown"},
+    {delivery:"invalid"},{day:"1999-02-28"},{day:"2023-02-29"},{content:""},{content:"文".repeat(2001)}])
+    await a("together/letter",{...post,...bad},400);
+  const sent=letter(await a("together/letter",post));
+  const sealed=row=>{
+    for (const key of ["title","content","photo"]) assert.equal(Object.hasOwn(row,key),false);
+  };
+  assert.equal(sent.arriveAt,at);
+  assert.equal(sent.ready,false);
+  sealed(sent);
+  const {id}=sent;
+  const open="together/openletter",star="together/letterstar";
+  await a(open,{id},403);
+  await b(open,{id},409);
+  await b(star,{id,starred:true},409);
+  await a(star,{id,starred:true},409);
+  const answer={title:"收到",content:"山高水长",paper:"pine",delivery:"now",replyTo:id};
+  await b("together/letter",answer,409);
+  const tomorrow=await a("privacy/export",{password});
+  sealed(tomorrow.activities.find(r=>r.id===id));
+  let now=at-1;
+  t.mock.method(Date,"now",()=>now);
+  sealed(letter(await b("state")));
+  await b(open,{id},409);
+  now=at;
+  const onTime=letter(await b("state"));
+  assert.equal(onTime.ready,true);
+  sealed(onTime);
+  await a("together/recallletter",{id},409);
+  assert.equal(letter(await a("state")).content,post.content);
+  await b("together/letter",answer,409);
+  const read=letter(await b(open,{id}));
+  assert.equal(read.opened,at);
+  assert.equal(read.photo,photo);
+  assert.equal(read.content,post.content);
+  assert.equal(read.title,post.title);
+  now+=1500;
+  assert.equal(letter(await b(open,{id})).opened,at);
+  assert.equal(letter(await a("state")).opened,at);
+  await a("together/letter",answer,403);
+  const reply=letter(await b("together/letter",answer));
+  assert.equal(reply.replyTo,id);
+  assert.equal(reply.ready,true);
+  const delivered=letter(await a("state"));
+  assert.equal(delivered.title,answer.title);
+  assert.equal(delivered.content,undefined);
+  assert.equal(letter(await a(open,{id:reply.id})).content,answer.content);
+  const mine=JSON.stringify(await a("privacy/export",{password}));
+  assert.ok(mine.includes(post.content)&&!mine.includes(photo)&&!mine.includes(answer.content));
+  const other=JSON.stringify(await b("privacy/export",{password}));
+  assert.ok(!other.includes(post.content)&&!other.includes(id));
+});
+
+test("时光邮局只允许本人撤回未送达信，跨空间的附件、原信、拆信和收藏操作被拒绝",async t=>{
+  const {a,b,c,session,admin}=await platform(t);
+  const d=session();
+  await d("register",{username:"fourth",password},201);
+  await c("join",{code:(await d("invites",{})).invite.code});
+  const photo=(await c("dailies",{image:picture},201)).dailies[0].id;
+  const post={title:"冬天",content:"雪落下的时候",paper:"ocean",delivery:"later",day:"2098-01-01",time:"00:01"};
+  const first=data=>data.together.rows[0];
+  const route="together/letter",recall="together/recallletter",open="together/openletter",star="together/letterstar";
+  await a(route,{...post,photo},400);
+  const id=first(await a(route,post)).id;
+  await b(recall,{id},403);
+  await c(recall,{id},404);
+  await a(recall,{id});
+  assert.equal(first(await b("state")),undefined);
+  await b(open,{id},404);
+  const now=first(await a(route,{...post,delivery:"now"}));
+  await a(recall,{id:now.id},409);
+  await c(open,{id:now.id},404);
+  await c(star,{id:now.id,starred:true},404);
+  await c(route,{...post,replyTo:now.id},404);
+  assert.equal(first(await c("state")),undefined);
+  await b(open,{id:now.id});
+  for (const starred of [true,true,false,true]) {
+    const data=await b(star,{id:now.id,starred});
+    assert.equal(first(data).starred,starred);
+    assert.equal(data.together.rows.length,1);
+    assert.equal(first(await a("state")).starred,false);
+  }
+  assert.ok(!JSON.stringify(await admin("state")).includes(post.content));
+  await b("privacy/clear",{password,confirm:"清理资料"});
+  assert.equal(first(await b("state")).starred,false);
+  assert.equal(first(await b("state")).content,post.content);
+});

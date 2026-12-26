@@ -29,7 +29,11 @@ function personalExport(store,user) {
     result.activities=togetherState(store,data).rows.filter(mine).map(row=>{
       // Do not package another person's reply or a link to their photograph.
       if (row.kind==="kiss") delete row.reply;
-      if (["trip","meetnote"].includes(row.kind)&&!result.album.some(photo=>photo.id===row.photo)) delete row.photo;
+      if (["trip","meetnote","letter"].includes(row.kind)&&!result.album.some(photo=>photo.id===row.photo)) delete row.photo;
+      if (row.kind==="letter") {
+        delete row.replyTo;
+        delete row.opened;
+      }
       if (row.kind==="trip"&&!result.wishes.some(w=>w.id===row.wish)) delete row.wish;
       if (row.kind==="meet") {
         for (const field of ["offer","slot"]) if (row[field]?.by!==user.id) delete row[field];
@@ -56,7 +60,7 @@ function clearPersonal(store,user) {
     run("UPDATE recycle SET payload=? WHERE id=?",JSON.stringify(data),row.id);
   }
   run("UPDATE users SET email='',mood='',birthday='',image='',avatar='♡' WHERE id=?",user.id);
-  run("DELETE FROM together_log WHERE kind='mood' AND author=?",user.id);
+  run("DELETE FROM together_log WHERE kind IN ('mood','letterstar') AND author=?",user.id);
 }
 function closeAccount(store,user) {
   if (user.space_id) fail(409,"请先完成双人空间的解绑，再注销账号。");
@@ -69,6 +73,8 @@ function closeAccount(store,user) {
     run("UPDATE recycle SET payload=? WHERE id=?",JSON.stringify(data),row.id);
   }
   run("DELETE FROM appearance WHERE id=?",user.id);
+  run(`DELETE FROM together_log WHERE kind='letterstar' AND json_extract(body,'$.letter') IN
+    (SELECT id FROM together_log WHERE kind='letter' AND author=?)`,user.id);
   run(`DELETE FROM together_log WHERE kind IN ('songnote','songlike') AND json_extract(body,'$.song') IN
     (SELECT id FROM together_log WHERE author=? AND kind='song'
      UNION ALL SELECT id FROM recycle WHERE author=? AND kind='song')`,user.id,user.id);

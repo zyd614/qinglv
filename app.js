@@ -16,6 +16,7 @@ let toastTimer;
 let version = 0;
 let previewURL;
 let saveAction;
+let serverClockSkew=0;
 
 function toast(message) {
   clearTimeout(toastTimer);
@@ -33,8 +34,8 @@ async function api(route, method = "GET", body = {}) {
     body: method === "GET" ? undefined : JSON.stringify(body),
   });
   const serverTime=Number(response.headers.get("X-Server-Time"));
-  if (serverTime && (route==="state"||route==="together/listen"))
-    musicClockSkew=serverTime+(performance.now()-start)/2-Date.now();
+  if (serverTime && ["state","together/listen","together/letter","together/openletter"].includes(route))
+    serverClockSkew=serverTime+(performance.now()-start)/2-Date.now();
   const data = await response.json();
   if (!response.ok) {
     if ((response.status === 401 || response.status === 412) && route !== "login" && state) signOut();
@@ -44,6 +45,7 @@ async function api(route, method = "GET", body = {}) {
 }
 
 function signOut() {
+  clearPostOffice();
   leaveMusic();
   clearChatDraft();
   stopChannel();
@@ -100,7 +102,10 @@ function avatar(person) {
 }
 
 function render(next) {
-  if (!next.space||state?.space?.id!==next.space.id||state?.user.id!==next.user.id) leaveMusic();
+  if (!next.space||state?.space?.id!==next.space.id||state?.user.id!==next.user.id) {
+    clearPostOffice();
+    leaveMusic();
+  }
   if (state&&(state.user.id!==next.user.id||state.space?.id!==next.space?.id)) clearChatDraft();
   version++;
   state = next;
@@ -280,6 +285,12 @@ function openEditor(title, fields, label, action) {
 
 $("close").onclick = () => $("modal").close();
 $("modal").onclose = () => {
+  if (!$("modal").open&&$("modal").dataset.kind==="post") {
+    $("fields").replaceChildren();
+    $("modal").removeAttribute("data-kind");
+    saveAction=null;
+    if (tab==="letters"&&state?.space) renderBook();
+  }
   if (previewURL) URL.revokeObjectURL(previewURL);
   previewURL = null;
 };

@@ -56,12 +56,16 @@ function dateGrid(grouped,mood=false) {
 }
 function calendarPage(mood=false) {
   const year=+viewMonth().slice(0,4), selection=viewOptions[tab+"Day"];
+  const deliveries=rowsOf("letter").map(r=>({type:"timepost",id:r.id,title:r.title||"神秘来信",
+    day:r.day,time:postTime(r.arriveAt).slice(-5),who:"时光邮局"}));
   const rows=mood ? rowsOf("mood").filter(r=>r.mood) :
-    [...occasions().map(r=>({...r,day:r.annual?anniversaryIn(r.day,year):r.day})),...plans()];
+    [...occasions().map(r=>({...r,day:r.annual?anniversaryIn(r.day,year):r.day})),...plans(),...deliveries];
   const monthRows=rows.filter(r=>r.day.startsWith(viewMonth())).sort((a,b)=>a.day.localeCompare(b.day)||(a.time||"").localeCompare(b.time||""));
   const filtered=monthRows.filter(r=>!selection||r.day===selection);
   const clear=selection?doBtn("pickDay","整月","x","link"):"";
   const details=filtered.map(r=>{
+    if (r.type==="timepost") return lineItem(esc(r.title),`${r.day.slice(5)} ${r.time} · 时光邮局`,
+      doBtn("locatePost","看信封","mail","link",r.id));
     if (mood) return lineItem(nameOf(r.author)+" · "+r.mood,r.day.slice(5),isMe(r)?"":doBtn("care","关心一下","heart","link",r.id),avatar(state.profiles[r.author]));
     const buttons=r.type==="meet"?doBtn("openDate","看票","ticket","link",r.id):r.type?goPage(r.type==="event"?"events":"wishes","查看"):(
       (r.done?"<small>已完成</small>":isMe(r)||r.who==="一起"?doBtn("finish","完成","check","link",r.id):"")+removeBtn(r));
@@ -71,7 +75,9 @@ function calendarPage(mood=false) {
     ${panel(monthJump(),dateGrid(Object.groupBy(monthRows,r=>r.day),mood),mood?"":addBtn("plan","日程"),"cal-panel")}
     ${mood?moodCard():""}</div>
     <aside class="stack">${panel(selection?dayLabel(selection):mood?"本月心情":"当月安排",details||blank(mood?"当天还没有记下心情。":"这段时间还没有安排。","calendar-days"),clear)}
-    ${mood?goPage("kiss","给对方发一份想念","soft","heart"):doBtn("inviteDay","发起双人约会","tickets","primary",selection||"")+goPage("events","管理纪念日和提醒","soft","calendar-heart")}</aside></div>`;
+    ${mood?goPage("kiss","给对方发一份想念","soft","heart"):doBtn("inviteDay","发起双人约会","tickets","primary",selection||"")+
+      (selection&&selection>todayKey()?doBtn("letterDay","寄信到这一天","mail-plus","soft",selection):"")+
+      goPage("events","管理纪念日和提醒","soft","calendar-heart")}</aside></div>`;
 }
 function eventPage() {
   return `<div class="duo-grid">${panel("接下来的纪念日",upcoming().filter(r=>r.type==="event").map(r=>

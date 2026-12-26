@@ -42,19 +42,34 @@ function roomBalance(store,space) {
   return {earned,balance:earned-costs};
 }
 
+const letterArrival=row=>row.arriveAt??Date.parse(row.day+"T00:00:00+08:00");
+
 function togetherState(store,data) {
   const space=data.space.id, day=data.prompt.day;
   const rows=store.all(`SELECT id,author,kind,body,created,updated FROM together_log
     WHERE space_id=? ORDER BY created DESC,rowid DESC`,space)
     .map(({body,...fields})=>({...fields,...JSON.parse(body)}));
   const quizzes=new Map();
+  const now=Date.now(),favorites=new Set();
   const tracks=new Set(store.all("SELECT id FROM track_files WHERE space_id=?",space).map(r=>r.id));
   for (const row of rows) {
+    if (row.kind==="letterstar"&&row.author===data.user.id) favorites.add(row.letter);
     if (row.kind==="song"&&tracks.has(row.id)) row.track="/api/tracks/"+row.id;
     if (row.kind==="quiz") quizzes.set(row.day,1+(quizzes.get(row.day)||0));
   }
   for (const row of rows) {
-    if (row.kind==="letter" && row.day>day) delete row.content;
+    if (row.kind==="letter") {
+      // Original date-only records remain readable from midnight, including past deliveries.
+      const legacy=row.arriveAt===undefined;
+      row.arriveAt=letterArrival(row);
+      row.ready=row.arriveAt<=now;
+      row.starred=favorites.has(row.id);
+      if (!row.ready||(!legacy&&!row.opened&&row.author!==data.user.id)) {
+        delete row.content;
+        delete row.photo;
+        if (row.blind) delete row.title;
+      }
+    }
     if (row.kind==="gift" && !row.opened && row.author!==data.user.id) {
       delete row.content;
       delete row.title;
@@ -67,7 +82,7 @@ function togetherState(store,data) {
   const turns=store.all(`SELECT kind FROM game_tables WHERE space_id=? AND json_extract(data,'$.winner')=''
     AND json_extract(data,'$.turn')=?`,space,data.user.id).map(row=>row.kind);
   const songs=new Set([catalog.themeSong.id,...rows.filter(r=>r.kind==="song").map(r=>r.id)]);
-  return {rows:rows.filter(r=>!["songnote","songlike"].includes(r.kind)||songs.has(r.song)),
+  return {rows:rows.filter(r=>r.kind!=="letterstar"&&(!["songnote","songlike"].includes(r.kind)||songs.has(r.song))),
     radio:currentRoom(store,space),photos,tasks,turns,...roomBalance(store,space),growth:Object.fromEntries(growth.map(r=>[r.task,r.n])),
     quiz:rotation(day,catalog.quiz),subject:catalog.challenges[rotation(day,catalog.challenges)]};
 }
@@ -123,9 +138,53 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
       break;
     }
     case "letter": {
-      const target=date(b.day);
-      requireValue(target>day,"请选择明天或之后的日期。");
-      put(kind,{title:title(),content:text(b.content,2000),day:target});
+      const fields={title:title(),content:text(b.content,2000)};
+      if (b.delivery===undefined) {
+        const target=date(b.day);
+        requireValue(target>day,"请选择明天或之后的日期。");
+        put(kind,{...fields,day:target});
+        break;
+      }
+      const immediate=choice(b.delivery,["now","later"])==="now";
+      const target=immediate?day:date(b.day);
+      if (!immediate) requireValue(typeof b.time==="string"&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(b.time),"请选择有效的投递时间。");
+      const arriveAt=immediate?now:Date.parse(`${target}T${b.time}:00+08:00`);
+      requireValue(immediate||arriveAt>now,"投递时间已过，请调整时间或选择立即寄出。");
+      const photo=text(b.photo,48,true),replyTo=text(b.replyTo,48,true);
+      if (photo) requireValue(one("SELECT 1 FROM entries WHERE id=? AND space_id=? AND kind='dailies' AND image<>''",photo,space),
+        "请选择当前相册中的照片。");
+      if (replyTo) {
+        const original=get(replyTo,kind);
+        requireValue(original.author!==me,"只能回复对方的信。",403);
+        requireValue(letterArrival(original)<=now&&original.opened,"拆信后才能回信。",409);
+      }
+      put(kind,{...fields,day:target,arriveAt,photo,replyTo,blind:b.blind===true,
+        paper:choice(b.paper,Object.keys(catalog.stationery)),opened:0});
+      break;
+    }
+    case "openletter": {
+      const row=get(id(),"letter");
+      requireValue(row.author!==me,"只有收信人可以拆信。",403);
+      requireValue(letterArrival(row)<=now,"还没到投递时间。",409);
+      if (!row.opened) update(row,{opened:now});
+      break;
+    }
+    case "recallletter": {
+      const row=get(id(),"letter");
+      mine(row);
+      requireValue(letterArrival(row)>now&&!row.opened,"已送达的信无法撤回。",409);
+      run("DELETE FROM together_log WHERE space_id=? AND id=?",space,row.id);
+      break;
+    }
+    case "letterstar": {
+      const row=get(id(),"letter");
+      requireValue(letterArrival(row)<=now&&(row.author===me||row.opened),"读信后才能珍藏。",409);
+      const tag=row.id+":"+me;
+      requireValue(typeof b.starred==="boolean");
+      if (b.starred) {
+        if (!one("SELECT 1 FROM together_log WHERE kind=? AND space_id=? AND tag=?",kind,space,tag))
+          put(kind,{letter:row.id},tag);
+      } else run("DELETE FROM together_log WHERE kind=? AND space_id=? AND tag=?",kind,space,tag);
       break;
     }
     case "gift": {
