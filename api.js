@@ -99,6 +99,7 @@ function updateAppearance(store,user,body,uploaded) {
     retire(store,old?.image);
   }
   updateProfile(store,user,{theme:body.theme,background:body.background});
+  if (!visible) store.run("DELETE FROM together_log WHERE kind='availability' AND author=?",user.id);
   store.run(`INSERT INTO appearance(id,font,decor,image,visible,revision) VALUES(?,?,?,?,?,?)
     ON CONFLICT(id) DO UPDATE SET font=excluded.font,decor=excluded.decor,image=excluded.image,
     visible=excluded.visible,revision=excluded.revision`,
@@ -390,7 +391,10 @@ function createApi(store, config, sendMail, waitUntil) {
         live.changed(user.space_id);
       } else if (isAppearance) {
         store.transaction(()=>updateAppearance(store,user,payload,uploaded));
-        if (payload.visible===false) live.hide(user);
+        if (payload.visible===false) {
+          live.hide(user);
+          live.changed(user.space_id);
+        }
       } else if (route==="/api/privacy/restore" && method==="POST") {
         restore(store,user,text(payload.id,40));
       } else if (method==="POST" && /^\/api\/privacy\/(export|clear|close)$/.test(route)) {

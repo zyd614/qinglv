@@ -3,6 +3,7 @@ const {fail} = require("./database");
 const {togetherCatalog:catalog} = require("./catalog");
 const calendarRules=require("./schedule");
 const {bumpWish}=require("./wish-details");
+const companion=require("./companion-rules");
 const {currentRoom,controlRoom}=require("./listening");
 const {acceptMedia,checkSpace,unpack}=require("./media");
 
@@ -64,6 +65,7 @@ function togetherState(store,data) {
     if (row.author===data.user.id&&quizKey(row)) answered.add(quizKey(row));
   }
   for (const row of rows) {
+    if (row.kind==="focus") row.status=companion.phase(row,now);
     if (row.kind==="trip") {
       // Older trips stored just the cover. Hide moderated photos without changing the stored itinerary.
       row.photos=(row.photos||[row.photo]).filter(id=>albumPhotos.has(id));
@@ -103,7 +105,8 @@ function togetherState(store,data) {
   const turns=store.all(`SELECT kind FROM game_tables WHERE space_id=? AND json_extract(data,'$.winner')=''
     AND json_extract(data,'$.turn')=?`,space,data.user.id).map(row=>row.kind);
   const songs=new Set([catalog.themeSong.id,...rows.filter(r=>r.kind==="song").map(r=>r.id)]);
-  return {rows:rows.filter(r=>r.kind!=="letterstar"&&(r.kind!=="photocomment"||albumPhotos.has(r.photo))&&
+  return {rows:rows.filter(r=>r.kind!=="letterstar"&&(r.kind!=="availability"||r.expires>now)&&
+      (r.kind!=="photocomment"||albumPhotos.has(r.photo))&&
       (!["songnote","songlike"].includes(r.kind)||songs.has(r.song))),
     radio:currentRoom(store,space),photos,tasks,turns,...roomBalance(store,space),growth:Object.fromEntries(growth.map(r=>[r.task,r.n])),
     quiz:rotation(day,catalog.quiz),subject:catalog.challenges[rotation(day,catalog.challenges)]};
@@ -169,8 +172,65 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
       else put(kind,{day,mood:b.mood},tag);
       break;
     }
+    case "checkin":
+    case "goodnight": {
+      current();
+      const note=text(b.note,kind==="checkin"?80:180,kind==="checkin");
+      if (!b.id) {
+        put(kind,{day,note,rev:1},me+day);
+      } else {
+        const old=get(id(),kind);
+        mine(old);
+        requireValue(old.day===day&&old.rev===b.rev,"内容已更新或已跨天，请刷新后查看。",409);
+        update(old,{note,rev:old.rev+1});
+      }
+      break;
+    }
+    case "availability": {
+      const old=one("SELECT id,body FROM together_log WHERE space_id=? AND kind='availability' AND tag=?",space,me);
+      const revision=old?JSON.parse(old.body):null;
+      requireValue((revision?.expires>now?revision.token:"")===b.token,"状态已更新，请刷新后重试。",409);
+      if (b.signal==="") {
+        if (old) run("DELETE FROM together_log WHERE space_id=? AND id=?",space,old.id);
+        break;
+      }
+      requireValue(one("SELECT visible FROM appearance WHERE id=?",me)?.visible!==0,"请先开启在线状态。",403);
+      const fields={signal:choice(b.signal,companion.signals),expires:now+7200000,token:randomUUID()};
+      if (old) update(old,fields);
+      else put(kind,fields,me);
+      break;
+    }
+    case "focus": {
+      if (b.action==="invite") {
+        const pending=one(`SELECT 1 FROM together_log WHERE space_id=? AND kind='focus' AND
+          ((json_extract(body,'$.status')='waiting' AND json_extract(body,'$.expires')>?) OR
+          (json_extract(body,'$.status')='active' AND json_extract(body,'$.ends')>?)) LIMIT 1`,space,now,now);
+        requireValue(!pending,"已经有一份邀请或正在进行的陪伴。",409);
+        put(kind,{activity:choice(b.activity,companion.activities),minutes:choice(b.minutes,companion.lengths),
+          status:"waiting",expires:now+600000,rev:1});
+        break;
+      }
+      const row=get(id(),kind),phase=companion.phase(row,now);
+      requireValue(row.rev===b.rev,"陪伴状态已更新，请刷新查看。",409);
+      if (b.action==="end") {
+        requireValue(phase==="active","这次陪伴已经结束或尚未开始。",409);
+        update(row,{status:"ended",ends:now,rev:row.rev+1});
+        break;
+      }
+      requireValue(phase==="waiting","邀请已处理或过期。",409);
+      if (b.action==="cancel") {
+        mine(row);
+        update(row,{status:"cancelled",rev:row.rev+1});
+      } else {
+        requireValue(row.author!==me,"请让对方答复邀请。",403);
+        choice(b.action,["accept","decline"]);
+        const result=b.action==="accept"?{status:"active",started:now,ends:now+row.minutes*60000}:{status:"declined"};
+        update(row,{...result,rev:row.rev+1});
+      }
+      break;
+    }
     case "kiss":
-      put(kind,{message:optional(b.message)||"想你了",reply:""});
+      put(kind,b.effect==="star"?{effect:"star",message:"给你摘了一颗星星",reply:""}:{message:optional(b.message)||"想你了",reply:""});
       task(kind);
       break;
     case "hug": {

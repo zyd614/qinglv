@@ -91,6 +91,7 @@ function maintenance(store) {
     if (mode==="archive" && status("archive")?.attempted>now-60000) fail(429,"请在一分钟后再试。");
     busy=true;
     try {
+      store.run("DELETE FROM together_log WHERE kind='availability' AND json_extract(body,'$.expires')<=?",now);
       if (mode==="migrate") return await record("migrate",()=>migrateImages(store));
       if (mode==="archive") return await record("archive",()=>archive(store));
       const errors=[];

@@ -26,6 +26,7 @@ function routeTo(target,historyMove=false) {
   if (target!==tab&&(target==="letters"||tab==="letters")) resetPostView();
   if (target!==tab&&tab==="quiz") resetQuiz();
   if (target!==tab&&tab==="calendar") resetCalendar();
+  if (target!==tab&&tab==="companion") resetCompanion();
   if (target==="album"||tab==="album") {
     resetAlbum();
     if (target!=="dailies"&&tab!=="dailies") resetDailyFilters();
@@ -91,6 +92,7 @@ function partnerNews() {
     quiz:["quiz","参加了默契挑战"],challenge:["quiz","给你出了一道专属题"],
     dateidea:["datebox","给约会盲盒添了新点子"],ideavote:["datebox","标记了想尝试的约会"],
     letter:["letters","寄出了一封信"],kiss:["kiss","发来一份想念"],
+    checkin:["companion","留了一条打卡记录"],goodnight:["companion","留下一句晚安"],
     goal:["goals","建立了存钱目标"],plan:["calendar","添加了日程"],item:["room","给小屋添了新装饰"],
     song:["songs","分享了一首歌"],trip:["trips","点亮了一座城市"],hundred:["hundred","完成了一件小事"],
     coupon:["coupons","送来一张兑换券"],couponmemo:["redemptions","在兑换纪念册写下了回忆"],event:["events","记下了纪念日"]
@@ -113,6 +115,8 @@ function partnerNews() {
 }
 function ourUpdates() {
   const list=[];
+  const companion=companionReminder();
+  if (companion) list.push(["companion",companion]);
   const questions=quizInvites();
   if (questions) list.push(["quiz",`有 ${questions} 道默契题等你作答`]);
   const mail=rowsOf("letter").filter(waitingToOpen);
@@ -148,7 +152,7 @@ function renderSection() {
   const crumb=`<div class="crumb">${goPage(parent,pageInfo[parent][0],"link","arrow-left")}</div>`;
   if (tab==="album") return (albumRoute().book?"":crumb)+albumPage();
   if (tab==="trips") return crumb+tripPage();
-  if (["calendar","events","ledger","goals"].includes(tab)) return crumb+extraPages[tab]();
+  if (["calendar","events","ledger","goals","companion"].includes(tab)) return crumb+extraPages[tab]();
   if (tab==="dailies") return crumb+dailyPage();
   if (tab==="wishes") return crumb+wishPage();
   if (tab==="future") return crumb+futurePage();
@@ -161,6 +165,7 @@ setInterval(()=>{
 },60000);
 
 function afterSection() {
+  mountCompanion();
   if (tab==="calendar") mountCalendar();
   if (tab==="wishes"||tab==="future") mountWishes();
   if (tab==="ledger"||tab==="goals") mountLedger();

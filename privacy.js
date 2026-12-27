@@ -73,7 +73,7 @@ function clearPersonal(store,user) {
     run("UPDATE recycle SET payload=? WHERE id=?",JSON.stringify(data),row.id);
   }
   run("UPDATE users SET email='',mood='',birthday='',image='',avatar='♡' WHERE id=?",user.id);
-  run("DELETE FROM together_log WHERE kind IN ('mood','letterstar') AND author=?",user.id);
+  run("DELETE FROM together_log WHERE kind IN ('mood','letterstar','availability') AND author=?",user.id);
 }
 function closeAccount(store,user) {
   if (user.space_id) fail(409,"请先完成双人空间的解绑，再注销账号。");

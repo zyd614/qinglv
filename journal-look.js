@@ -71,7 +71,7 @@ const journalGroups={
   ],
   life:[
     ["日子与约定","dates","events","milestone","wishes","future"],
-    ["两个人的生活","distance","moods","ledger","goals"]
+    ["两个人的生活","companion","distance","moods","ledger","goals"]
   ],
   mine:[
     ["个人设置","theme","inbox","privacy"],

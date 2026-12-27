@@ -32,7 +32,7 @@ async function api(route, method = "GET", body = {}) {
     body: method === "GET" ? undefined : JSON.stringify(body),
   });
   const serverTime=Number(response.headers.get("X-Server-Time"));
-  if (serverTime && ["state","together/listen","together/letter","together/openletter"].includes(route))
+  if (serverTime && ["state","together/listen","together/letter","together/openletter","together/focus","together/availability"].includes(route))
     serverClockSkew=serverTime+(performance.now()-start)/2-Date.now();
   const data = await response.json();
   if (!response.ok) {
@@ -110,6 +110,7 @@ function render(next) {
     resetAlbum();
     resetTravel();
     resetCalendar();
+    resetCompanion();
     resetWishFilters();
     resetDailyFilters();
     coverSelection=coverKey="";
@@ -269,7 +270,8 @@ function renderJournal() {
     <div class="couple-name"><span>${escapeText(user.name)}</span>${icon("heart")}<span>${escapeText(other.name)}</span></div>
     <small data-presence></small>`;
   $("heartActions").innerHTML=doBtn("kiss","想你一下","heart","primary")+
-    doBtn("jumpUnread",unreadMail()?unreadMail()+" 条新消息":"发消息","send","outline");
+    doBtn("jumpUnread",unreadMail()?unreadMail()+" 条新消息":"发消息","send","outline")+
+    goPage("companion","陪伴时光","link","moon-star");
   $("days").textContent = daysTogether();
   $("since").textContent = "从 " + space.since.replaceAll("-", ".") + " 开始";
   $("welcome").hidden = tab !== "home";
@@ -301,7 +303,7 @@ function openEditor(title, fields, label, action) {
 $("close").onclick = () => $("modal").close();
 $("modal").onclose = () => {
   const kind=$("modal").dataset.kind;
-  if (!$("modal").open&&["post","album","trip","postcard","calendar","ledger","wish"].includes(kind)) {
+  if (!$("modal").open&&["post","album","trip","postcard","calendar","ledger","wish","companion"].includes(kind)) {
     $("fields").replaceChildren();
     $("modal").removeAttribute("data-kind");
     saveAction=null;

@@ -32,6 +32,7 @@ const togetherCatalog = {
     sketch:["你画我猜","pencil-ruler","play","轮流出题，画出那个词"],
     gomoku:["五子棋","circle-dot","play","黑白对弈，五子连珠"],
     calendar:["共同日历","calendar-days","life","查看日程、约会与纪念日倒数"],
+    companion:["陪伴时光","moon-star","life","一起打卡、安静相伴，睡前互道晚安"],
     dates:["双人约会票","tickets","life","约好时间，一起收藏每次见面"],
     distance:["两地之间","map-pinned","life","双方同意后，看看相距多远"],
     events:["纪念日","calendar-heart","life","自定义倒数与提前提醒"],

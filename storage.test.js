@@ -1468,3 +1468,124 @@ test("人生计划注销时清除本人在对方心愿和回收站副本中的�
     for (const key of [goal,alice,"清除的步骤","清除的回忆"]) assert.ok(!row.includes(key));
   }
 });
+
+
+test("陪伴打卡和晚安按北京时间独立记录，防止跨日、重复打卡和覆盖对方",async t=>{
+  const {a,b,c,session}=await platform(t),d=session();
+  await d("register",{username:"elsewhere",password},201);
+  await c("join",{code:(await d("invites",{})).invite.code});
+  const day=(await a("state")).prompt.day;
+  const greeting="together/checkin",night="together/goodnight";
+  const find=(data,kind)=>data.together.rows.find(r=>r.kind===kind);
+  await a(greeting,{day:"2000-01-02"},409);
+  await a(night,{day,note:" "},400);
+  await b(greeting,{day,note:"a".repeat(81)},400);
+  const one=find(await a(greeting,{day}),"checkin");
+  await a(greeting,{day},409);
+  await b(greeting,{day,id:one.id,rev:1},403);
+  await b(greeting,{day,note:"到家啦"});
+  await a(greeting,{day,id:one.id,rev:1,note:"正在等车"});
+  await a(greeting,{day,id:one.id,rev:1,note:"旧的"},409);
+  const data=await a(night,{day,note:"明天见，晚安。"});
+  const old=find(data,"goodnight");
+  assert.equal(data.together.rows.filter(r=>r.kind==="checkin").length,2);
+  await b(night,{day,note:"好梦",id:old.id,rev:1},403);
+  await c(night,{day,note:"好梦",id:old.id,rev:1},404);
+  await b(night,{day,note:"今晚的晚风真舒服"});
+  await a(night,{day,note:"晚安，明天见。",id:old.id,rev:1});
+  const pack=JSON.stringify((await a("privacy/export",{password})).activities);
+  assert.ok(pack.includes("正在等车")&&pack.includes("晚安，明天见。")&&!pack.includes("到家啦")&&!pack.includes("晚风"));
+  assert.equal((await c("state")).together.rows.length,0);
+  const now=Date.now();
+  t.mock.method(Date,"now",()=>now+DAY);
+  const tomorrow=new Date(now+DAY+8*3600000).toISOString().slice(0,10);
+  await a(night,{day,note:"跨日提交"},409);
+  await a(night,{day:tomorrow,id:old.id,rev:2,note:"覆盖昨天"},409);
+  const next=await a(greeting,{day:tomorrow});
+  assert.equal(next.together.rows.filter(r=>r.kind==="checkin").length,3);
+});
+
+test("陪伴连续天数只统计双方在同一天的打卡，跨年与闰日不断档",()=>{
+  const {checkins}=require("./companion-rules");
+  const both=(day)=>["a","b"].map(author=>({kind:"checkin",day,author}));
+  const rows=[...both("2023-12-31"),...both("2024-01-01"),...both("2024-02-28"),...both("2024-02-29"),...both("2024-03-01"),
+    ...both("2024-03-02").slice(0,1),...both("2024-03-02").slice(0,1),{kind:"goodnight",day:"2024-03-02",author:"b"}];
+  assert.equal(checkins(rows,"2024-01-01").streak,2);
+  assert.equal(checkins(rows,"2024-03-02").streak,3);
+  assert.equal(checkins(rows,"2024-03-03").streak,0);
+  assert.equal(checkins(rows,"2024-03-02").total,5);
+  assert.equal(checkins([],"2024-03-02").streak,0);
+});
+
+test("陪伴计时必须对方接受，拒绝跨空间操作和重叠邀请，提前结束及到期均可再约",async t=>{
+  const {a,b,c,session}=await platform(t),d=session();
+  await d("register",{username:"outsider",password},201);
+  await c("join",{code:(await d("invites",{})).invite.code});
+  const path="together/focus",offer={action:"invite",activity:"一起读书",minutes:25};
+  const latest=data=>data.together.rows.find(r=>r.kind==="focus");
+  let now=Date.now();
+  t.mock.method(Date,"now",()=>now);
+  await a(path,{...offer,minutes:0},400);
+  await a(path,{...offer,activity:"自定义"},400);
+  const ticket=latest(await a(path,offer));
+  assert.equal(ticket.expires,now+600000);
+  const yes={action:"accept",id:ticket.id,rev:1};
+  await a(path,yes,403);
+  await c(path,yes,404);
+  await b(path,{...yes,action:"cancel"},403);
+  await b(path,offer,409);
+  now+=30000;
+  const active=latest(await b(path,{...yes,minutes:60,started:0}));
+  assert.equal(active.started,now);
+  assert.equal(active.ends,now+25*60000);
+  await b(path,yes,409);
+  await a(path,offer,409);
+  now+=61000;
+  const ended=latest(await a(path,{...yes,rev:2,action:"end"}));
+  assert.equal(ended.ends,now);
+  assert.equal(ended.status,"ended");
+  const second=latest(await a(path,offer));
+  now+=600000;
+  assert.equal(latest(await b("state")).status,"expired");
+  await b(path,{...yes,id:second.id},409);
+  const third=latest(await b(path,offer));
+  await a(path,{...yes,id:third.id});
+  now+=25*60000;
+  assert.equal(latest(await b("state")).status,"finished");
+  await a(path,{action:"end",id:third.id,rev:2},409);
+  const fourth=latest(await b(path,offer));
+  assert.equal(latest(await a(path,{...yes,id:fourth.id,action:"decline"})).status,"declined");
+  const fifth=latest(await a(path,offer));
+  assert.equal(latest(await a(path,{...yes,id:fifth.id,action:"cancel"})).status,"cancelled");
+});
+
+test("陪伴状态可清除、自动到期，隐藏在线状态立即清除，送星星沿用想念与回应",async t=>{
+  const {a,b,store}=await platform(t);
+  const path="together/availability",pick={signal:"忙一会儿",token:""};
+  const current=d=>d.together.rows.find(r=>r.kind==="availability");
+  await a(path,{...pick,signal:"随便填"},400);
+  const now=Date.now();
+  t.mock.method(Date,"now",()=>now);
+  const first=current(await a(path,pick));
+  assert.equal(first.expires,now+7200000);
+  await a(path,pick,409);
+  assert.equal(current(await b("state")).signal,pick.signal);
+  await b(path,{token:first.token,signal:""},409);
+  await a(path,{token:first.token,signal:""});
+  assert.equal(current(await b("state")),undefined);
+  await a(path,pick);
+  await a("appearance",{visible:false},200,"PATCH");
+  assert.equal(current(await b("state")),undefined);
+  await a(path,pick,403);
+  await a("appearance",{visible:true},200,"PATCH");
+  assert.equal(current(await b("state")),undefined);
+  await a(path,pick);
+  t.mock.method(Date,"now",()=>now+7200000);
+  assert.equal(current(await b("state")),undefined);
+  await store.maintenance();
+  assert.equal(store.one("SELECT count(*) n FROM together_log WHERE kind='availability'").n,0);
+  await a(path,pick);
+  const star=(await b("together/kiss",{effect:"star",message:"自定义"})).together.rows.find(r=>r.effect==="star");
+  assert.equal(star.message,"给你摘了一颗星星");
+  await a("together/hug",{id:star.id,reply:"收到星星啦"});
+});
