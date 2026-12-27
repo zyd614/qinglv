@@ -188,6 +188,7 @@ function goalSheet(g,items) {
     <p>${deadline}</p><div class="saving-amount"><strong>${yuan(amount)}</strong><span>${percent}%</span></div>
     ${progress(amount,g.amount)}<p>目标 ${yuan(g.amount)} · ${left<=0?"已达成"+(left<0?"，多存了 "+yuan(-left):""):"还差 "+yuan(left)}</p>
     ${billContributions(items,true)}
+    ${state.wishes.filter(w=>w.plan.goal===g.id).map(w=>doBtn("viewWish",w.content,"signpost","link goal-wish",w.id)).join("")}
     <div class="saving-actions">${doBtn("deposit","记录存入","plus","soft",g.id)}
     <details><summary>存入明细（${items.length}）${icon("chevron-down")}</summary>
       ${items.map(r=>`<div class="saving-entry"><div>${nameOf(r.author)} · ${time(r.created)}${r.note?`<p>${esc(r.note)}</p>`:""}</div>

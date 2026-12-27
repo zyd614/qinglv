@@ -4,6 +4,7 @@ const {fail}=require("./database");
 const {togetherState}=require("./together");
 const {retire,usage,forgetPhotos}=require("./media");
 const {listRecycle}=require("./recycling");
+const {personalPlans,forgetWishContributions}=require("./wish-details");
 
 function privateStatus(store,user) {
   return {album:user.space_id?usage(store,user.space_id):null,recycle:listRecycle(store,user)};
@@ -28,6 +29,7 @@ function personalExport(store,user) {
     })));
     result.wishes=data.wishes.filter(mine);
     const activities=togetherState(store,data).rows.filter(mine);
+    result.wishContributions=personalPlans(data.wishes,activities,user.id);
     const ownTrips=new Set(activities.filter(row=>row.kind==="trip").map(row=>row.id));
     result.activities=activities.map(row=>{
       if (row.kind==="expense"&&!ownTrips.has(row.tripId)) delete row.tripId;
@@ -77,6 +79,7 @@ function closeAccount(store,user) {
   if (user.space_id) fail(409,"请先完成双人空间的解绑，再注销账号。");
   const {run,all}=store;
   clearPersonal(store,user);
+  forgetWishContributions(store,user.id);
   run("DELETE FROM message_reactions WHERE user_id=?",user.id);
   for (const row of all("SELECT id,payload FROM recycle WHERE kind='messages' AND instr(payload,?)>0",user.id)) {
     const data=JSON.parse(row.payload);

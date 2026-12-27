@@ -12,6 +12,7 @@ const {liveUpdates,markRead}=require("./live");
 const {voiceValue,serveVoice,shareStatus,shareAction}=require("./sharing");
 const {togetherCatalog}=require("./catalog");
 const {validateTrack,songFields}=require("./listening");
+const {configureWish,bumpWish,updateWishDetail}=require("./wish-details");
 
 const { Buffer } = require("node:buffer");
 
@@ -170,6 +171,7 @@ function writeSpace(store, mail, user, route, method, body,uploaded) {
         }
       } else if (kind === "wishes") {
         run("INSERT INTO plans(entry_id,category,due) VALUES(?,?,?)", id, ...planFields(body));
+        configureWish(store,user,id,body,{},text,true);
       } else if (kind === "messages" && body.answerDay !== undefined) {
         const prompt = store.questionFor(space);
         if (prompt.day !== body.answerDay) fail(409, "今天的问题更新了，请刷新后再回答。");
@@ -196,20 +198,28 @@ function writeSpace(store, mail, user, route, method, body,uploaded) {
   } else if (/^\/api\/wishes\/[a-f0-9-]+$/.test(route) && ["PATCH","DELETE"].includes(method)) {
     const id = route.split("/").pop();
     store.transaction(() => {
-      const item = store.one("SELECT completed FROM entries WHERE id=? AND space_id=? AND kind='wishes'", id, space);
+      const item = store.one(`SELECT e.completed,d.rev,d.body FROM entries e LEFT JOIN wish_details d ON d.entry_id=e.id
+        WHERE e.id=? AND e.space_id=? AND e.kind='wishes'`, id, space);
       if (!item) fail(404, "心愿不存在。");
-      if (method === "DELETE") {
+      if ((body.action!==undefined||body.rev!==undefined)&&body.rev!==(item.rev||0))
+        fail(409,"心愿已更新，请刷新后再操作。");
+      const plan=JSON.parse(item.body||"{}");
+      if (method === "DELETE"||body.action==="trash") {
         stashEntry(store,id);
         run("DELETE FROM entries WHERE id=? AND space_id=?", id, space);
+      } else if (body.action!==undefined) {
+        updateWishDetail(store,user,id,body,item,plan,text,dateValue);
       } else if (typeof body.completed === "boolean") {
         if (item.completed === Number(body.completed)) return;
         run("UPDATE entries SET completed=? WHERE id=? AND space_id=?", Number(body.completed), id, space);
         run(`INSERT INTO plans VALUES(?,'日常','',?) ON CONFLICT(entry_id) DO UPDATE SET finished=excluded.finished`,
           id, body.completed ? Date.now() : null);
+        bumpWish(store,id);
       } else {
         run("UPDATE entries SET content=? WHERE id=? AND space_id=?", text(body.content,100), id, space);
         run(`INSERT INTO plans(entry_id,category,due) VALUES(?,?,?) ON CONFLICT(entry_id)
           DO UPDATE SET category=excluded.category,due=excluded.due`, id, ...planFields(body));
+        configureWish(store,user,id,body,plan,text);
       }
     });
   } else if (method === "DELETE" && /^\/api\/(dailies|messages)\//.test(route)) {

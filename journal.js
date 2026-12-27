@@ -154,7 +154,7 @@ function homePage() {
         <div class="paper-head"><h2>一起期待</h2>${cmd("profile","设置生日","pencil","icon")}</div>
         ${[user,other].map(p=>`<div class="occasion">${icon("cake-slice")}
           <span>${escapeText(p.name)}的生日</span><small>${birthdayText(p.birthday)}</small></div>`).join("")}
-        <button class="occasion" data-tab="wishes">${icon("sparkles")}<span>${next ? escapeText(next.content) : "写个新心愿"}</span>
+        <button class="occasion" ${next?'data-do="viewWish" data-value="'+next.id+'"':'data-tab="wishes"'}>${icon("sparkles")}<span>${next ? escapeText(next.content) : "写个新心愿"}</span>
           <small>${next?.due ? dayLabel(next.due) : "心愿单"} ${icon("chevron-right")}</small></button>
       </section>
     </aside>
@@ -401,79 +401,6 @@ function showAnswers() {
 function wishTag(item) {
   const category = item.category || "日常";
   return `<span class="wish-tag" data-category="${category}">${icon(wishKinds[category])}${category}</span>`;
-}
-
-function wishTile(item) {
-  const p = state.profiles[item.author];
-  const target = item.due ? item.due.replaceAll("-",".") : "";
-  const when = item.completed ? (item.finished ? dateKey(item.finished).replaceAll("-",".")+" 实现" : "已实现")
-    : target ? "计划 "+target : "日期待定";
-  return `<article class="wish paper ${item.completed?"done":""}" data-category="${item.category||"日常"}">
-    <div class="paper-head">${wishTag(item)}
-      <div class="quick">${cmd("editWish","编辑心愿","pencil","icon",item.id)}
-        <button class="icon" data-remove="${item.id}" title="删除心愿" aria-label="删除心愿">${icon("trash-2")}</button>
-      </div>
-    </div>
-    <h3>${escapeText(item.content)}</h3>
-    ${!item.completed&&item.category==="旅行"?doBtn("tripWish","去过了，记一站","map-pin-plus","link",item.id):""}
-    <div class="wish-who">${avatar(p)}<span>${escapeText(p.name)} 许下</span>
-      ${item.completed?"":wishInviteButton(item)}</div>
-    <div class="ticket-line">
-      <small>${icon(item.completed?"calendar-check":"calendar-days")}${when}</small>
-      <button class="complete" data-toggle="${item.id}" aria-pressed="${item.completed}"
-        aria-label="${item.completed?"撤销完成":"标为完成"}">${icon(item.completed?"circle-check":"circle")}${item.completed?"已实现":"完成"}</button>
-    </div>
-  </article>`;
-}
-
-function wishPage() {
-  const {wishes} = state;
-  const completed = wishes.filter(w=>w.completed).length;
-  const pending = wishes.length-completed;
-  const filters = [["all",`全部 ${wishes.length}`],["open",`待完成 ${pending}`],["done",`已实现 ${completed}`]];
-  const results = wishes.filter(w =>
-    (journalUI.wishCategory==="全部" || (w.category || "日常")===journalUI.wishCategory) &&
-    (journalUI.wishMode==="all" || w.completed===(journalUI.wishMode==="done")));
-  return `<section class="wish-banner">
-    <div><h1>一起实现的小心愿</h1>
-      <p>已经实现 <strong>${completed}</strong> / ${wishes.length} 个心愿</p>
-      <progress max="${wishes.length||1}" value="${completed}" aria-label="心愿进度"></progress>
-    </div>
-    <img src="/balloons.svg" alt="">
-    <div class="quick">${pending?cmd("draw","抽一个","dices","outline"):""}${cmd("addWish","许个心愿","plus","primary")}</div>
-  </section>
-  <div class="paper-head wish-filters">${segments("wishMode",filters,journalUI.wishMode,"心愿进度筛选")}
-    <select id="wishCategory" aria-label="筛选心愿分类">
-      ${["全部",...Object.keys(wishKinds)].map(key=>`<option value="${key}" ${key===journalUI.wishCategory?"selected":""}>${key==="全部"?"全部分类":key}</option>`).join("")}
-    </select>
-  </div>
-  ${results.length? `<div class="wish-grid">${results.map(wishTile).join("")}</div>` :
-    `<div class="empty paper"><img src="/balloons.svg" alt="">
-      <h3>${wishes.length?"这个分类暂时没有心愿":"想和你做的第一件事"}</h3>
-      <p>${wishes.length?"试试其他分类吧。":"一起看日出，或去一家收藏了很久的小店。"}</p>
-      ${wishes.length ? cmd("resetWishes","显示全部","rotate-ccw") : cmd("addWish","写下第一个愿望","feather")}</div>`}`;
-}
-
-function resetWishFilters() {
-  journalUI.wishCategory="全部";
-  journalUI.wishMode="all";
-}
-
-function editWish(id,seed="") {
-  const wish = state.wishes.find(w=>w.id===id);
-  openEditor(wish?"编辑心愿":"许个心愿", `<label for="wishInput">想和你一起</label>
-    <input name="content" id="wishInput" maxlength="100" required value="${escapeText(wish?.content??seed)}" placeholder="比如，去海边看第一场日出">
-    <fieldset class="choices categories"><legend>分类</legend>${Object.entries(wishKinds).map(([name,glyph]) =>
-      `<label><input type="radio" name="category" value="${name}" ${(wish?.category||"日常")===name?"checked":""}>
-      <span>${icon(glyph)}${name}</span></label>`).join("")}</fieldset>
-    <label for="due">计划日期 <small>选填</small></label>
-    <input type="date" name="due" id="due" min="1900-01-01" max="9999-12-31" value="${wish?.due||""}">`,
-    wish?"保存修改":"加入心愿单", async data=>{
-      const result = await api(wish?"wishes/"+wish.id:"wishes",wish?"PATCH":"POST",data);
-      resetWishFilters();
-      render(result);
-      toast(wish?"已更新心愿。":"新心愿已加入。");
-    });
 }
 
 function drawWish(exclude) {

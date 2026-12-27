@@ -28,10 +28,10 @@ body[data-gender="女"] .journal :is(.primary,.soft,.outline) {border-radius:26p
   box-shadow:0 5px 17px color-mix(in srgb,var(--ink) 3%,transparent);
 }
 .quick,.paper-head,.ribbon,.segments,.other-mood,.record-actions,.occasion,.byline,.mail-header,.penpal,
-.prompt-bottom,.respondents,.ticket-line,.wish-who,.mail-filters,.calendar-foot {
+.prompt-bottom,.respondents,.mail-filters,.calendar-foot {
   display:flex;align-items:center;gap:10px;min-width:0;
 }
-.paper-head,.prompt-bottom,.ticket-line,.mail-header,.calendar-foot {justify-content:space-between;}
+.paper-head,.prompt-bottom,.mail-header,.calendar-foot {justify-content:space-between;}
 .paper-head h2 {font-size:22px;}
 .journal .icon,.record-actions button {width:34px;height:34px;border-radius:50%;}
 .record-actions {gap:1px;margin-left:auto;flex:none;}
@@ -89,7 +89,7 @@ body[data-gender="女"] .journal :is(.primary,.soft,.outline) {border-radius:26p
 .moods button[aria-pressed=true],.moods button:hover {border-color:var(--shape);color:var(--shape);font-weight:600;}
 .moods button[aria-pressed=true] svg {fill:color-mix(in srgb,var(--shape) 24%,transparent);}
 .other-mood {font-size:14px;color:var(--copy);}
-.other-mood .avatar,.wish-who .avatar {width:26px;height:26px;font-size:12px;}
+.other-mood .avatar {width:26px;height:26px;font-size:12px;}
 .upcoming .paper-head {margin-bottom:10px;}
 .occasion {width:100%;padding:11px 0;border-top:1px solid var(--line);text-align:left;font-size:14px;}
 .occasion:last-child {padding-bottom:0;}
@@ -101,8 +101,8 @@ body[data-gender="女"] .journal :is(.primary,.soft,.outline) {border-radius:26p
 /* Daily timeline and album */
 .chapter {display:flex;align-items:center;gap:26px;position:relative;min-height:126px;margin:-6px 0 19px;}
 .chapter img {width:196px;max-height:119px;}
-.chapter h1,.wish-banner h1 {font-size:clamp(29px,3.25vw,40px);}
-.chapter p,.wish-banner p,.mail-illustration p {color:var(--muted);margin-top:7px;font-size:14px;}
+.chapter h1 {font-size:clamp(29px,3.25vw,40px);}
+.chapter p,.mail-illustration p {color:var(--muted);margin-top:7px;font-size:14px;}
 .chapter p span {margin:0 9px;}
 .chapter .primary {margin-left:auto;min-width:115px;}
 .diary-grid {display:grid;grid-template-columns:minmax(0,1fr) 318px;gap:38px;align-items:start;}
@@ -191,21 +191,9 @@ body[data-gender="女"] .journal :is(.primary,.soft,.outline) {border-radius:26p
 #emojiBox button:hover {background:var(--wash);}
 
 /* Wish tickets */
-.wish-banner {display:flex;align-items:center;gap:22px;position:relative;isolation:isolate;
-  border-radius:var(--corner);border:1px solid var(--line);overflow:hidden;
-  padding:28px 36px;min-height:195px;background:linear-gradient(108deg,var(--tint),var(--wash) 59%,#fff9ea);}
-.wish-banner h1 {font-size:clamp(26px,3vw,37px);}
-.wish-banner p strong {font:500 29px/1.3 Georgia,serif;color:var(--accent);}
-.wish-banner .quick {margin-left:auto;}
-.wish-banner .outline {color:var(--accent);}
-.wish-banner img {width:36%;position:absolute;left:34%;margin:auto;z-index:-1;}
-.wish-banner progress {height:7px;width:min(260px,100%);appearance:none;border:none;border-radius:20px;background:#fff;display:block;margin-top:8px;}
 progress::-webkit-progress-bar {background:white;border-radius:10px;}
 progress::-webkit-progress-value {background:var(--accent);border-radius:10px;}
 progress::-moz-progress-bar {background:var(--accent);border-radius:10px;}
-.wish-filters {margin:25px 0 20px;}
-.wish-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;}
-.wish {display:flex;flex-direction:column;padding:22px;isolation:isolate;position:relative;}
 [data-category="旅行"] {--badge:#e4f1fb;--label:#356896;}
 [data-category="美食"] {--badge:#fff1dc;--label:#9f5a20;}
 [data-category="纪念"] {--badge:#f5eafb;--label:#805792;}
@@ -214,23 +202,6 @@ progress::-moz-progress-bar {background:var(--accent);border-radius:10px;}
 [data-category="日常"] {--badge:#faf0e9;--label:#905c39;}
 .wish-tag {display:inline-flex;align-items:center;gap:6px;background:var(--badge);color:var(--label);padding:6px 11px;border-radius:10px;font-size:13px;font-weight:600;}
 .wish-tag svg {width:17px;height:17px;}
-.wish .quick {gap:0;}
-.wish .quick .icon svg {width:16px;height:16px;}
-.wish h3 {font-size:20px;line-height:1.55;margin:20px 0 22px;text-wrap:pretty;}
-.wish-who {font-size:13px;color:var(--muted);gap:8px;margin-top:auto;}
-.wish-who>span:last-child {overflow-wrap:anywhere;}
-.ticket-line {border-top:1px dashed var(--line);margin-top:19px;padding-top:14px;position:relative;}
-.ticket-line:before,.ticket-line:after {content:"";position:absolute;top:-8px;width:8px;height:15px;
-  background:var(--bg);border:1px solid var(--hairline);}
-.ticket-line:before {left:-23px;border-left:0;border-radius:0 10px 10px 0;}
-.ticket-line:after {right:-23px;border-right:0;border-radius:10px 0 0 10px;}
-.ticket-line small {display:flex;align-items:center;gap:6px;margin:0;}
-.ticket-line small svg {width:15px;height:15px;}
-.complete {color:var(--accent);font-weight:600;font-size:14px;border-radius:18px;background:var(--wash);padding:6px 10px;flex:none;}
-.done .complete {color:#367555;background:#e4f4e9;}
-.done .complete svg {fill:#4f8a65;stroke:#fff;}
-.done h3 {color:var(--muted);text-decoration:line-through;text-decoration-thickness:1px;}
-.done .wish-tag {filter:saturate(.6);}
 .draw {text-align:center;}
 .draw img {display:block;margin:0 auto 12px;width:70%;}
 .draw h2 {margin:17px 0 10px;overflow-wrap:anywhere;}
@@ -265,10 +236,6 @@ progress::-moz-progress-bar {background:var(--accent);border-radius:10px;}
   .home-grid {grid-template-columns:minmax(0,1.32fr) minmax(295px,1fr);}
   .moods {gap:5px;}
   .moods button {min-height:68px;}
-  .wish-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
-  .wish-banner {padding:22px;}
-  .wish-banner img {width:31%;left:36%;}
-  .wish-banner .quick {flex-direction:column-reverse;align-items:stretch;}
   .post {padding:16px;}
   .hero {min-height:216px;}
   .hero:after {background-position:center 56%;mask-image:linear-gradient(90deg,transparent 8%,#000 70%);}
@@ -350,38 +317,19 @@ progress::-moz-progress-bar {background:var(--accent);border-radius:10px;}
   #noteForm .row-buttons {margin-top:0;}
   #noteForm .quick {gap:7px;}
   #noteForm .primary {padding:7px 14px;}
-  .wish-grid {gap:14px;}
-  .wish-banner {display:block;padding:20px;}
-  .wish-banner h1 {font-size:clamp(21px,5.5vw,28px);}
-  .wish-banner .quick {flex-direction:row;margin-top:20px;}
-  .wish-banner .quick button {font-size:13px;min-height:38px;padding:7px 15px;}
-  .wish-banner img {width:50%;right:-7%;left:auto;top:11%;}
-  .wish-banner progress {width:55%;}
-  .wish-filters {margin:17px 0 14px;}
-  .wish-filters .segments button {padding:7px 9px;font-size:13px;}
-  .wish {padding:16px 19px;}
-  .ticket-line:before {left:-20px;}
-  .ticket-line:after {right:-20px;}
-  .wish h3 {font-size:18px;margin:13px 0;}
-  .ticket-line {margin-top:14px;padding-top:10px;}
   #modal {padding:21px 17px;}
   #modal h2 {font-size:21px;}
 }
 @media(max-width:650px) {
-  .wish-grid {grid-template-columns:minmax(0,1fr);}
   .home-diary .empty {padding:20px 10px;}
   .home-diary .empty img {width:165px;}
 }
 @media(max-width:390px) {
   .switches .segments svg {display:none;}
-  .wish-filters .segments button {padding:6px 7px;font-size:12px;}
-  .wish-filters {gap:3px;}
-  .wish-filters select {max-width:83px;}
   .chapter img {width:23%;}
   #remaining {display:none;}
   .journal .paper-head h2 {font-size:18px;}
   .chapter .primary {padding-inline:9px;}
-  .wish-banner img {top:18%;width:46%;}
 }
 @media(prefers-reduced-motion:reduce) {
   .journal * {transition:none!important;}
@@ -420,5 +368,4 @@ progress::-moz-progress-bar {background:var(--accent);border-radius:10px;}
   .identity-editor {gap:9px;padding:13px;}
   .identity-editor .avatar {width:50px;height:50px;font-size:20px;}
   .name-fields {grid-template-columns:minmax(0,1fr) 85px;gap:10px;}
-  .wish-banner .quick button {padding-inline:10px;}
 }

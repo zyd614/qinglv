@@ -10,6 +10,8 @@ const assets = new Map([
   ["/calendar.css",["calendar.css","text/css"]],
   ["/ledger.js",["ledger.js","text/javascript"]],
   ["/ledger.css",["ledger.css","text/css"]],
+  ["/wishes.js",["wishes.js","text/javascript"]],
+  ["/wishes.css",["wishes.css","text/css"]],
   ["/account-tools.js", ["account-tools.js", "text/javascript"]],
   ["/space.css",["space.css","text/css"]],
   ["/together.css",["together.css","text/css"]],

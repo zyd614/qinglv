@@ -70,7 +70,7 @@ const journalGroups={
     ["双人游戏","memory","sketch","gomoku"]
   ],
   life:[
-    ["日子与约定","dates","events","milestone","wishes"],
+    ["日子与约定","dates","events","milestone","wishes","future"],
     ["两个人的生活","distance","moods","ledger","goals"]
   ],
   mine:[

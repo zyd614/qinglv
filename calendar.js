@@ -27,8 +27,12 @@ function datedCommitments() {
   return [...tickets.map(t=>({type:"meet",id:t.id,title:t.title,day:t.slot.day,time:t.slot.time,
     done:t.status==="done",who:t.status==="done"?"已赴约":t.offer?"原约定 · 改期待确认":"已约好",note:t.slot.place})),
     ...state.wishes.filter(w=>w.due&&!linked.has(w.id+"@"+w.due)).map(w=>({
-      type:"wish",day:w.due,title:w.content,done:w.completed,who:w.completed?"已实现":"心愿",author:w.author
-    }))];
+      type:"wish",id:w.id,day:w.due,title:w.content,done:w.completed,who:w.completed?"已实现":"心愿",author:w.author
+    })),
+    ...state.wishes.flatMap(w=>(w.plan.steps||[]).filter(s=>s.due&&(!w.completed||s.checkedBy)).map(s=>({
+      type:"wish",id:w.id,day:s.due,title:s.title,done:!!s.checkedBy,author:s.author,note:w.content,
+      who:(s.owner?state.profiles[s.owner]?.name:"一起")+" · "+(s.checkedBy?"已完成":"计划步骤")
+    })))];
 }
 function upcoming() {
   const today=todayKey(),year=+today.slice(0,4);
@@ -148,7 +152,7 @@ function agendaItem(r) {
     line=r.firstDay?"相伴起点":"纪念日 · "+leadLabel(r.lead);
     actions=goPage("events","查看纪念日","link","calendar-heart");
     if (r.day>=todayKey()) actions+=doBtn("occasionDate","约会","tickets","link",r.day);
-  } else if (r.type==="wish") actions=goPage("wishes","查看心愿","link","sparkles");
+  } else if (r.type==="wish") actions=doBtn("viewWish","查看计划","sparkles","link",r.id);
   else if (r.type==="timepost") actions=doBtn("locatePost","看信封","mail","link",r.id);
   return `<article class="agenda-item ${r.done||r.skipped?"inactive":""}" data-entry="${r.type}">
     <div class="agenda-line"><time>${r.time||"全天"}</time><b>${esc(r.title)}</b><div>${tools}</div></div>

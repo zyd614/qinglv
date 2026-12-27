@@ -110,6 +110,7 @@ function render(next) {
     resetAlbum();
     resetTravel();
     resetCalendar();
+    resetWishFilters();
     resetDailyFilters();
     coverSelection=coverKey="";
     $("coverPhoto").replaceChildren();
@@ -300,7 +301,7 @@ function openEditor(title, fields, label, action) {
 $("close").onclick = () => $("modal").close();
 $("modal").onclose = () => {
   const kind=$("modal").dataset.kind;
-  if (!$("modal").open&&["post","album","trip","postcard","calendar","ledger"].includes(kind)) {
+  if (!$("modal").open&&["post","album","trip","postcard","calendar","ledger","wish"].includes(kind)) {
     $("fields").replaceChildren();
     $("modal").removeAttribute("data-kind");
     saveAction=null;
@@ -506,13 +507,6 @@ document.addEventListener("click", event => {
     return {post:compose,profile:editProfile,mail:editMail}[data.action]();
   }
   if (data.mood) return busy(button,()=>change("mood","PATCH",{mood:state.user.mood===data.mood?"":data.mood}));
-  if (data.toggle) {
-    const item = state.wishes.find(wish=>wish.id===data.toggle);
-    return busy(button,()=>change("wishes/"+item.id,"PATCH",{completed:!item.completed}));
-  }
-  if (data.remove && confirm("确定移到回收站吗？创建人可以在 7 天内恢复。")) {
-    return busy(button,()=>change("wishes/"+data.remove,"DELETE"));
-  }
   if (data.report && confirm("确认提交审核吗？管理员将能查看这条内容及其照片或语音，并可将它删除。")) {
     return busy(button,async ()=>{
       await change("reports","POST",{id:data.report});

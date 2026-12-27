@@ -133,7 +133,6 @@ body[data-theme=ocean] #atlas {--sea:#afd2e2;--ticket:#fbfdff;}
 .picker-map {height:214px;min-height:0;border-radius:9px;margin:6px 0;}
 .picker-map canvas {cursor:crosshair;}
 #travelPostcard {width:100%;height:auto;box-shadow:0 4px 14px #142b3417;}
-.wish [data-do=tripWish] {align-self:start;margin:-8px 0 15px;}
 @media(max-width:970px) {
   .travel-cards {gap:18px;}
   .travel-card {gap:13px;grid-template-columns:32% minmax(0,1fr);}

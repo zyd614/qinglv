@@ -61,6 +61,10 @@ function createStore({ exec, one, all, run, transaction, close }) {
       entry_id TEXT PRIMARY KEY REFERENCES entries(id) ON DELETE CASCADE,
       category TEXT NOT NULL, due TEXT NOT NULL, finished INTEGER
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS wish_details (
+      entry_id TEXT PRIMARY KEY REFERENCES entries(id) ON DELETE CASCADE,
+      rev INTEGER NOT NULL, body TEXT NOT NULL
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS answers (
       entry_id TEXT PRIMARY KEY REFERENCES entries(id) ON DELETE CASCADE,
       space_id TEXT NOT NULL, author TEXT NOT NULL, day TEXT NOT NULL, question TEXT NOT NULL,
@@ -264,12 +268,17 @@ function createStore({ exec, one, all, run, transaction, close }) {
       ${attachmentFields},l.reply_to AS replyTo,
       EXISTS(SELECT 1 FROM reports r WHERE r.entry_id=e.id AND r.reporter=?) AS reported,
       EXISTS(SELECT 1 FROM stars s WHERE s.entry_id=e.id AND s.user_id=?) AS starred,
-      p.category,p.due,p.finished,a.day,a.question,ms.seen
+      p.category,p.due,p.finished,a.day,a.question,ms.seen,wd.rev AS wish_rev,wd.body AS wish_body
       FROM entries e LEFT JOIN plans p ON p.entry_id=e.id LEFT JOIN answers a ON a.entry_id=e.id
+      LEFT JOIN wish_details wd ON wd.entry_id=e.id
       LEFT JOIN message_status ms ON ms.entry_id=e.id
       LEFT JOIN message_links l ON l.entry_id=e.id
       WHERE e.space_id=? ORDER BY e.created_at DESC,e.rowid DESC`, id, id, spaceId);
-    for (const { kind, ...entry } of rows) {
+    for (const { kind,wish_rev,wish_body,...entry } of rows) {
+      if (kind==="wishes") {
+        entry.rev=wish_rev||0;
+        entry.plan=JSON.parse(wish_body||"{}");
+      }
       records[kind].push({ ...entry, completed: !!entry.completed, reported: !!entry.reported, starred: !!entry.starred });
     }
     const messages=new Map(records.messages.map(m=>[m.id,m]));

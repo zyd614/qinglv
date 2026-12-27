@@ -35,7 +35,7 @@ function routeTo(target,historyMove=false) {
     delete viewOptions.dateId;
     delete viewOptions.dateHistory;
   }
-  if (!historyMove && target!==tab) history.pushState(null,"",pagePath(target));
+  if (!historyMove && (target!==tab||target==="future"&&location.search)) history.pushState(null,"",pagePath(target));
   tab=target;
   journalUI.newPage=true;
 }
@@ -151,6 +151,7 @@ function renderSection() {
   if (["calendar","events","ledger","goals"].includes(tab)) return crumb+extraPages[tab]();
   if (tab==="dailies") return crumb+dailyPage();
   if (tab==="wishes") return crumb+wishPage();
+  if (tab==="future") return crumb+futurePage();
   if (tab==="messages") return crumb+messagePage();
   return `${crumb}<header class="subheading"><h1>${title}</h1><p>${detail}</p></header>${extraPages[tab]()}`;
 }
@@ -161,6 +162,7 @@ setInterval(()=>{
 
 function afterSection() {
   if (tab==="calendar") mountCalendar();
+  if (tab==="wishes"||tab==="future") mountWishes();
   if (tab==="ledger"||tab==="goals") mountLedger();
   scheduleLetters();
   syncMusic();

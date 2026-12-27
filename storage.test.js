@@ -401,10 +401,11 @@ test("装扮独立同步，背景照片仅本人可读，导出、清理和备�
   assert.equal(restoreArchive(snapshot,dir,target).files,1);
   // v2 contains appearance and receipts. v1 predates both.
   const [header,...rows]=fs.readFileSync(snapshot,"utf8").trimEnd().split("\n").map(line=>JSON.parse(line));
-  assert.equal(header.format,"xiangyu-v5");
+  assert.equal(header.format,"xiangyu-v6");
   const previous=header.tables.slice(0,header.tables.indexOf("message_links"));
-  for (const version of ["v2","v3","v4"]) {
-    const schema=version==="v4"?header.tables.slice(0,header.tables.indexOf("track_files")):previous;
+  for (const version of ["v2","v3","v4","v5"]) {
+    const schema=version==="v5"?header.tables.slice(0,header.tables.indexOf("wish_details")):
+      version==="v4"?header.tables.slice(0,header.tables.indexOf("track_files")):previous;
     const text=[{...header,tables:schema,format:"xiangyu-"+version},...rows.filter(([t])=>schema.includes(t))]
       .map(row=>JSON.stringify(row)+"\n").join("");
     const file=path.join(dir,version+"-"+require("./database").hash(text)+".jsonl");
@@ -477,6 +478,7 @@ test("校验并迁移旧图，定时备份、清理、离线恢复和拒绝损�
   assert.equal(usage(store,space).used,png.length);
   await a("profile",{image:picture},200,"PATCH");
   await a("together/expense",{amount:"1.90",category:"旅行",day:"2026-12-20",title:"地铁"});
+  await a("wishes",{content:"看日出",steps:["选海滩"],year:"2030"},201);
   await store.maintenance();
   await store.maintenance();
   assert.equal(store.one("SELECT count(*) AS n FROM snapshots").n,1);
@@ -491,6 +493,7 @@ test("校验并迁移旧图，定时备份、清理、离线恢复和拒绝损�
   const db=openStore(dbfile);
   try {
     assert.equal(db.state(alice).dailies[0].content,"一起看海");
+    assert.equal(db.state(alice).wishes[0].plan.steps[0].title,"选海滩");
     assert.equal(db.picture(db.member(alice),"photos",id),picture);
     assert.equal(db.one("SELECT count(*) AS n FROM sessions").n,0);
     assert.equal(db.one("SELECT count(*) AS n FROM together_log").n,1);
@@ -1358,4 +1361,110 @@ test("共同存钱目标调整后保留双方记录，存入记录只能由本�
   assert.equal(updated.filter(r=>r.goal===id).reduce((n,r)=>n+r.amount,0),89999);
   await a("together/goal",edit,409);
   await a("together/remove",{id,rev:2},409);
+});
+
+
+test("人生计划按成员分工，修改校验版本，恢复心愿还原步骤和双方选择",async t=>{
+  const {a,b,c,session,store,bob}=await platform(t),d=session();
+  const stranger=(await d("register",{username:"newspace",password},201)).user.id;
+  await c("join",{code:(await d("invites",{})).invite.code});
+  const goal=(await b("together/goal",{title:"旅行金",amount:"5000"})).together.rows[0].id;
+  const draft={content:"去大理",year:"2032",category:"旅行",goal,steps:["做好攻略"]};
+  await c("wishes",draft,404);
+  await a("wishes",{...draft,year:"0"},400);
+  await a("wishes",{...draft,steps:["",null]},400);
+  const {wishes}=await a("wishes",draft,201);
+  assert.equal(wishes.length,1);
+  const {id,plan}=wishes[0],path="wishes/"+id;
+  const change=async(who,rev,action,values={},status=200)=>(await who(path,{action,rev,...values},status,"PATCH")).wishes?.[0];
+  assert.equal(plan.year,"2032");
+  assert.equal(plan.goal,goal);
+  const step={owner:bob,title:"买去程车票",due:"2032-06-05"};
+  await change(c,1,"addStep",step,404);
+  await change(a,1,"addStep",{...step,owner:stranger},400);
+  await change(a,1,"addStep",{...step,due:"2032-06-31"},400);
+  const added=await change(a,1,"addStep",step);
+  const mark={step:added.plan.steps[1].id,checked:true};
+  await change(a,2,"checkStep",mark,403);
+  await change(b,2,"removeStep",mark,403);
+  await change(b,2,"editStep",{...step,...mark},403);
+  assert.equal((await change(b,2,"checkStep",mark)).plan.steps[1].checkedBy,bob);
+  await change(a,2,"pick",{picked:true},409);
+  await change(a,3,"pick",{picked:true});
+  const both=await change(b,4,"pick",{picked:true});
+  assert.equal(new Set(both.plan.picks).size,2);
+  await change(a,4,"trash",{},409);
+  const updated=(await a(path,{...draft,rev:5,due:"2032-06-06"},200,"PATCH")).wishes[0];
+  assert.equal(updated.plan.year,undefined);
+  assert.equal(updated.plan.steps.length,2);
+  assert.equal((await change(a,6,"editStep",{...mark,...step,title:"订往返票"})).plan.steps[1].checkedBy,"");
+  await change(b,7,"trash");
+  assert.equal(store.one("SELECT count(*) n FROM wish_details").n,0);
+  await b("privacy/restore",{id},403);
+  const restored=(await a("privacy/restore",{id})).wishes[0];
+  assert.equal(restored.plan.steps[1].title,"订往返票");
+  assert.equal(restored.plan.picks.length,2);
+  assert.equal((await change(a,8,"removeStep",mark)).plan.steps.length,1);
+});
+
+test("人生计划保留旧心愿，完成与撤销不抹掉各自的回忆，导出只含本人内容",async t=>{
+  const {a,b,store}=await platform(t);
+  const goal=(await b("together/goal",{title:"另一人的目标",amount:"500"})).together.rows[0].id;
+  const {id}=(await a("wishes",{content:"共同读书"},201)).wishes[0],path="wishes/"+id;
+  store.run("DELETE FROM wish_details WHERE entry_id=?",id);
+  const update=(user,rev,fields,status=200)=>user(path,{...fields,rev},status,"PATCH");
+  const step={action:"addStep",title:"选一本短篇集",owner:""};
+  await update(b,0,step);
+  await update(a,1,{content:"读完一本书",goal});
+  await update(a,2,{action:"reflection",note:"还没读完"},409);
+  await update(b,2,{completed:true});
+  await update(b,3,step,409);
+  await update(a,3,{action:"reflection",note:"第一页的词句"});
+  await update(b,4,{action:"reflection",note:"最后一页的词句"});
+  await update(a,5,{completed:false});
+  const done=(await update(a,6,{completed:true})).wishes[0];
+  assert.equal(done.plan.memories.length,2);
+  const own=JSON.stringify(await a("privacy/export",{password}));
+  assert.ok(own.includes("第一页的词句"));
+  for (const key of [goal,step.title,"最后一页的词句"]) assert.ok(!own.includes(key));
+  const partner=JSON.stringify((await b("privacy/export",{password})).wishContributions);
+  assert.ok(partner.includes("最后一页的词句")&&partner.includes(step.title)&&!partner.includes("第一页的词句"));
+  const cleared=await update(b,7,{action:"reflection",note:""});
+  assert.equal(cleared.wishes[0].plan.memories[0].note,"第一页的词句");
+});
+
+test("人生计划由旅行足迹完成后拒绝旧操作，已过期的目标不能跨空间重绑",async t=>{
+  const {a,b}=await platform(t);
+  const w=(await a("wishes",{content:"一起看海",category:"旅行",steps:["选城市"]},201)).wishes[0];
+  const trip=await b("together/trip",{day:"2024-05-01",title:"厦门",wish:w.id,wishTitle:w.content});
+  assert.equal(trip.wishes[0].rev,w.rev+1);
+  assert.equal(trip.wishes[0].completed,true);
+  assert.equal(trip.wishes[0].plan.steps.length,1);
+  await a("wishes/"+w.id,{rev:w.rev,completed:false},409,"PATCH");
+  await a("wishes/"+w.id,{rev:w.rev+1,content:w.content,goal:trip.together.rows[0].id},404,"PATCH");
+});
+
+
+test("人生计划注销时清除本人在对方心愿和回收站副本中的步骤与回忆",async t=>{
+  const {a,b,alice,admin,store,space}=await platform(t);
+  const goal=(await a("together/goal",{title:"存钱",amount:"500"})).together.rows[0].id;
+  for (const recycle of [true,false]) {
+    const w=(await b("wishes",{content:"看场演出",steps:["保留的步骤"],goal},201)).wishes[0];
+    const path="wishes/"+w.id;
+    await a(path,{action:"addStep",title:"清除的步骤",owner:alice,rev:1},200,"PATCH");
+    await a(path,{action:"pick",picked:true,rev:2},200,"PATCH");
+    await a(path,{completed:true,rev:3},200,"PATCH");
+    await a(path,{action:"reflection",note:"清除的回忆",rev:4},200,"PATCH");
+    if (recycle) await b(path,{action:"trash",rev:5},200,"PATCH");
+  }
+  await a("separation",{spaceId:space,action:"request"});
+  await b("separation",{spaceId:space,action:"confirm"});
+  store.run("UPDATE separations SET confirmed=?",Date.now()-2*DAY);
+  await admin("admin/pairs/"+space,{decision:"approve"},200,"PATCH");
+  await a("login",{username:"alice",password});
+  await a("privacy/close",{password,confirm:"注销账号"});
+  for (const row of [store.one("SELECT body FROM wish_details").body,store.one("SELECT payload FROM recycle").payload]) {
+    assert.ok(row.includes("保留的步骤"));
+    for (const key of [goal,alice,"清除的步骤","清除的回忆"]) assert.ok(!row.includes(key));
+  }
 });

@@ -2,6 +2,7 @@ const {randomUUID} = require("node:crypto");
 const {fail} = require("./database");
 const {togetherCatalog:catalog} = require("./catalog");
 const calendarRules=require("./schedule");
+const {bumpWish}=require("./wish-details");
 const {currentRoom,controlRoom}=require("./listening");
 const {acceptMedia,checkSpace,unpack}=require("./media");
 
@@ -420,6 +421,7 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
             AND content=? AND completed=0`,row.wish,space,row.title);
           requireValue(changed.changes,"心愿已变化，请刷新后重试。",409);
           run(`INSERT INTO plans VALUES(?,'日常','',?) ON CONFLICT(entry_id) DO UPDATE SET finished=excluded.finished`,row.wish,now);
+          bumpWish(store,row.wish);
         }
         save({status:"done",offer:null,finished:now});
         task("date");
@@ -586,6 +588,7 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
           wish,space,text(b.wishTitle,100));
         requireValue(changed.changes,"旅行心愿已变化，请重新选择。",409);
         run("UPDATE plans SET finished=? WHERE entry_id=?",now,wish);
+        bumpWish(store,wish);
         fields.wish=wish;
       }
       if (old) update(old,fields);

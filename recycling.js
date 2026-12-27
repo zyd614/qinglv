@@ -1,7 +1,7 @@
 "use strict";
 const {fail}=require("./database");
 const {DAY,unpack,checkSpace}=require("./media");
-const children=["plans","answers","photo_tasks","stars","message_status","message_links","message_reactions"];
+const children=["plans","answers","photo_tasks","stars","message_status","message_links","message_reactions","wish_details"];
 const supported=new Set(["dailies","messages","wishes","plan","event","expense","goal","deposit","trip","song"]);
 
 function stash(store,row,payload,image="") {
@@ -58,6 +58,7 @@ function restore(store,user,id) {
       }
       insertRow(store,"entries",{...data.entry,image:row.image});
       for (const t of children) for (const value of data[t]||[]) insertRow(store,t,value);
+      if (row.kind==="wishes") require("./wish-details").bumpWish(store,id);
     } else {
       if (row.kind==="deposit" && !store.one(`SELECT 1 FROM together_log WHERE id=? AND space_id=? AND kind='goal'`,
         JSON.parse(data.moment.body).goal,row.space_id)) fail(409,"请先恢复存钱目标。");
