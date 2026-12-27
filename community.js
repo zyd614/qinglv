@@ -101,18 +101,8 @@ function pairingSettings() {
     ${request&&!request.mine&&!request.ready?serviceButton("confirm","同意解绑","check","primary"):""}</div>`);
 }
 
-function awardList() {
-  const days=Number($("days").textContent);
-  const awards=[
-    ["book-heart","第一篇手记",state.dailies.length>0],["message-circle-heart","第一封信",state.messages.length>0],
-    ["sparkles","心愿成真",state.wishes.some(w=>w.completed)],
-    ...[100,365,520,1314].map(d=>["heart",d+" 天",days>=d]),
-  ];
-  return `<p class="sub">已解锁 ${awards.filter(a=>a[2]).length} / ${awards.length} 枚，按相伴天数和手记实时计算。</p>
-    <div class="awards">${awards.map(([glyph,name,earned])=>`<div class="${earned?"earned":""}">${icon(earned?glyph:"lock-keyhole")}${name}</div>`).join("")}</div>`;
-}
 function achievements() {
-  openEditor("相伴徽章",awardList());
+  navigate("awards");
 }
 
 function ranking() {

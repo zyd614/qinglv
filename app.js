@@ -37,7 +37,7 @@ async function api(route, method = "GET", body = {}) {
   const data = await response.json();
   if (!response.ok) {
     if ((response.status === 401 || response.status === 412) && route !== "login" && state) signOut();
-    throw new Error(data.error || "操作失败，请重试。");
+    throw Object.assign(new Error(data.error || "操作失败，请重试。"),{status:response.status});
   }
   return data;
 }
@@ -111,6 +111,8 @@ function render(next) {
     resetTravel();
     resetCalendar();
     resetCompanion();
+    resetCottage();
+    resetCollection();
     resetWishFilters();
     resetDailyFilters();
     coverSelection=coverKey="";
@@ -303,7 +305,7 @@ function openEditor(title, fields, label, action) {
 $("close").onclick = () => $("modal").close();
 $("modal").onclose = () => {
   const kind=$("modal").dataset.kind;
-  if (!$("modal").open&&["post","album","trip","postcard","calendar","ledger","wish","companion"].includes(kind)) {
+  if (!$("modal").open&&["post","album","trip","postcard","calendar","ledger","wish","companion","collection"].includes(kind)) {
     $("fields").replaceChildren();
     $("modal").removeAttribute("data-kind");
     saveAction=null;

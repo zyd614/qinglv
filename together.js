@@ -58,6 +58,7 @@ function togetherState(store,data) {
   const quizKey=row=>row.kind==="quiz"?row.day:row.kind==="duelanswer"?row.challenge:null;
   const now=Date.now(),favorites=new Set();
   const albumPhotos=new Set(data.dailies.filter(entry=>entry.image).map(entry=>entry.id));
+  const diaryIds=new Set(data.dailies.map(entry=>entry.id));
   const tracks=new Set(store.all("SELECT id FROM track_files WHERE space_id=?",space).map(r=>r.id));
   for (const row of rows) {
     if (row.kind==="letterstar"&&row.author===data.user.id) favorites.add(row.letter);
@@ -66,6 +67,8 @@ function togetherState(store,data) {
   }
   for (const row of rows) {
     if (row.kind==="focus") row.status=companion.phase(row,now);
+    if (row.kind==="edition"&&!albumPhotos.has(row.cover)) row.cover="";
+    if (row.kind==="chapter"&&!diaryIds.has(row.entry)) row.entry="";
     if (row.kind==="trip") {
       // Older trips stored just the cover. Hide moderated photos without changing the stored itinerary.
       row.photos=(row.photos||[row.photo]).filter(id=>albumPhotos.has(id));
@@ -164,7 +167,60 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
   };
   const update=(row,fields)=>run("UPDATE together_log SET body=?,updated=? WHERE id=? AND space_id=?",
     JSON.stringify({...JSON.parse(row.body),...fields}),now,row.id,space);
+  function revise(tag,fields) {
+    const row=one("SELECT id,body FROM together_log WHERE space_id=? AND kind=? AND tag=?",space,kind,tag);
+    const rev=row?JSON.parse(row.body).rev:0;
+    requireValue(b.rev===rev,"另一端刚刚修改过，请重新载入后再编辑。",409);
+    if (row) update(row,{...fields,rev:rev+1});
+    else put(kind,{...fields,rev:1},tag);
+  }
   switch(kind) {
+    case "layout": {
+      const positions={};
+      requireValue(b.positions&&typeof b.positions==="object"&&!Array.isArray(b.positions));
+      for (const [key,pos] of Object.entries(b.positions)) {
+        requireValue(Object.hasOwn(catalog.furniture,key)&&pos&&typeof pos.flip==="boolean");
+        if (Object.hasOwn(catalog.items,key)) requireValue(owns(key),"请先解锁这件家具。",403);
+        const margin=catalog.furniture[key][3];
+        positions[key]={x:integer(pos.x,margin,800-margin),y:integer(pos.y,310,key==="rug"?395:433),flip:pos.flip};
+      }
+      revise("shared",{positions});
+      break;
+    }
+    case "housework": {
+      current();
+      put(kind,{day,chore:choice(b.chore,catalog.chores)},me+day);
+      task(kind);
+      break;
+    }
+    case "edition": case "chapter": case "epilogue": {
+      const year=integer(b.year,1900,9999);
+      if (kind==="epilogue") {
+        revise(me+year,{year,note:optional(b.note)});
+        break;
+      }
+      const chapter=kind==="chapter";
+      const month=chapter?integer(b.month,1,12):null;
+      const period=String(year)+(chapter?"-"+String(month).padStart(2,"0"):"");
+      const key=text(chapter?b.entry:b.cover,48,true);
+      if (key!=="") {
+        const diary=one("SELECT created_at,image<>'' AS photo FROM entries WHERE space_id=? AND id=? AND kind='dailies'",space,key);
+        requireValue(diary&&chinaDay(diary.created_at).startsWith(period)&&(chapter||diary.photo),"请重新选择这一时段的日常。");
+      }
+      if (chapter) revise(period,{year,month,entry:key,note:text(b.note,80,true)});
+      else revise(period,{year,title:text(b.title,18),cover:key,style:choice(b.style,["linen","sea","tea"])});
+      break;
+    }
+    case "pinbadge": {
+      const badge=text(b.badge,36,true);
+      if (badge) {
+        const data=store.state(me);
+        data.together=togetherState(store,data);
+        requireValue(require("./badge-rules")(data).some(r=>r.key===badge&&r.earned),"请选择已点亮的徽章。");
+      }
+      revise(me,{badge});
+      break;
+    }
     case "mood": {
       const tag=me+day;
       const row=one("SELECT id,body FROM together_log WHERE space_id=? AND kind='mood' AND tag=?",space,tag);

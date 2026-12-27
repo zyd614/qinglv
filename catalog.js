@@ -11,7 +11,7 @@ const togetherCatalog = {
     dailies:["日常","notebook-pen","record","沿时间线翻阅手记"],
     album:["双人相册","images","record","照片墙、时间轴和共同相册"],
     messages:["信箱","mail","record","图文、语音、引用回复和每日问答"],
-    yearbook:["年度回忆册","book-heart","record","一月一页，珍藏这一年"],
+    yearbook:["年度回忆册","book-heart","record","挑封面、写下两个人的年度寄语"],
     letters:["时光邮局","mailbox","record","写给此刻的你，也写给未来的我们"],
     trips:["旅行足迹","map-pinned","record","回放路线、翻看旅行相册和制作明信片"],
     songs:["音乐空间","disc-3","record","两个人的歌单，隔着距离一起听"],
@@ -19,7 +19,7 @@ const togetherCatalog = {
     review:["恋爱月报","chart-no-axes-column","record","每月留下的小习惯"],
     year:["年度报告","calendar-heart","record","把一整年装进口袋"],
     book:["纪念册","book-heart","record","导出整本图文手记"],
-    room:["相遇小屋","house","play","种树、养猫和添置家具"],
+    room:["相遇小屋","house","play","布置客厅，一起照料庭院和橘猫"],
     gifts:["惊喜礼盒","gift","play","留一份到日子才能拆的惊喜"],
     kiss:["想你一下","heart","play","轻轻告诉对方，我想你了"],
     quiz:["默契挑战","messages-square","play","每天答一题，也可以给对方出一道专属题。"],
@@ -46,7 +46,7 @@ const togetherCatalog = {
     privacy:["数据与隐私","shield-check","mine","查看额度、导出资料和恢复记录"],
     theme:["空间装扮","palette","mine","配色、字体、插画和私人背景"],
     install:["添加到桌面","smartphone","mine","从手机或电脑桌面打开相遇"],
-    awards:["相伴徽章","award","mine","收藏一路走来的成就"],
+    awards:["相伴徽章","award","mine","收藏两个人的第一次，佩戴喜欢的徽章"],
     inbox:["消息与提醒","bell","mine","站内通知、反馈和邮件设置"],
     pairing:["配对管理","heart-handshake","mine","查看当前配对和解绑进度"]
   },
@@ -102,13 +102,21 @@ const togetherCatalog = {
   ],
   challenges:["窗外的天空","今天的第一口","手边的蓝色","脚下的路","藏起来的爱心","今天的光影","最舒服的角落","身边的圆形","回家的路灯","你想带我去的地方","桌上的小物","一张倒影","看到的花草","今天的笑脸","特别的门牌","喜欢的颜色","晚饭时分","想分享的风景","一抹绿色","一双鞋","夜色里的光"],
   seasons:["spring","summer","autumn","winter"],
+  chores:["打扫客厅","泡一壶茶","整理书架","晒晒被子"],
+  // Floor anchors in the 800 × 460 illustration, with horizontal clearance.
+  furniture:{
+    rug:["编织地毯",407,385,205],sofa:["双人沙发",366,340,148],lamp:["落地灯",185,325,55],
+    table:["小茶几",409,407,86],plant:["龟背竹",702,382,69],shelf:["藏书柜",660,322,93],
+    radio:["复古收音机",127,395,63],easel:["风景画架",58,333,56]
+  },
   items:{
+    radio:["复古收音机",3,"radio"],easel:["风景画架",4,"presentation"],
     flowers:["窗边花盆",2,"flower-2"], bench:["双人长椅",4,"armchair"], cat:["橘猫团团",6,"cat"],
     lights:["星光灯串",5,"sparkles"], swing:["树下秋千",8,"wind"], ball:["猫咪毛线球",3,"circle-dot"],
     scarf:["猫咪小围巾",4,"ribbon"],winter:["雪中小屋",10,"snowflake"],
     autumn:["金色秋日",10,"leaf"], spring:["樱花时节",10,"flower"], summer:["夏日原野",10,"sun"]
   },
-  rewards:{diary:["写日常",2],answer:["回答今日一问",2],kiss:["送出想念",1],water:["给树浇水",1],feed:["喂猫",1],brush:["梳毛",1],playcat:["陪玩",1],quiz:["默契挑战",1],photo:["每日拍照",2],date:["完成约会",3],hundred:["完成一件小事",2]}
+  rewards:{housework:["照料小屋",1],diary:["写日常",2],answer:["回答今日一问",2],kiss:["送出想念",1],water:["给树浇水",1],feed:["喂猫",1],brush:["梳毛",1],playcat:["陪玩",1],quiz:["默契挑战",1],photo:["每日拍照",2],date:["完成约会",3],hundred:["完成一件小事",2]}
 };
 function pagePath(key) {
   if (key==="home") return "/";

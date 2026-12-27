@@ -1,10 +1,11 @@
 "use strict";
 const seasons=togetherCatalog.seasons;
 function roomTime() {
-  const bj=new Date(Date.now()+28800000), h=bj.getUTCHours(),month=bj.getUTCMonth()+1;
+  const bj=new Date(Date.now()+serverClockSkew+28800000), h=bj.getUTCHours(),month=bj.getUTCMonth()+1;
   const override=rowsOf("item").filter(r=>r.visible && seasons.includes(r.item)).sort((a,b)=>b.updated-a.updated)[0];
   const season=override?.item||seasons[Math.floor(month%12/3+3)%4];
-  return {period:h<6||h>=19?"夜晚":h>=16?"黄昏":"白天",season};
+  const period=h<6||h>=19?"夜晚":h>=16?"黄昏":"白天";
+  return {period:tab==="room"&&roomView.light||period,season};
 }
 function cottageScene() {
   const {period,season}=roomTime(),night=period==="夜晚", dusk=period==="黄昏";
@@ -78,39 +79,201 @@ function cottageScene() {
   ${snow?repeat(60,i=>`<circle cx="${i*271%800}" cy="${i*69%430}" r="${1+i%3}" fill="white" opacity=".75"/>`):""}
   </svg>`;
 }
-function roomPage() {
-  const {balance,earned,tasks,growth}=state.together,items=rowsOf("item");
-  const complete=key=>tasks.some(r=>isMe(r)&&r.task===key);
-  const hasCat=items.some(i=>i.item==="cat");
-  const taskLinks={diary:"dailies",answer:"messages",kiss:"kiss",photo:"photo",quiz:"quiz",date:"calendar",hundred:"hundred"};
-  const {season,period}=roomTime();
-  const store=Object.entries(togetherCatalog.items).map(([k,[title,cost,glyph]])=>{
-    const owned=items.find(i=>i.item===k);
+let roomView;
+function resetCottage() {
+  roomView={conflict:false,yard:false,light:"",panel:"today",draft:null,selected:"sofa"};
+}
+resetCottage();
+const roomHas=key=>rowsOf("item").some(r=>r.item===key&&r.visible);
+const roomTransform=p=>`translate(${p.x} ${p.y}) scale(${p.flip?-1:1} 1)`;
+function roomPositions(saved={}) {
+  const result={};
+  for (const [key,[,x,y]] of Object.entries(togetherCatalog.furniture)) {
+    if (!togetherCatalog.items[key]||rowsOf("item").some(r=>r.item===key))
+      result[key]={...(saved[key]||{x,y,flip:false})};
+  }
+  return result;
+}
+function roomEditor() {
+  const {positions}=roomView.draft;
+  return `<div class="room-editor"><div class="room-picker">${Object.keys(positions).filter(k=>!togetherCatalog.items[k]||roomHas(k)).map(k=>
+    doBtn("pickFurniture",togetherCatalog.furniture[k][0],"","link",k)).join("")}</div>
+    <div class="room-move">${["left","up","down","right"].map((dir,i)=>doBtn("nudgeFurniture","向"+"左上下右"[i]+"移动","arrow-"+dir,"icon",dir)).join("")}
+      ${doBtn("mirrorFurniture","翻转","flip-horizontal","link")}${doBtn("resetFurniture","还原","rotate-ccw","link")}</div>
+    <p class="sub">拖动家具，或在列表中选择后轻点地板。方向键可以微调，保存后对方也能看到。</p>
+    ${roomView.conflict?`<p role="alert">对方已经重新布置过。载入最新布局后，这次未保存的调整将被放弃。</p>
+      ${doBtn("cancelLayout","载入最新布局","refresh-cw","primary")}`:
+      `<div class="quick">${doBtn("cancelLayout","取消","", "outline")}${doBtn("saveLayout","保存布置","check","primary")}</div>`}</div>`;
+}
+function roomChores(info) {
+  const {today,days}=info;
+  return `<section class="chore-list"><h2>今天谁当家</h2>
+    <p class="sub">一起打理了 ${days} 天${days?" · 窗台的花开了":" · 两个人都做完，窗边就会开花"}</p>
+    ${[state.user,partner()].map(p=>{
+      const record=today.find(r=>r.author===p.id);
+      return lineItem(esc(p.name),record?esc(record.chore):"还没选家务",record?icon("check"):"",avatar(p));
+    }).join("")}
+    ${today.some(isMe)?`<div class="room-done">${icon(today.length===2?"flower-2":"coffee")} ${today.length===2?"今天也一起把家收拾好了":"今天的家务完成了，等对方回家"}</div>`:
+      `<div class="chore-buttons">${togetherCatalog.chores.map((name,i)=>doBtn("housework",name,["brush","coffee","library","sun"][i],"soft",name)).join("")}</div>
+      <p class="sub">任选一件，每人每天获得 1 颗爱心。</p>`}
+    <div class="chore-days" aria-label="近七天的家务">${roomRepeat(7,i=>{
+      const date=addDays(todayKey(),i-6),n=info.counts[date]||0;
+      return `<span title="${date} · ${n} 人完成" data-n="${n}">${icon(n===2?"flower-2":n?"sprout":"circle-dashed")}${i===6?"今":Number(date.slice(-2))}</span>`;
+    })}</div></section>`;
+}
+function roomStore(season) {
+  return `<div class="shop-grid">${Object.entries(togetherCatalog.items).map(([k,[name,cost,glyph]])=>{
+    const owned=rowsOf("item").find(i=>i.item===k);
     const active=owned?.visible&&(!seasons.includes(k)||season===k);
-    return `<div class="furnishing">${icon(glyph)}<b>${title}</b>${owned?
+    return `<div class="furnishing">${icon(glyph)}<b>${name}</b>
+      <small>${togetherCatalog.furniture[k]?"客厅":seasons.includes(k)?"四季":["cat","lights","scarf","ball"].includes(k)?"全屋":"庭院"}</small>${owned?
       doBtn(active?"hideItem":"placeItem",active?"收起":"布置",active?"check":"plus","link",owned.id):
       doBtn("buy",cost+" 爱心","heart","soft",k)}</div>`;
-  }).join("");
-  return `<div class="duo-grid split"><div class="stack"><section class="paper cottage">
-    <div class="sky-scene">${cottageScene()}<button type="button" class="sky-tap ${period==="黄昏"?"dusk":""}" data-do="starlight" aria-label="轻点天空，寻找彩蛋"></button></div>
-    <div class="stack"><div class="paper-head"><b>${togetherCatalog.items[season][0]} · ${period}</b>
-    <strong>${icon("heart")} ${balance} 颗爱心</strong></div>
-    <p class="sub">一起浇水 ${growth.water||0} 次${hasCat?" · 投喂 "+esc(petName())+" "+(growth.feed||0)+" 次":""} · 共获得 ${earned} 颗爱心</p>
-    <div class="quick">${complete("water")?"<span>今天已浇水</span>":doBtn("water","浇水","droplets","primary")}
-      ${hasCat?complete("feed")?"<span>今天已喂猫</span>":doBtn("feed","喂猫","cat"):""}</div>
-    <p class="sub">${rowsOf("starlight").length?"你们的星章已经挂在天空。":"两个人同一天浇水后，试试轻点天上的太阳或月亮。"}</p>
-    ${state.festival?`<p>为${esc(state.festival)}亮起了小灯。</p>`:""}
-    </div></section>
-    ${petPanel(hasCat)}
-    ${panel("布置你们的小屋",`<div class="shop-grid">${store}</div><p class="sub">花费两人共有的爱心解锁。布置会同步给对方，收起后可随时放回。时间和季节默认随北京时间变化。</p>`)}</div>
-    <aside>${panel("今日任务",Object.entries(togetherCatalog.rewards).map(([k,[name,points]])=>lineItem(name,
-      `${tasks.filter(t=>t.task===k).length} / 2 人完成 · +${points} 爱心`,
-      complete(k)?icon("check-circle"):taskLinks[k]?goPage(taskLinks[k],"去完成"):Object.hasOwn(catTasks,k)&&!hasCat?"<small>需领养橘猫</small>":doBtn(k,name,"","link"))).join("")+
-      '<p class="sub">每项每人每日奖励一次。完成共享日程或勾选小事的奖励归操作人，余额由两人共享。</p>')}</aside></div>`;
+  }).join("")}</div><p class="sub">使用两人共有的爱心。收起后可以随时放回，家具位置会保留。</p>`;
+}
+function roomTasks(hasCat,complete) {
+  const links={diary:"dailies",answer:"messages",kiss:"kiss",photo:"photo",quiz:"quiz",date:"calendar",hundred:"hundred"};
+  return Object.entries(togetherCatalog.rewards).map(([key,[name,points]])=>lineItem(name,
+    `${state.together.tasks.filter(t=>t.task===key).length} / 2 人完成 · +${points} 爱心`,
+    complete(key)?icon("check-circle"):links[key]?goPage(links[key],"去完成"):key==="housework"?doBtn("roomPanel","选家务","","link","today"):
+    Object.hasOwn(catTasks,key)&&!hasCat?"<small>需领养橘猫</small>":doBtn(key,name,"","link"))).join("")+
+    `<p class="sub">每项每人每天奖励一次，余额两人共享。累计获得 ${state.together.earned} 颗爱心。</p>`;
+}
+function roomPage() {
+  const {balance,tasks,growth}=state.together,{yard,light,draft,panel}=roomView;
+  const complete=key=>tasks.some(r=>isMe(r)&&r.task===key);
+  const hasCat=rowsOf("item").some(i=>i.item==="cat");
+  const work=rowsOf("housework"),counts={};
+  for (const r of work) counts[r.day]=(counts[r.day]||0)+1;
+  const days=Object.values(counts).filter(n=>n===2).length;
+  const {season,period}=roomTime(),layout=rowsOf("layout")[0];
+  const pos=draft?.positions||roomPositions(layout?.positions);
+  const aside=draft?roomEditor():panel==="today"?roomChores({days,counts,today:work.filter(r=>r.day===todayKey())}):
+    panel==="pet"?petPanel(hasCat):panel==="shop"?roomStore(season):roomTasks(hasCat,complete);
+  return `<div class="house-page"><header class="pair-heading"><h1>相遇小屋</h1><div class="room-balance">${icon("heart")} ${balance} 颗爱心</div></header>
+    <div class="house-spread"><section>
+      <div class="room-top">${draft?"<b>布置客厅</b>":`<div class="room-tabs">${["客厅","庭院"].map((label,i)=>doBtn("roomZone",label,"",yard===!!i?"current":"",i)).join("")}</div>`}
+      <div class="room-weather"><span>${togetherCatalog.items[season][0]}</span>
+      <select aria-label="预览光线" id="roomLight">${["","白天","黄昏","夜晚"].map(x=>`<option value="${x}" ${x===light?"selected":""}>${x?"预览"+x:"自动 · "+period}</option>`).join("")}</select></div></div>
+      <div class="sky-scene ${draft?"moving":""}" ${draft?'id="roomDraft" tabindex="0" aria-label="用方向键移动所选家具"':""}>
+      ${yard?`${cottageScene()}<button type="button" class="sky-tap ${period==="黄昏"?"dusk":""}" data-do="starlight" aria-label="轻点天空，寻找彩蛋"></button>`:livingScene(pos,period,season,days)}
+      </div>
+      ${draft?"":`<div class="room-under"><p class="sub">${yard?`一起浇水 ${growth.water||0} 次${state.festival?" · "+esc(state.festival)+"亮起了小灯":""}`:roomHas("cat")?"点一下，摸摸"+esc(petName()):layout?"布置于 "+stampDay(layout.updated):"六件家具，等你们放到喜欢的位置"}</p>
+      <div class="quick">${!yard?doBtn("editLayout","布置家具","move","primary"):""}${complete("water")?"<span>已浇水</span>":doBtn("water","浇水","droplets","soft")}</div></div>
+      ${yard?`<p class="sub">${rowsOf("starlight").length?"你们的星章已经挂在天空。":"两人今天都浇过水后，试试轻点天上的太阳或月亮。"}</p>`:""}`}
+    </section>
+    <aside>${draft?"":`<div class="room-tabs">${Object.entries({today:"日常",pet:"猫咪",shop:"商店",tasks:"任务"}).map(([k,v])=>doBtn("roomPanel",v,"",panel===k?"current":"",k)).join("")}</div>`}
+      <div class="room-details">${aside}</div></aside></div></div>`;
 }
 extraPages.room=roomPage;
+function selectFurniture(key) {
+  roomView.selected=key;
+  document.querySelectorAll("[data-furniture]").forEach(el=>el.classList.toggle("chosen",el.dataset.furniture===key));
+  document.querySelectorAll('[data-do="pickFurniture"]').forEach(btn=>btn.setAttribute("aria-pressed",String(btn.dataset.value===key)));
+}
+function moveFurniture(dx,dy,mirror=false) {
+  const key=roomView.selected,margin=togetherCatalog.furniture[key][3],p=roomView.draft.positions[key];
+  p.x=Math.max(margin,Math.min(800-margin,Math.round(p.x+dx)));
+  p.y=Math.max(310,Math.min(key==="rug"?395:433,Math.round(p.y+dy)));
+  if (mirror) p.flip=!p.flip;
+  document.querySelector(`[data-furniture="${key}"]`).setAttribute("transform",roomTransform(p));
+}
+function petReaction(message) {
+  const cat=$("hearthCat");
+  if (cat) {
+    cat.classList.remove("happy");
+    cat.getBoundingClientRect();
+    cat.classList.add("happy");
+    setTimeout(()=>cat.classList.remove("happy"),1700);
+  }
+  toast(petName()+message);
+}
+async function careForCat(key) {
+  await saveTogether(key,{});
+  if (tab==="room") petReaction({feed:"吃饱了，伸了个懒腰。",brush:"眯起了眼睛。",playcat:"追着你的手跑了两圈。"}[key]);
+}
+function mountCottage() {
+  $("roomLight").onchange=e=>{roomView.light=e.target.value;renderBook();};
+  const cat=$("hearthCat");
+  if (cat&&!roomView.draft) {
+    cat.onclick=()=>petReaction("蹭了蹭你的手。");
+    cat.onkeydown=e=>{if ([" ","Enter"].includes(e.key)) {e.preventDefault();cat.onclick();}};
+  }
+  if (!roomView.draft) return;
+  const scene=$("livingScene");
+  selectFurniture(roomView.selected);
+  let drag;
+  const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(scene.getScreenCTM().inverse());
+  scene.onpointerdown=e=>{
+    if (!e.isPrimary||e.button!==0) return;
+    const start=point(e);
+    // The picker takes precedence even if a phone snaps a tap to a nearby piece.
+    const hit=e.target.closest("[data-furniture]")?.dataset.furniture;
+    const key=roomView.placeNext&&start.y>=300?null:hit;
+    roomView.placeNext=false;
+    if (key) selectFurniture(key);
+    else if (start.y<300) return;
+    const pos=roomView.draft.positions[roomView.selected];
+    drag={id:e.pointerId,dx:key?pos.x-start.x:0,dy:key?pos.y-start.y:0};
+    scene.setPointerCapture(e.pointerId);
+    $("roomDraft").focus({preventScroll:true});
+    if (!key) moveFurniture(start.x-pos.x,start.y-pos.y);
+  };
+  scene.onpointermove=e=>{
+    if (drag?.id!==e.pointerId) return;
+    const {x,y}=point(e),pos=roomView.draft.positions[roomView.selected];
+    moveFurniture(x+drag.dx-pos.x,y+drag.dy-pos.y);
+  };
+  scene.onlostpointercapture=()=>{
+    drag=null;
+    const layer=scene.querySelectorAll("[data-furniture]");
+    const depth=el=>el.dataset.furniture==="rug"?0:roomView.draft.positions[el.dataset.furniture].y;
+    const end=layer[layer.length-1].nextSibling;
+    [...layer].sort((a,b)=>depth(a)-depth(b)).forEach(el=>scene.insertBefore(el,end));
+  };
+  $("roomDraft").onkeydown=e=>{
+    if (!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)) return;
+    e.preventDefault();
+    extraActions.nudgeFurniture(e.key.slice(5).toLowerCase());
+  };
+}
 Object.assign(extraActions,{
-  water:()=>saveTogether("water",{}), feed:()=>saveTogether("feed",{}),
+  roomPanel:key=>{roomView.panel=key;renderBook();},
+  roomZone:n=>{roomView.yard=!!Number(n);renderBook();},
+  editLayout:()=>{
+    const layout=rowsOf("layout")[0];
+    roomView.conflict=false;
+    roomView.placeNext=false;
+    roomView.draft={rev:layout?.rev||0,positions:roomPositions(layout?.positions)};
+    roomView.selected="sofa";
+    renderBook();
+  },
+  pickFurniture:key=>{selectFurniture(key);roomView.placeNext=true;},
+  mirrorFurniture:()=>moveFurniture(0,0,true),
+  nudgeFurniture:d=>moveFurniture(...{up:[0,-6],down:[0,6],left:[-6,0],right:[6,0]}[d]),
+  resetFurniture:()=>{roomView.draft.positions=roomPositions();renderBook();},
+  cancelLayout:()=>{roomView.draft=null;renderBook();return refresh();},
+  saveLayout:async()=>{
+    const draft=roomView.draft;
+    const house=document.querySelector(".house-spread");
+    house.inert=true;
+    try {
+      await saveTogether("layout",draft);
+    } catch (error) {
+      if (error.status===409&&roomView.draft===draft) {
+        roomView.conflict=true;
+        renderBook();
+      }
+      throw error;
+    } finally {house.inert=false;}
+    if (roomView.draft===draft) {
+      roomView.draft=null;
+      renderBook();
+      toast("家具摆好了，已经同步给对方。");
+    }
+  },
+  housework:chore=>saveTogether("housework",{day:todayKey(),chore}),
+  water:()=>saveTogether("water",{}),feed:()=>careForCat("feed"),
   buy:item=>{
     const [name,cost]=togetherCatalog.items[item];
     if (confirm(`花 ${cost} 颗共同爱心解锁「${name}」？`)) return saveTogether("buy",{item});

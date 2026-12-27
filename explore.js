@@ -16,7 +16,7 @@ const nameOf=id=>esc(state.profiles[id]?.name);
 const isMe=row=>row.author===state.user.id;
 const byline=row=>`${nameOf(row.author)} · ${time(row.created)}`;
 const saveTogether=(kind,body)=>change("together/"+kind,"POST",body);
-const hasLiveDraft=()=>!!document.querySelector("#drawing, #guessInput, #printView.printing");
+const hasLiveDraft=()=>!!document.querySelector("#drawing, #roomDraft, #guessInput, #printView.printing");
 function currentPage() {
   const path=location.pathname.replace(/\/index\.html$/,"/").replace(/\/?$/,"/");
   return Object.keys(pageInfo).find(key=>pagePath(key)===path)||"home";
@@ -27,6 +27,8 @@ function routeTo(target,historyMove=false) {
   if (target!==tab&&tab==="quiz") resetQuiz();
   if (target!==tab&&tab==="calendar") resetCalendar();
   if (target!==tab&&tab==="companion") resetCompanion();
+  if (target!==tab&&tab==="room") resetCottage();
+  if (target!==tab&&["awards","yearbook"].includes(tab)) resetCollection();
   if (target==="album"||tab==="album") {
     resetAlbum();
     if (target!=="dailies"&&tab!=="dailies") resetDailyFilters();
@@ -93,7 +95,7 @@ function partnerNews() {
     dateidea:["datebox","给约会盲盒添了新点子"],ideavote:["datebox","标记了想尝试的约会"],
     letter:["letters","寄出了一封信"],kiss:["kiss","发来一份想念"],
     checkin:["companion","留了一条打卡记录"],goodnight:["companion","留下一句晚安"],
-    goal:["goals","建立了存钱目标"],plan:["calendar","添加了日程"],item:["room","给小屋添了新装饰"],
+    housework:["room","照料了小屋"],epilogue:["yearbook","写下年度寄语"],goal:["goals","建立了存钱目标"],plan:["calendar","添加了日程"],item:["room","给小屋添了新装饰"],
     song:["songs","分享了一首歌"],trip:["trips","点亮了一座城市"],hundred:["hundred","完成了一件小事"],
     coupon:["coupons","送来一张兑换券"],couponmemo:["redemptions","在兑换纪念册写下了回忆"],event:["events","记下了纪念日"]
   };
@@ -152,7 +154,7 @@ function renderSection() {
   const crumb=`<div class="crumb">${goPage(parent,pageInfo[parent][0],"link","arrow-left")}</div>`;
   if (tab==="album") return (albumRoute().book?"":crumb)+albumPage();
   if (tab==="trips") return crumb+tripPage();
-  if (["calendar","events","ledger","goals","companion"].includes(tab)) return crumb+extraPages[tab]();
+  if (["calendar","events","ledger","goals","companion","room","yearbook","awards"].includes(tab)) return crumb+extraPages[tab]();
   if (tab==="dailies") return crumb+dailyPage();
   if (tab==="wishes") return crumb+wishPage();
   if (tab==="future") return crumb+futurePage();
@@ -160,12 +162,14 @@ function renderSection() {
   return `${crumb}<header class="subheading"><h1>${title}</h1><p>${detail}</p></header>${extraPages[tab]()}`;
 }
 setInterval(()=>{
-  if (state?.space && (tab==="room"||tab==="play") && !document.hidden &&
+  if (state?.space && (tab==="room"||tab==="play") && !document.hidden && !$("roomDraft") &&
     $("page").dataset.period!==roomTime().period) renderBook();
 },60000);
 
 function afterSection() {
   mountCompanion();
+  if (tab==="room") mountCottage();
+  if (tab==="yearbook") mountYearbook();
   if (tab==="calendar") mountCalendar();
   if (tab==="wishes"||tab==="future") mountWishes();
   if (tab==="ledger"||tab==="goals") mountLedger();
@@ -193,7 +197,6 @@ function afterSection() {
 Object.assign(extraPages,{
   profile:()=>panel("我的名片",lineItem(esc(state.user.name),esc(state.user.username)+" · "+state.user.gender,action("profile","修改资料","pencil"),avatar(state.user))+
     lineItem("生日",state.user.birthday||"尚未填写")+goPage("theme","更换主题","link","palette")+goPage("privacy","数据与隐私","link","shield-check")),
-  awards:()=>panel("相伴的证明",awardList()+(state.site.ranking||state.ranking.mine?serviceButton("rank","情侣榜单","trophy"):"")),
   pairing:()=>panel("双人空间",lineItem(nameOf(partner().id),`从 ${state.space.since} 开始 · ${state.separation?"有一条解绑申请":"已配对"}`,serviceButton("separation","配对管理","heart-handshake"),avatar(partner()))+
     doBtn("since","修改相伴日期","pencil","link")),
   inbox:()=>`<div class="duo-grid">${panel("双人提醒",ourUpdates().map(reminderLink).join("")||blank("暂时没有新提醒。","bell"))}

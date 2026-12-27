@@ -1,0 +1,84 @@
+.house-page {--seat:#df836a;--seat-shade:#ae5546;padding-bottom:40px;}
+[data-theme=ocean] .house-page {--seat:#5895ad;--seat-shade:#356579;}
+[data-theme=sage] .house-page {--seat:#80a07e;--seat-shade:#457266;}
+[data-theme=lilac] .house-page {--seat:#a07bac;--seat-shade:#735b82;}
+.house-spread {display:grid;grid-template-columns:minmax(0,1.9fr) minmax(335px,1fr);gap:clamp(24px,3.5vw,52px);}
+.house-spread>* {min-width:0;}
+.house-page .room-balance,.room-under,.room-top,.room-weather,.room-tabs,.room-move,.room-picker,.room-done,.chore-days {display:flex;align-items:center;gap:10px;}
+.house-page .room-balance,.room-done {font-size:15px;font-weight:600;color:var(--accent);}
+.room-balance svg {fill:var(--accent);}
+.room-under,.room-top,.chore-days {justify-content:space-between;}
+.room-top,.room-tabs {height:48px;margin-bottom:16px;border-bottom:1px solid var(--line);}
+.room-tabs {gap:25px;}
+.room-top .room-tabs {border:0;margin:0;}
+.room-tabs button {height:100%;padding:0 3px;color:var(--muted);border-radius:0;border-bottom:2px solid transparent;}
+.room-tabs button.current,.room-tabs button:hover {border-color:var(--accent);color:var(--accent);font-weight:600;}
+.room-weather,.room-weather select,.room-under span {font-size:13px;color:var(--muted);}
+.room-weather select {width:auto;min-height:0;background:transparent;border:0;color:var(--accent);padding:6px 0;cursor:pointer;}
+.house-page .sky-scene {border-radius:9px;overflow:hidden;background:var(--tint);}
+.room-under {padding:17px 0;flex-wrap:wrap;}
+.room-under .quick,.room-editor .quick {display:flex;align-items:center;gap:9px;}
+.room-under button {white-space:nowrap;}
+.chore-list,.room-editor,.room-details {display:grid;gap:16px;overflow-wrap:anywhere;}
+.chore-list h2 {font:600 24px/1.4 var(--serif);}
+.chore-list>p:first-of-type {margin-top:-10px;}
+.chore-buttons {display:grid;grid-template-columns:1fr 1fr;gap:9px;}
+.chore-buttons .soft {font-size:14px;padding-inline:5px;}
+.room-done {background:var(--wash);padding:16px 12px;border-radius:7px;}
+.chore-days {border-top:1px solid var(--line);padding-top:19px;}
+.chore-days span {display:grid;justify-items:center;gap:8px;font-size:12px;color:var(--muted);}
+.chore-days [data-n="2"],.chore-days [data-n="1"] {color:var(--accent);}
+.chore-days [data-n="0"] svg {opacity:.5;}
+.room-details .shop-grid,.room-details .pet-pair {grid-template-columns:1fr 1fr;}
+.room-details .furnishing {gap:6px;border-radius:7px;}
+.room-details .furnishing small {color:var(--muted);}
+.room-details .paper {background:transparent;border:0;padding:0;box-shadow:none;}
+.room-details .cat-actions button {padding:7px 10px;}
+.room-details .pet-pair {grid-template-columns:1fr;}
+.room-picker,.room-move {flex-wrap:wrap;}
+.room-picker button {min-height:36px;padding:8px 12px;color:var(--copy);font-size:14px;border:1px solid var(--line);border-radius:8px;}
+.room-picker button[aria-pressed=true] {color:var(--accent);background:var(--wash);border-color:var(--accent);}
+.room-move .icon {background:var(--tint);color:var(--accent);}
+.room-move .link {font-size:14px;}
+#hearthCat {cursor:pointer;}
+#livingScene {display:block;user-select:none;stroke-width:1;}
+#roomDraft #livingScene {touch-action:none;cursor:crosshair;}
+#roomDraft #hearthCat {pointer-events:none;}
+.moving [data-furniture] {cursor:grab;}
+.moving [data-furniture]:active {cursor:grabbing;}
+.moving .chosen {filter:drop-shadow(0 -2px 2px #fff) drop-shadow(0 3px 2px #fff);}
+.room-glow {opacity:.25;}
+.lit .room-glow {opacity:.93;}
+.kitty-love {opacity:0;}
+.happy .kitty-love {opacity:1;}
+@media (prefers-reduced-motion:no-preference) {
+  .room-pendulum {transform-origin:103px 125px;animation:homeSwing 1.35s ease-in-out infinite alternate;}
+  .room-star {animation:homeBlink 2.2s ease-in-out infinite alternate;}
+  .room-star:nth-child(odd) {animation-delay:-1.5s;}
+  .tea-steam {animation:homeBrew 2.9s ease-out infinite;}
+  .kitty-tail {transform-origin:16px -14px;animation:homeSwing 1.4s ease-in-out alternate infinite;}
+  .happy .kitty-head {animation:homeNod .35s ease 4 alternate;}
+  .happy .kitty-love {animation:homeBrew 1.65s ease-out both;}
+  .house-page .room-done svg {animation:homeNod .38s ease 2 alternate;}
+  @keyframes homeSwing {from{transform:rotate(-18deg)}to{transform:rotate(18deg)}}
+  @keyframes homeBlink {to{opacity:.4}}
+  @keyframes homeBrew {from{transform:translateY(8px);opacity:0}25%{opacity:.9}to{transform:translateY(-26px);opacity:0}}
+  @keyframes homeNod {to{transform:translateY(7px)}}
+}
+@media(max-width:920px) {
+  .house-spread {grid-template-columns:1fr;gap:12px;}
+  .room-under {padding-bottom:5px;}
+  .room-details .shop-grid {grid-template-columns:repeat(3,minmax(0,1fr));}
+}
+@media(max-width:560px) {
+  .room-tabs {gap:19px;}
+  .house-page .pair-heading {margin-bottom:9px;}
+  .room-under,.room-editor,.room-details {gap:12px;}
+  .room-under .quick {width:100%;}
+  .room-under button {flex:1;}
+  .room-move {gap:6px;}
+  .room-move .icon {width:33px;height:36px;}
+  .room-picker {gap:6px;}
+  .room-picker button {padding:6px 9px;}
+  .room-details .shop-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+}

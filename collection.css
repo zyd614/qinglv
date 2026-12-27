@@ -1,0 +1,118 @@
+.book-index,.badge-case,.badge-hint,.badge-pin,.diary-choices label {display:flex;align-items:center;}
+.book-index {position:relative;gap:clamp(18px,2vw,34px);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin;}
+.book-index button {font-size:15px;white-space:nowrap;flex:none;min-height:44px;padding:0 2px;border-bottom:2px solid transparent;color:var(--muted);}
+.book-index button.current,.book-index button:hover {color:var(--accent);border-color:var(--accent);font-weight:600;}
+.annual-book {--cloth:#f4debd;--print:#5b372d;--gilt:#a76546;padding-bottom:32px;}
+.annual-book[data-binding=sea] {--cloth:#204359;--print:#fff3da;--gilt:#efcf90;}
+.annual-book[data-binding=tea] {--cloth:#32594d;--print:#fff3da;--gilt:#f5d79a;}
+.annual-book .pair-heading {margin:0;}
+.book-tools .quick {gap:8px;}
+.annual-book .folio {border-radius:6px;box-shadow:0 6px 0 -2px #fff8ed,0 7px 0 -2px #ddc9b1,0 16px 30px -10px #70472830;}
+.yearbook {touch-action:pan-y pinch-zoom;}
+.yearbook .front {position:relative;isolation:isolate;align-items:center;min-height:clamp(430px,40vw,520px);color:var(--print);
+  background:repeating-linear-gradient(87deg,#69401c09 0 1px,transparent 1px 3px),repeating-linear-gradient(#fff1 0 1px,transparent 1px 4px),var(--cloth);
+  border:none;}
+.yearbook .front:before {content:"";position:absolute;inset:19px 19px 19px 42px;border:1px solid var(--gilt);opacity:.56;pointer-events:none;}
+.yearbook .front:after {content:"";position:absolute;inset:0 auto 0 0;width:26px;box-shadow:2px 0 4px #4d2c2340;
+  background:linear-gradient(90deg,#33180f42,#fff1 35%,#31181026 91%,#fff2);}
+.folio-frame {margin:12% 2% 12% 17%;padding:13px 13px 18px;background:#fffcf5;box-shadow:1px 10px 23px #20150930;transform:rotate(-3deg);text-align:center;}
+.folio-frame span {display:block;color:#654830;margin-top:15px;font:17px var(--serif);overflow-wrap:anywhere;}
+.folio-frame .folio-art {height:clamp(230px,21vw,305px);min-height:0;}
+.front .folio-type {background:transparent;gap:15px;}
+.front .folio-type strong {font:italic 500 clamp(50px,6.3vw,95px)/1 var(--serif);letter-spacing:-.045em;color:var(--gilt);}
+.front .folio-type small,.front .folio-type .link {color:var(--print);}
+.front .folio-type h2 {max-width:100%;overflow-wrap:anywhere;text-wrap:balance;font-size:clamp(28px,3vw,41px);}
+.front .quick {flex-wrap:wrap;gap:18px;margin-top:9px;}
+.front .quick .primary {color:var(--cloth);background:var(--print);}
+.annual-book .folio-tools {margin:6px 0 0;}
+.chapter .folio-type {padding:8%;gap:13px;}
+.chapter .folio-type h2,.ending h2 {font-size:clamp(28px,3vw,40px);}
+.chapter .pencil,.ending .handwriting {white-space:pre-wrap;overflow-wrap:anywhere;color:#875636;font:18px/1.9 var(--serif);}
+.ending .folio-type {align-self:stretch;justify-content:flex-start;}
+.ending .handwriting {width:100%;line-height:36px;min-height:144px;background:repeating-linear-gradient(transparent 0 35px,#c1996d44 35px 36px);}
+.diary-choices {min-width:0;max-height:33vh;overflow-y:auto;padding:8px 12px;border:1px solid var(--line);border-radius:7px;}
+.diary-choices legend {color:var(--muted);padding-inline:8px;}
+#modal .diary-choices label {display:flex;align-items:center;gap:10px;padding:8px 0;cursor:pointer;font-weight:500;}
+.diary-choices img {height:46px;width:46px;border-radius:4px;object-fit:cover;}
+#modal .diary-choices input {width:17px;height:17px;min-height:0;flex:none;accent-color:var(--accent);}
+.diary-choices small,.badge-pin small {display:block;color:var(--muted);overflow-wrap:anywhere;}
+.badge-page {padding-bottom:38px;}
+.badge-case {background:linear-gradient(124deg,var(--wash),var(--tint));padding:24px clamp(18px,4vw,60px);border-radius:8px;gap:24px;}
+.badge-case>div {flex:1;min-width:0;}
+.badge-case p {font-size:17px;}
+.badge-case b {font:600 44px/1.35 var(--serif);color:var(--accent);}
+.badge-case progress,.medal-slot progress,.badge-detail progress {display:block;accent-color:var(--accent);height:7px;width:min(86%,260px);}
+.badge-pin {gap:14px;flex:1;text-align:left;min-width:0;overflow-wrap:anywhere;justify-content:flex-start;}
+.badge-pin .avatar,.badge-pin .enamel {flex-shrink:0;width:64px;height:64px;}
+.badge-pin span:last-child {font-size:17px;font-weight:600;}
+.badge-pin small {font-weight:400;font-size:13px;margin-top:3px;}
+.badge-hint {color:var(--copy);font-size:14px;padding:17px 0 24px;gap:10px;}
+.badge-hint>svg {color:var(--accent);flex:none;width:18px;}
+.badge-hint .link {margin-left:auto;flex:none;}
+.medal-grid {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:12px 0 23px;}
+.medal-slot {display:flex;flex-direction:column;gap:6px;min-height:188px;justify-content:flex-start;padding:24px 4px 13px;border-bottom:1px solid var(--line);}
+.medal-slot small,.badge-detail small {color:var(--muted);font-size:13px;}
+.medal-slot b {margin-top:6px;line-height:1.4;}
+.medal-slot progress {width:75px;height:5px;}
+.enamel {--metal:#b2a695;--inlay:#dfd8cd;--rim:#f9f6f0;--symbol:#938d82;position:relative;display:grid;place-items:center;
+  width:78px;height:78px;border-radius:50%;background:linear-gradient(130deg,var(--rim),var(--metal) 55%,var(--rim));box-shadow:0 2px 0 var(--metal),0 6px 7px #68402114;}
+.enamel.earned {--metal:#bc813d;--rim:#ffeeb9;--symbol:#ffe5a5;--inlay:#496f8a;}
+.enamel.earned[data-series="生活"] {--inlay:#9c4b44;}
+.enamel.earned[data-series="小屋"] {--inlay:#427265;}
+.enamel.earned[data-series="相伴"] {--inlay:#765276;}
+.enamel i {position:relative;width:87%;height:87%;display:grid;place-items:center;border-radius:50%;color:var(--symbol);
+  background:linear-gradient(144deg,#fff4,transparent 44%,#0002),var(--inlay);}
+.enamel i:before {content:"";position:absolute;inset:6%;border:2px dotted currentColor;border-radius:50%;opacity:.7;}
+.enamel svg {width:48%;height:48%;stroke-width:1.7;}
+.badge-detail {display:flex;align-items:center;flex-direction:column;text-align:center;gap:13px;padding:16px 6px;}
+.badge-detail .enamel {width:124px;height:124px;margin-bottom:15px;}
+@media(prefers-reduced-motion:no-preference) {
+  .turned .current,.turned-back .current {animation:turnSheet .39s ease-out;transform-origin:left center;}
+  .turned-back .current {transform-origin:right center;}
+  @keyframes turnSheet {from{transform:perspective(1150px) rotateY(-12deg);opacity:.4}}
+  .enamel {transition:transform .28s ease;}
+  button:hover>.enamel {transform:translateY(-4px) rotate(-6deg);}
+  .badge-detail .enamel {animation:showMedal .55s ease-out;}
+  @keyframes showMedal {from{transform:rotate(-20deg) scale(.6);opacity:0}70%{transform:rotate(6deg) scale(1.07)}}
+}
+@media(max-width:900px) {
+  .medal-grid {grid-template-columns:repeat(4,minmax(0,1fr));}
+}
+@media(max-width:760px) {
+  .yearbook .front:before {inset:11px 11px 11px 26px;}
+  .yearbook .front:after {width:16px;}
+  .folio-frame {margin:9% 13% 1% 17%;padding:9px 9px 13px;}
+  .folio-frame span {font-size:15px;margin-top:10px;}
+  .folio-frame .folio-art {height:clamp(144px,41vw,232px);}
+  .folio-frame .folio-art>* {height:100%;}
+  .front .folio-type {gap:9px;padding:6% 8% 10% 13%;}
+  .front .folio-type strong {font-size:42px;}
+  .front .quick {gap:12px;}
+  .front .quick button {padding-inline:10px;}
+  .annual-book .book-tools {justify-content:space-between;width:100%;gap:8px;}
+  .book-tools .quick {gap:3px;}
+  .badge-case {display:grid;grid-template-columns:1fr 1fr;gap:18px 8px;}
+  .badge-case>div {grid-column:1/-1;display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+  .badge-case b {font-size:31px;}
+  .badge-case progress {width:100%;margin-top:-10px;}
+  .badge-pin {gap:9px;}
+  .badge-pin .avatar,.badge-pin .enamel {width:45px;height:45px;}
+  .badge-pin span:last-child {font-size:15px;}
+  .badge-page .book-index {gap:8px;justify-content:space-between;}
+  .badge-page .book-index button {font-size:clamp(12px,3.4vw,15px);padding:0;}
+  .medal-grid {grid-template-columns:repeat(3,minmax(0,1fr));}
+  .medal-slot {min-height:167px;font-size:13px;}
+  .medal-slot .enamel {width:64px;height:64px;}
+  .medal-slot small {font-size:12px;}
+}
+@media print {
+  .annual-book .folio {box-shadow:none;}
+  .annual-book .folio-type {padding:28px;}
+  .annual-book .front .folio-type {padding-right:40px;}
+  .annual-book .folio-frame {margin:14% 4% 14% 19%;}
+  .annual-book .folio-frame .folio-art {height:215px;}
+  #printView.yearbook .folio {display:grid;grid-template-columns:1fr 1fr;}
+  #printView.yearbook .chapter .folio-art {height:440px;max-height:none;}
+  #printView.yearbook .chapter .tile,#printView.yearbook .chapter img {height:100%;max-height:none;}
+  #printView.yearbook .ending .handwriting {font-size:16px;line-height:30px;background:none;}
+}

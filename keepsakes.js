@@ -7,7 +7,7 @@ function pastToday() {
 }
 function milestonesPage() {
   const count=daysTogether();
-  const steps=[100,520,1314];
+  const steps=[100,365,520,1314];
   const num=steps.includes(viewOptions.step)?viewOptions.step:steps.find(n=>n>=count)||1314;
   const reached=count>=num;
   return `<div class="paper stack celebration" id="printView">
@@ -15,7 +15,7 @@ function milestonesPage() {
     <img src="/balloons.svg" alt=""><p>${nameOf(state.user.id)}　♡　${nameOf(partner().id)}</p>
     <h1>${reached?"我们走过的":"一起期待的"}第 <strong>${num}</strong> 天</h1>
     <h3>${addDays(state.space.since,num-1).replaceAll("-"," · ")}</h3>
-    <p>${reached?({100:"一百次早安，故事才刚开始。",520:"把这一天，读作我爱你。",1314:"一生一世，从这些平常的日子里长出来。"})[num]:`还有 ${num-count} 天，不急，我们慢慢走。`}</p>
+    <p>${reached?({100:"一百次早安，故事才刚开始。",365:"从春到冬，四季都有你。",520:"把这一天，读作我爱你。",1314:"一生一世，从这些平常的日子里长出来。"})[num]:`还有 ${num-count} 天，不急，我们慢慢走。`}</p>
     ${reached?doBtn("print","保存纪念页","download","soft no-print"):goPage("letters","写给那天的我们","link","mail")}</div>`;
 }
 function summaryPage() {
