@@ -222,10 +222,54 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
       break;
     }
     case "mood": {
-      const tag=me+day;
+      const target=b.day===undefined?day:date(b.day),tag=me+target;
+      requireValue(target<=day,"还不能记录未来的心情。");
+      if (b.today!==undefined) requireValue(b.today===day,"日期已切换，请刷新。",409);
+      requireValue(b.mood===""||catalog.moodChoices.includes(b.mood),"请选择心情。");
       const row=one("SELECT id,body FROM together_log WHERE space_id=? AND kind='mood' AND tag=?",space,tag);
-      if (row) update(row,{mood:b.mood});
-      else put(kind,{day,mood:b.mood},tag);
+      const old=row?JSON.parse(row.body):{};
+      // Older quick buttons send just the mood. Preserve their same-day shortcut.
+      if (["id","rev","day","note","need","today"].some(k=>Object.hasOwn(b,k))) {
+        // Legacy clears left an empty row. It has no visible entry to edit.
+        const visibleId=old.mood?row.id:"";
+        requireValue(visibleId===(b.id??"")&&(old.rev||0)===b.rev,"这天的心情已变更，请刷新后再编辑。",409);
+      }
+      if (!b.mood) {
+        if (row) run("DELETE FROM together_log WHERE space_id=? AND (id=? OR (kind='moodreply' AND tag=?))",space,row.id,row.id);
+      } else {
+        const fields={day:target,mood:b.mood,rev:(old.rev||0)+1,
+          note:b.note===undefined?old.note||"":text(b.note,180,true),
+          need:b.need===undefined?old.need||"":choice(b.need,["",...catalog.moodNeeds])};
+        if (row) update(row,fields);
+        else put(kind,fields,tag);
+      }
+      if (target===day) run("UPDATE users SET mood=? WHERE id=?",b.mood,me);
+      break;
+    }
+    case "moodreply": {
+      const entry=get(id(),"mood");
+      requireValue(entry.author!==me,"只能回应对方的心情。",403);
+      requireValue(entry.mood&&(entry.rev||0)===b.sourceRev,"这天的心情已变更，请刷新后再回应。",409);
+      const prior=one("SELECT id,author,body FROM together_log WHERE space_id=? AND kind='moodreply' AND tag=?",space,entry.id);
+      if (prior) mine(prior);
+      const rev=prior?JSON.parse(prior.body).rev:0;
+      requireValue((prior?.id||"")===(b.replyId??"")&&rev===b.rev,"回应已更新，请刷新。",409);
+      if (b.remove===true) {
+        requireValue(prior,"没有可撤回的回应。",404);
+        run("DELETE FROM together_log WHERE space_id=? AND id=?",space,prior.id);
+        break;
+      }
+      const fields={entry:entry.id,day:entry.day,gesture:choice(b.gesture,catalog.moodGestures),
+        note:optional(b.note),sourceRev:b.sourceRev,rev:rev+1,seen:false};
+      if (prior) update(prior,fields);
+      else put(kind,fields,entry.id);
+      break;
+    }
+    case "moodseen": {
+      const reply=get(id(),"moodreply");
+      mine(get(reply.entry,"mood"));
+      requireValue(reply.rev===b.rev,"回应已更新，请刷新。",409);
+      if (!reply.seen) update(reply,{seen:true});
       break;
     }
     case "checkin":

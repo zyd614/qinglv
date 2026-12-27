@@ -1677,3 +1677,89 @@ test("相伴徽章依据当前记录点亮，只能佩戴已获得的徽章，�
   assert.equal(flag(cleared,"annual").earned,false);
   await b(pin,{rev:2,badge:"annual"},400);
 });
+
+test("心情短笺按北京时间补记，旧快捷按钮保留文字，跨日和过时修改不覆盖",async t=>{
+  const {a,b,alice,space,store}=await platform(t);
+  const now=Date.now(),day=(await a("state")).prompt.day;
+  const patch=(body,status)=>a("mood",body,status,"PATCH");
+  const find=(data,key=day)=>data.together.rows.find(r=>r.kind==="mood"&&r.day===key);
+  const data={day,today:day,mood:"疲惫",note:"今天跑了好远",need:"听我说说",rev:0};
+  for (const invalid of [{mood:"没有"},{day:"2000-02-31"},{day:"9999-12-31"},{note:"长".repeat(181)},{need:"未知"}])
+    await patch({...data,...invalid},400);
+  const row=find(await patch(data));
+  assert.equal(row.rev,1);
+  assert.equal((await b("state")).profiles[alice].mood,"疲惫");
+  assert.equal(find(await patch({mood:"平静"})).note,data.note);
+  assert.equal(find(await b("state")).need,data.need);
+  await patch({...data,id:row.id,rev:1},409);
+  const prev="2000-02-29";
+  store.run("INSERT INTO together_log VALUES(?,?,?,?,?,?,?,?)",randomUUID(),space,alice,"mood",alice+prev,
+    JSON.stringify({day:prev,mood:"想见面"}),now,now);
+  const legacy=find(await b("state"),prev);
+  const clearedDay="2000-02-28";
+  store.run("INSERT INTO together_log VALUES(?,?,?,?,?,?,?,?)",randomUUID(),space,alice,"mood",alice+clearedDay,
+    JSON.stringify({day:clearedDay,mood:""}),now,now);
+  assert.equal(find(await patch({...data,day:clearedDay}),clearedDay).mood,data.mood);
+  const changed=await patch({...data,id:legacy.id,day:prev,mood:"开心"});
+  assert.equal(changed.user.mood,"平静");
+  assert.equal(find(changed,prev).rev,1);
+  assert.equal(find(changed,prev).mood,"开心");
+  const remove={...data,id:row.id,rev:2,mood:""};
+  assert.equal(find(await patch(remove)),undefined);
+  const fresh=find(await patch(data));
+  assert.notEqual(fresh.id,row.id);
+  await patch({...remove,rev:1},409);
+  t.mock.method(Date,"now",()=>now+86400000);
+  assert.equal((await b("state")).profiles[alice].mood,"");
+  await patch({...data,id:fresh.id,rev:1},409);
+  assert.equal(find(await b("state")).note,data.note);
+});
+
+test("心情回应只允许对方发送，查看、编辑、撤回按版本和空间隔离",async t=>{
+  const {a,b,c,session}=await platform(t),d=session();
+  await d("register",{username:"othermoods",password},201);
+  await c("join",{code:(await d("invites",{})).invite.code});
+  const patch=body=>a("mood",body,200,"PATCH");
+  const first=(state,kind)=>state.together.rows.find(r=>r.kind===kind);
+  const reply="together/moodreply",seen="together/moodseen";
+  const {id,day}=first(await patch({mood:"想你"}),"mood");
+  const data={id,rev:0,sourceRev:1,gesture:"陪着你",note:"过会儿给你打电话"};
+  await a(reply,data,403);
+  await c(reply,data,404);
+  await b(reply,{...data,gesture:"其他"},400);
+  await b(reply,{...data,sourceRev:0},409);
+  const r=first(await b(reply,data),"moodreply");
+  await b(reply,data,409);
+  assert.equal(r.day,day);
+  assert.equal(r.seen,false);
+  await b(seen,{id:r.id,rev:1},403);
+  await c(seen,{id:r.id,rev:1},404);
+  assert.equal(first(await a(seen,{id:r.id,rev:1}),"moodreply").seen,true);
+  const edit={...data,replyId:r.id,rev:1,gesture:"抱抱你"};
+  assert.equal(first(await b(reply,edit),"moodreply").seen,false);
+  await a(seen,{id:r.id,rev:1},409);
+  await patch({id,day,rev:1,mood:"开心"});
+  await b(reply,{...edit,rev:2},409);
+  const remove={...edit,rev:2,sourceRev:2,remove:true};
+  await a(reply,remove,403);
+  assert.equal(first(await b(reply,remove),"moodreply"),undefined);
+  await b(reply,{...data,sourceRev:2});
+  await patch({id,rev:2,day,mood:""});
+  assert.equal(first(await b("state"),"moodreply"),undefined);
+  await b(reply,data,404);
+});
+
+test("心情和回应的导出只含自己写的文字，清理资料移除关联记录且不伤及对方心情",async t=>{
+  const {a,b}=await platform(t);
+  const write=async (user,note)=>(await user("mood",{note,mood:"开心",rev:0},200,"PATCH")).together.rows.find(r=>r.note===note);
+  const left=await write(a,"第一份短笺"),right=await write(b,"第二份短笺");
+  const reply=(user,id,note)=>user("together/moodreply",{id,note,gesture:"我在听",rev:0,sourceRev:1});
+  await reply(a,right.id,"第一份回应");
+  await reply(b,left.id,"第二份回应");
+  const own=JSON.stringify(await a("privacy/export",{password}));
+  assert.ok(own.includes("第一份短笺")&&own.includes("第一份回应"));
+  assert.ok(!own.includes("第二份")&&!own.includes(right.id));
+  await a("privacy/clear",{password,confirm:"清理资料"});
+  const rows=(await b("state")).together.rows;
+  assert.deepEqual(rows.map(r=>r.id),[right.id]);
+});

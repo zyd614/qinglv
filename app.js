@@ -110,6 +110,7 @@ function render(next) {
     resetAlbum();
     resetTravel();
     resetCalendar();
+    resetMoodPage();
     resetCompanion();
     resetCottage();
     resetCollection();
@@ -305,7 +306,7 @@ function openEditor(title, fields, label, action) {
 $("close").onclick = () => $("modal").close();
 $("modal").onclose = () => {
   const kind=$("modal").dataset.kind;
-  if (!$("modal").open&&["post","album","trip","postcard","calendar","ledger","wish","companion","collection"].includes(kind)) {
+  if (!$("modal").open&&["post","album","trip","postcard","calendar","ledger","wish","companion","collection","mood"].includes(kind)) {
     $("fields").replaceChildren();
     $("modal").removeAttribute("data-kind");
     saveAction=null;
@@ -492,6 +493,7 @@ document.addEventListener("click", event => {
   if (anchor && state?.space && !event.ctrlKey && !event.shiftKey && !event.metaKey && !event.altKey) {
     event.preventDefault();
     if (anchor.dataset.day&&anchor.dataset.page==="calendar") return goCalendarDay(anchor.dataset.day);
+    if (anchor.dataset.day&&anchor.dataset.page==="moods") return openMoodDay(anchor.dataset.day);
     return navigate(anchor.dataset.page);
   }
   const button = event.target.closest("button");
@@ -510,7 +512,7 @@ document.addEventListener("click", event => {
     event.preventDefault();
     return {post:compose,profile:editProfile,mail:editMail}[data.action]();
   }
-  if (data.mood) return busy(button,()=>change("mood","PATCH",{mood:state.user.mood===data.mood?"":data.mood}));
+  if (data.mood) return busy(button,()=>quickMood(data.mood));
   if (data.report && confirm("确认提交审核吗？管理员将能查看这条内容及其照片或语音，并可将它删除。")) {
     return busy(button,async ()=>{
       await change("reports","POST",{id:data.report});

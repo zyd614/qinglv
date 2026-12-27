@@ -128,11 +128,7 @@ function writeSpace(store, mail, user, route, method, body,uploaded) {
   if (route === "/api/anniversary" && method === "PATCH") {
     run("UPDATE spaces SET since=? WHERE id=?", dateValue(body.since), space);
   } else if (route === "/api/mood" && method === "PATCH") {
-    if (!["想你", "开心", "平静", "抱抱", "想见面", ""].includes(body.mood)) fail(400, "请选择心情。");
-    store.transaction(()=>{
-      run("UPDATE users SET mood=? WHERE id=?", body.mood, user.id);
-      togetherAction(store,user,"mood",body,{text,dateValue});
-    });
+    store.transaction(()=>togetherAction(store,user,"mood",body,{text,dateValue}));
   } else if (method==="POST"&&route==="/api/messages/react") {
     const id=text(body.id,40);
     if (body.emoji!==""&&!togetherCatalog.reactions.includes(body.emoji)) fail(400,"请选择支持的回应。");
@@ -455,6 +451,12 @@ function createApi(store, config, sendMail, waitUntil) {
     data.privacy=privateStatus(store,store.member(user.id));
     if (data.space) {
       data.together=togetherState(store,data);
+      // Only show today's Beijing date on the home page and in messages.
+      for (const person of Object.values(data.profiles)) {
+        const today=data.together.rows.find(r=>r.kind==="mood"&&r.day===data.prompt.day&&r.author===person.id);
+        person.mood=today?.mood||"";
+      }
+      data.user.mood=data.profiles[data.user.id].mood;
       data.distance=shareStatus(store,{id:user.id,space_id:data.space.id});
     }
     res.set("X-Server-Time",String(Date.now()));

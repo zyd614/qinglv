@@ -26,6 +26,7 @@ function routeTo(target,historyMove=false) {
   if (target!==tab&&(target==="letters"||tab==="letters")) resetPostView();
   if (target!==tab&&tab==="quiz") resetQuiz();
   if (target!==tab&&tab==="calendar") resetCalendar();
+  if (target!==tab&&tab==="moods") resetMoodPage();
   if (target!==tab&&tab==="companion") resetCompanion();
   if (target!==tab&&tab==="room") resetCottage();
   if (target!==tab&&["awards","yearbook"].includes(tab)) resetCollection();
@@ -117,6 +118,8 @@ function partnerNews() {
 }
 function ourUpdates() {
   const list=[];
+  const mood=moodAlert();
+  if (mood) list.push(mood);
   const companion=companionReminder();
   if (companion) list.push(["companion",companion]);
   const questions=quizInvites();
@@ -154,7 +157,7 @@ function renderSection() {
   const crumb=`<div class="crumb">${goPage(parent,pageInfo[parent][0],"link","arrow-left")}</div>`;
   if (tab==="album") return (albumRoute().book?"":crumb)+albumPage();
   if (tab==="trips") return crumb+tripPage();
-  if (["calendar","events","ledger","goals","companion","room","yearbook","awards"].includes(tab)) return crumb+extraPages[tab]();
+  if (["calendar","events","ledger","goals","companion","room","yearbook","awards","moods"].includes(tab)) return crumb+extraPages[tab]();
   if (tab==="dailies") return crumb+dailyPage();
   if (tab==="wishes") return crumb+wishPage();
   if (tab==="future") return crumb+futurePage();
@@ -171,6 +174,7 @@ function afterSection() {
   if (tab==="room") mountCottage();
   if (tab==="yearbook") mountYearbook();
   if (tab==="calendar") mountCalendar();
+  if (tab==="moods") mountMoods();
   if (tab==="wishes"||tab==="future") mountWishes();
   if (tab==="ledger"||tab==="goals") mountLedger();
   scheduleLetters();

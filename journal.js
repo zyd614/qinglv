@@ -111,7 +111,9 @@ function moodCard() {
     <div class="paper-head"><h2>此刻心情</h2><small>${state.user.mood ? "我 · "+escapeText(state.user.mood) : "选一个心情"}</small></div>
     <div class="moods">${Object.entries(moods).map(([name,glyph],i) =>
       `<button class="${moodColors[i]}" data-mood="${name}" aria-pressed="${state.user.mood===name}">${icon(glyph)}${name}</button>`).join("")}</div>
-    <div class="other-mood">${avatar(other)}<p>${line}</p></div></section>`;
+    <div class="other-mood">${avatar(other)}<p>${line}</p></div>
+    <div class="mood-shortcuts">${doBtn("writeMood",state.user.mood?"写心情短笺":"更多心情","pen-line","link",todayKey())}
+      ${goPage("moods","心情日历","link","calendar-days")}</div></section>`;
 }
 
 function homePage() {
