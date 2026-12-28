@@ -54,23 +54,99 @@ function toast(message) {
   toastTimer = setTimeout(() => $("toast").hidden = true, 3100);
 }
 
-async function api(route, method = "GET", body = {}) {
-  const start=performance.now();
+const memberVersions=new WeakMap();
+
+// The base belongs to this request, even if another response renders first.
+// Keep the partially assembled lists private until the last batch arrives.
+async function readMember(response,base) {
+  const token=response.headers.get("X-Encounter-Sync");
+  const invalid=()=>{throw new Error("同步数据不完整，请刷新页面。");};
+  if (response.status===204) {
+    if (token!==memberVersions.get(base)) invalid();
+    return base;
+  }
+  const reader=response.body.getReader(),decoder=new TextDecoder();
+  let pending="",manifest,complete=false;
+  const lists={},original={...base,rows:base?.together?.rows,photos:base?.together?.photos};
+  function receive(part) {
+    if (complete) invalid();
+    if (!manifest) {
+      manifest=part;
+      for (const key of Object.keys(manifest.counts)) lists[key]=[];
+      return;
+    }
+    if (part==="end") {complete=true;return;}
+    const [key,items]=part;
+    for (const item of items) {
+      if (!Array.isArray(item)) lists[key].push(item);
+      else {
+        const [start,count]=item;
+        if (!original[key]||!Number.isInteger(start)||!Number.isInteger(count)||
+            start<0||count<1||start+count>original[key].length) invalid();
+        for (let i=start;i<start+count;i++) lists[key].push(original[key][i]);
+      }
+    }
+  }
+  try {
+    while (true) {
+      const {done,value}=await reader.read();
+      if (done) break;
+      const lines=(pending+decoder.decode(value,{stream:true})).split("\n");
+      pending=lines.pop();
+      for (const line of lines) receive(JSON.parse(line));
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (!complete||pending||decoder.decode()) invalid();
+  const next={...(manifest.details||base),together:{...(manifest.activity||base?.together)}};
+  for (const key of ["dailies","messages","wishes","rows","photos"]) {
+    const list=lists[key]||original[key];
+    if (!list||(lists[key]&&list.length!==manifest.counts[key])) invalid();
+    if (key==="rows"||key==="photos") next.together[key]=list;
+    else next[key]=list;
+  }
+  if (!next.user||!next.space) invalid();
+  memberVersions.set(next,token);
+  return next;
+}
+
+async function api(route, method = "GET", body = {}, reset = false) {
+  const start=performance.now(),base=state;
+  const canStream=typeof ReadableStream!=="undefined"&&typeof TextDecoder!=="undefined";
   const response = await fetch("/api/" + route, {
     method, headers: { "Content-Type": "application/json",
-      ...(state?.space && { "X-Encounter-Space": state.space.id }),
-      ...(state && { "X-Encounter-User": state.user.id || "admin" }) },
+      ...(canStream && {"X-Encounter-Sync": reset?"v1":memberVersions.get(base)||"v1"}),
+      ...(base?.space && { "X-Encounter-Space": base.space.id }),
+      ...(base && { "X-Encounter-User": base.user.id || "admin" }) },
     body: method === "GET" ? undefined : JSON.stringify(body),
   });
   const serverTime=Number(response.headers.get("X-Server-Time"));
   if (serverTime && ["state","together/listen","together/letter","together/openletter","together/focus","together/availability"].includes(route))
     serverClockSkew=serverTime+(performance.now()-start)/2-Date.now();
-  const data = await response.json();
   if (!response.ok) {
-    if ((response.status === 401 || response.status === 412) && route !== "login" && state) signOut();
+    const data=await response.json();
+    if ((response.status === 401 || response.status === 412) && route !== "login" && state &&
+        state.user.id===base?.user.id) signOut();
     throw Object.assign(new Error(data.error || "操作失败，请重试。"),{status:response.status});
   }
-  return data;
+  if (!response.headers.has("X-Encounter-Sync")) return response.json();
+  let next;
+  try {
+    next=await readMember(response,base);
+  } catch (error) {
+    // A write may already have committed. Recover with a read, never a replay.
+    if (reset||state!==base) throw error;
+    next=await api("state","GET",{},true);
+  }
+  let snapshot=base;
+  while (base && snapshot!==state && method!=="GET") {
+    if (!state || state.user.id!==base.user.id || state.space?.id!==next.space.id)
+      throw new Error("当前账号或配对已变更，请刷新页面。");
+    snapshot=state;
+    next=await api("state");
+  }
+  return next;
 }
 
 function signOut() {
@@ -198,7 +274,7 @@ async function refresh() {
   const listening=tab==="songs"&&music.joined&&state?.space?.id===result.space?.id;
   if (startingVersion === version && (listening||!$("modal").open) && (!$("viewer").open||tab==="album") && !hasLiveDraft()) {
     if (state && state.user.id !== result.user.id) return location.reload();
-    if (JSON.stringify(result) === JSON.stringify(state)) return;
+    if (result===state || (!memberVersions.has(result) && JSON.stringify(result)===JSON.stringify(state))) return;
     if (state?.space && result.space?.id===state.space.id && tab==="messages" && $("conversation") &&
         JSON.stringify(state.user)===JSON.stringify(result.user)) return syncMail(result);
     const paired = state && !state.space && result.space;

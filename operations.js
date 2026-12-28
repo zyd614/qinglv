@@ -111,10 +111,10 @@ function operations(store, {mail, auth, text, imageValue, dateValue, storage}) {
       .map(({since,...item})=>({...item,days:Math.max(1,1+(Date.parse(chinaDay())-Date.parse(since))/DAY)}));
   }
 
-  function memberState(user) {
+  function memberState(user,skipHistory=false) {
     const site = settings();
     const day=chinaDay();
-    const data=store.state(user.id);
+    const data=store.state(user.id,skipHistory);
     data.site=site;
     data.staff=user.tier||null;
     data.mailEnabled=mail.enabled && site.mail;

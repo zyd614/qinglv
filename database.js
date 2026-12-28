@@ -12,7 +12,18 @@ function hash(value) {
   return createHash("sha256").update(value).digest("hex");
 }
 
-function createStore({ exec, one, all, run, transaction, close }) {
+function createStore({ exec, one, all, run, transaction, close, externalVersion=()=>0 }) {
+  // All SQL writes invalidate the history shortcut, including UPDATE ... RETURNING
+  // and rolled-back transactions. Conservatively treat unknown statements as writes.
+  let writes=0;
+  const tracked=query=>(sql,...params)=>{
+    if (!/^\s*SELECT\b/i.test(sql)) writes++;
+    return query(sql,...params);
+  };
+  one=tracked(one);
+  all=tracked(all);
+  run=tracked(run);
+  const revision=()=>writes+"/"+externalVersion();
   const membership = `CREATE TABLE IF NOT EXISTS members (
     user_id TEXT NOT NULL REFERENCES users(id), space_id TEXT NOT NULL REFERENCES spaces(id),
     slot INTEGER NOT NULL CHECK(slot IN (1,2)), active INTEGER NOT NULL DEFAULT 1,
@@ -250,7 +261,7 @@ function createStore({ exec, one, all, run, transaction, close }) {
     CASE WHEN u.image='' THEN '' ELSE '/api/avatars/'||u.id END AS image`;
   const attachmentFields=`CASE WHEN (e.kind='dailies' OR l.photo=1) AND e.image<>'' THEN '/api/photos/'||e.id ELSE '' END AS image,
     CASE WHEN e.kind='messages' AND coalesce(l.photo,0)=0 AND e.image<>'' THEN '/api/voices/'||e.id ELSE '' END AS voice`;
-  function state(id) {
+  function state(id,skipHistory=false) {
     const account = member(id);
     if (!account || account.disabled) fail(401, "请重新登录。");
     const user = { ...one(`SELECT ${personColumns} FROM users u WHERE u.id=?`, id),
@@ -269,6 +280,11 @@ function createStore({ exec, one, all, run, transaction, close }) {
     const people = all(`SELECT ${personColumns} FROM members m JOIN users u ON u.id=m.user_id
       WHERE m.space_id=? AND m.active=1 ORDER BY m.slot`, spaceId);
     const profiles = Object.fromEntries(people.map(person => [person.id, person]));
+    if (skipHistory) {
+      // Photo moderation and links in togetherState still need the visible IDs.
+      const dailies=all("SELECT id,image<>'' AS image FROM entries WHERE space_id=? AND kind='dailies'",spaceId);
+      return {user,space,profiles,prompt:questionFor(spaceId),dailies};
+    }
     const records = { dailies: [], messages: [], wishes: [] };
     const rows = all(`SELECT e.id,e.kind,e.author,e.content,e.created_at AS createdAt,e.completed,
       ${attachmentFields},l.reply_to AS replyTo,
@@ -356,7 +372,7 @@ function createStore({ exec, one, all, run, transaction, close }) {
     });
   }
 
-  return { one, all, run, transaction, member, invite, join, state, overview, picture, moderate, questionFor,
+  return { one, all, run, transaction, revision, member, invite, join, state, overview, picture, moderate, questionFor,
     setDisabled, close };
 }
 

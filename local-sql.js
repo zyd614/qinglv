@@ -25,7 +25,8 @@ function openStore(filename) {
     }
   }
 
-  const store=createStore({ exec: sql => db.exec(sql), one, all, run, transaction, close: () => db.close() });
+  const store=createStore({ exec: sql => db.exec(sql), one, all, run, transaction, close: () => db.close(),
+    externalVersion:()=>one("PRAGMA data_version").data_version });
   store.storage={
     engine:"SQLite",
     size:()=>one("PRAGMA page_size").page_size*one("PRAGMA page_count").page_count,

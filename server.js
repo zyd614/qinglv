@@ -1,6 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const http = require("node:http");
+const { Readable } = require("node:stream");
 const { openStore } = require("./local-sql");
 const { fail } = require("./database");
 const { assets, pages, htmlFor } = require("./assets");
@@ -41,6 +42,11 @@ function createServer(config = process.env) {
       if (route.startsWith("/api/")) {
         const result = await api({ method: req.method, headers: req.headers, body: req }, route, req.socket.remoteAddress);
         res.writeHead(result.status, Object.fromEntries(result.headers));
+        if (result.headers.has("X-Encounter-Sync") && result.body) {
+          const stream=Readable.fromWeb(result.body);
+          res.on("close",()=>stream.destroy());
+          return stream.on("error",error=>res.destroy(error)).pipe(res);
+        }
         return res.end(Buffer.from(await result.arrayBuffer()));
       }
       const page=route.replace(/\/index\.html$/,"/").replace(/\/?$/,"/");

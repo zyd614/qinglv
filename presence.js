@@ -110,12 +110,13 @@ async function checkVisibleNotes() {
   marking=true;
   let delay=450;
   try {
-    const space=state.space.id;
+    const space=state.space.id,user=state.user.id;
     const receipt=await api("messages/read","POST",{ids});
-    if (state?.space?.id!==space) return;
-    for (const note of state.messages) if (ids.includes(note.id)) note.seen=receipt.seen;
+    if (state?.space?.id!==space||state.user.id!==user) return;
+    for (const note of state.messages) if (receipt.ids.includes(note.id)) note.seen=receipt.seen;
     for (const el of pane.querySelectorAll("[data-unread]")) if (ids.includes(el.dataset.note)) delete el.dataset.unread;
     updateSignals();
+    if (receipt.ids.length!==ids.length) await refresh();
   } catch { delay=5000; }
   finally {
     marking=false;

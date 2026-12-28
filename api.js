@@ -9,6 +9,7 @@ const {stageMedia,acceptMedia,retire,unpack,readMedia,checkSpace}=require("./med
 const {stashEntry,restore}=require("./recycling");
 const {privateStatus,personalExport,clearPersonal,closeAccount}=require("./privacy");
 const {liveUpdates,markRead}=require("./live");
+const {memberSync}=require("./sync");
 const {voiceValue,serveVoice,shareStatus,shareAction}=require("./sharing");
 const {togetherCatalog}=require("./catalog");
 const {validateTrack,songFields}=require("./listening");
@@ -235,6 +236,7 @@ function writeSpace(store, mail, user, route, method, body,uploaded) {
 function createApi(store, config, sendMail, waitUntil) {
   const auth = accounts(store, config);
   const live=liveUpdates(store);
+  const sync=memberSync();
   const mail = notifications(config, store, sendMail, waitUntil);
   const ops = operations(store,{mail,auth,text,imageValue,dateValue,storage:store.storage});
   const attempts = new Map();
@@ -454,7 +456,11 @@ function createApi(store, config, sendMail, waitUntil) {
     if (user.space_id && !entering && !reading &&
       /^\/api\/(messages|dailies|profile|mood|anniversary|wishes|together|privacy\/restore)(\/|$)/.test(route))
       live.changed(user.space_id);
-    const data=ops.memberState(user);
+    const requestSync=req.headers["x-encounter-sync"];
+    const streaming=requestSync==="v1"||/^v1(?:\.[0-9a-f]{32}){8}$/.test(requestSync);
+    const revision=streaming && store.revision();
+    const skipHistory=reading && streaming && sync.reusable(user,requestSync,revision);
+    const data=ops.memberState(user,skipHistory);
     data.privacy=privateStatus(store,store.member(user.id));
     if (data.space) {
       data.together=togetherState(store,data);
@@ -467,6 +473,9 @@ function createApi(store, config, sendMail, waitUntil) {
       data.distance=shareStatus(store,{id:user.id,space_id:data.space.id});
     }
     res.set("X-Server-Time",String(Date.now()));
+    if (data.space && streaming) {
+      return sync.send(data,entering?"v1":requestSync,res,status,revision,skipHistory);
+    }
     return json(res, status, data);
   }
 
