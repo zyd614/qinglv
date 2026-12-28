@@ -272,11 +272,13 @@ function renderJournal() {
   $("couple").innerHTML = `<div class="avatars">${avatar(user)}${avatar(other)}</div>
     <div class="couple-name"><span>${escapeText(user.name)}</span>${icon("heart")}<span>${escapeText(other.name)}</span></div>
     <small data-presence></small>`;
-  $("heartActions").innerHTML=doBtn("kiss","想你一下","heart","primary")+
-    doBtn("jumpUnread",unreadMail()?unreadMail()+" 条新消息":"发消息","send","outline")+
-    goPage("companion","陪伴时光","link","moon-star");
+  $("heartActions").innerHTML=action("post","写日常","pen-line")+
+    doBtn("jumpUnread","发消息","message-circle","soft")+
+    doBtn("kiss","想你一下","heart","icon")+
+    `<a data-page="companion" href="${pagePath("companion")}" aria-label="陪伴时光" title="陪伴时光">${icon("moon-star")}<span>陪伴</span></a>`;
   $("days").textContent = daysTogether();
-  $("since").textContent = "从 " + space.since.replaceAll("-", ".") + " 开始";
+  $("since").textContent = "从 " + space.since.replaceAll("-", ".") + " 起";
+  $("editDate").setAttribute("aria-label","修改相伴日期，当前为 "+space.since);
   $("welcome").hidden = tab !== "home";
   if (tab==="home") renderCover();
   for (const button of $("nav").querySelectorAll("button")) {
@@ -306,7 +308,7 @@ function openEditor(title, fields, label, action) {
 $("close").onclick = () => $("modal").close();
 $("modal").onclose = () => {
   const kind=$("modal").dataset.kind;
-  if (!$("modal").open&&["post","album","trip","postcard","calendar","ledger","wish","companion","collection","mood"].includes(kind)) {
+  if (!$("modal").open&&["post","album","trip","postcard","calendar","ledger","wish","companion","collection","mood","shortcuts"].includes(kind)) {
     $("fields").replaceChildren();
     $("modal").removeAttribute("data-kind");
     saveAction=null;

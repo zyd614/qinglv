@@ -67,7 +67,7 @@ function clearPersonal(store,user) {
   if (user.space_id) run("DELETE FROM distance_shares WHERE space_id=?",user.space_id);
   retire(store,one("SELECT image FROM users WHERE id=?",user.id).image);
   retire(store,one("SELECT image FROM appearance WHERE id=?",user.id)?.image);
-  run("UPDATE appearance SET image='',revision=revision+1 WHERE id=?",user.id);
+  run("UPDATE appearance SET image='',shortcuts='[]',revision=revision+1 WHERE id=?",user.id);
   for (const table of ["mail_verifications","recovery","stars","tickets","ranking_votes","invites"]) {
     run(`DELETE FROM ${table} WHERE user_id=?`,user.id);
   }

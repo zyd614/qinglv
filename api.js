@@ -89,6 +89,12 @@ function updateProfile(store, user, body, uploaded) {
 
 function updateAppearance(store,user,body,uploaded) {
   const old=store.one("SELECT * FROM appearance WHERE id=?",user.id);
+  const {shortcuts}=body;
+  if (shortcuts!==undefined&&(!Array.isArray(shortcuts)||shortcuts.length!==togetherCatalog.homeShortcuts.length||
+      new Set(shortcuts).size!==shortcuts.length||shortcuts.some(key=>typeof key!=="string"||
+        !Object.hasOwn(togetherCatalog.pages,key)||!togetherCatalog.pages[key][2]))) {
+    fail(400,"请为首页选择四个不同的常用入口。");
+  }
   const font=body.font??old?.font??"auto",decor=body.decor??old?.decor??"auto";
   const visible=body.visible===undefined?old?.visible!==0:body.visible;
   if (!["auto","sans","serif","kai"].includes(font)||!["auto","bloom","harbor","hills","none"].includes(decor)
@@ -100,10 +106,11 @@ function updateAppearance(store,user,body,uploaded) {
   }
   updateProfile(store,user,{theme:body.theme,background:body.background});
   if (!visible) store.run("DELETE FROM together_log WHERE kind='availability' AND author=?",user.id);
-  store.run(`INSERT INTO appearance(id,font,decor,image,visible,revision) VALUES(?,?,?,?,?,?)
+  store.run(`INSERT INTO appearance(id,font,decor,image,visible,revision,shortcuts) VALUES(?,?,?,?,?,?,?)
     ON CONFLICT(id) DO UPDATE SET font=excluded.font,decor=excluded.decor,image=excluded.image,
-    visible=excluded.visible,revision=excluded.revision`,
-    user.id,font,decor,image,Number(visible),uploaded===undefined?old?.revision||0:Date.now());
+    visible=excluded.visible,revision=excluded.revision,shortcuts=excluded.shortcuts`,
+    user.id,font,decor,image,Number(visible),uploaded===undefined?old?.revision||0:Date.now(),
+    shortcuts?JSON.stringify(shortcuts):old?.shortcuts||"[]");
 }
 
 function planFields(body) {

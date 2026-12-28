@@ -371,11 +371,50 @@ test("只有收件人能标记已读，重复回执不改时间，回收后可�
   assert.equal((await b("state")).messages[0].seen,null);
 });
 
+test("首页只保存自己的四个不同子页，拒绝非法入口，改装扮和重新登录都保留顺序",async t=>{
+  const {a,b,session,alice}=await platform(t);
+  const defaults=["photo","quiz","calendar","room"];
+  const custom=["hundred","moods","album","dates"];
+  const save=(shortcuts,status=200)=>a("appearance",{shortcuts},status,"PATCH");
+  assert.deepEqual((await a("state")).user.appearance.shortcuts,defaults);
+  assert.deepEqual((await save(custom)).user.appearance.shortcuts,custom);
+  for (const invalid of [null,"photo",[],custom.slice(1),[...custom,"goals"],
+    ...["album","home","play","__proto__","constructor","admin",["room"],"/api/state"].map(k=>[k,...custom.slice(1)])]) {
+    await save(invalid,400);
+  }
+  assert.deepEqual((await a("appearance",{decor:"harbor"},200,"PATCH")).user.appearance.shortcuts,custom);
+  const other=await b("state");
+  assert.deepEqual(other.user.appearance.shortcuts,defaults);
+  assert.equal(other.profiles[alice].appearance,undefined);
+  assert.deepEqual((await session()("login",{username:"alice",password})).user.appearance.shortcuts,custom);
+  assert.deepEqual((await a("privacy/export",{password})).profile.appearance.shortcuts,custom);
+  await a("privacy/clear",{password,confirm:"清理资料"});
+  assert.deepEqual((await a("state")).user.appearance.shortcuts,defaults);
+});
+
+test("旧版装扮表升级后保留原设置并自动提供首页入口",t=>{
+  const dir=fs.mkdtempSync(path.join(tmpdir(),"xiangyu-home-"));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true,maxRetries:3}));
+  const file=path.join(dir,"look.sqlite");
+  const db=openStore(file);
+  try {
+    db.run("INSERT INTO users(id,username,password_hash,name,gender,avatar,theme,created_at) VALUES(?,?,?,?,?,?,?,?)","old","old","test","旧账号","女","旧","rose",0);
+    db.run("INSERT INTO appearance(id,font,decor,visible) VALUES('old','kai','bloom',0)");
+    db.run("ALTER TABLE appearance DROP COLUMN shortcuts");
+  } finally {db.close();}
+  const upgraded=openStore(file);
+  try {
+    assert.deepEqual(upgraded.state("old").user.appearance,{
+      font:"kai",decor:"bloom",visible:false,image:"",shortcuts:["photo","quiz","calendar","room"]
+    });
+  } finally {upgraded.close();}
+});
+
 test("装扮独立同步，背景照片仅本人可读，导出、清理和备份还原保留权限",async t=>{
   const {a,b,c,admin,store,alice,vault}=await platform(t);
   await a("appearance",{decor:"javascript:abc"},400,"PATCH");
   await a("appearance",{font:"xxx"},400,"PATCH");
-  const choices={theme:"ocean",background:"dots",font:"kai",decor:"bloom",image:picture};
+  const choices={theme:"ocean",background:"dots",font:"kai",decor:"bloom",image:picture,shortcuts:["wishes","companion","trips","album"]};
   const result=await a("appearance",choices,200,"PATCH");
   const wall="backgrounds/"+alice;
   assert.equal(result.user.appearance.font,"kai");
@@ -427,6 +466,7 @@ test("装扮独立同步，背景照片仅本人可读，导出、清理和备�
   const db=openStore(target);
   try {
     assert.equal(db.picture(db.member(alice),"backgrounds",alice),picture);
+    assert.deepEqual(db.state(alice).user.appearance.shortcuts,choices.shortcuts);
     assert.ok(db.state(alice).messages[0].seen>0);
   } finally {db.close();}
   await a("privacy/clear",{password,confirm:"清理资料"});

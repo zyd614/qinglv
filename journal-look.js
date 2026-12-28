@@ -20,16 +20,14 @@ function renderCover(direction=0) {
   }
   const prev=doBtn("flipCover","上一张","chevron-left","icon","-1");
   const next=doBtn("flipCover","下一张","chevron-right","icon","1");
-  const date=item?stampDay(item.createdAt):todayKey();
-  const caption=`<time>${date.replaceAll("-"," . ")}</time>${item?goPage("album","双人相册","link","arrow-up-right"):doBtn("theme","换封面","image","link")}`;
-  frame.innerHTML=`<div class="print-frame">
-    ${item?imageButton(item,"cover-shot"):`<button type="button" class="cover-shot" aria-label="选择首页插画" data-do="theme"><span class="hero-art"></span></button>`}
-    <div class="print-caption">${caption}${list.length>1?`<div>${prev}<span>${pos+1} / ${list.length}</span>${next}</div>`:""}</div></div>`;
+  frame.innerHTML=`${item?imageButton(item,"cover-shot"):'<span class="cover-shot"><span class="hero-art"></span></span>'}
+    <div class="print-caption">${list.length>1?`${prev}<span aria-live="polite">${pos+1} / ${list.length}</span>${next}`:""}
+    ${item?goPage("album","相册","link","images"):doBtn("theme","换封面","image","link")}</div>`;
   if (direction) {
     const shot=frame.querySelector(".cover-shot");
     if (motionEnabled()) shot.animate([
       {opacity:.35,transform:`translateX(${direction*14}px)`},{opacity:1,transform:"none"}
-    ],{duration:340,easing:paperEase});
+    ],{duration:280,easing:paperEase});
     frame.querySelector(`[data-value="${direction}"]`)?.focus({preventScroll:true});
   }
 }
@@ -103,13 +101,13 @@ function enterPage(elements,dy=12) {
   if (!motionEnabled()) return;
   elements.filter(Boolean).forEach((el,i)=>{
     el.animate([{opacity:.28,transform:`translateY(${dy}px)`},{opacity:1,transform:"translateY(0)"}],
-      {duration:330,delay:Math.min(i,3)*48,easing:paperEase,fill:"backwards"});
+      {duration:280,delay:Math.min(i,3)*36,easing:paperEase,fill:"backwards"});
   });
 }
 function animateJournal() {
   if (!motionEnabled()) return;
   if (tab==="home") {
-    enterPage([document.querySelector(".journal-intro"),$("coverPhoto"),document.querySelector(".today-topics"),document.querySelector(".home-grid")]);
+    enterPage([$("welcome"),document.querySelector(".today-page"),document.querySelector(".home-grid")]);
     return;
   }
   const page=$("page");

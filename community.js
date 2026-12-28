@@ -58,7 +58,8 @@ function renderCommunity() {
   let viewed=0;
   try { viewed=Number(localStorage.getItem(seenKey)||0); } catch {}
   const unread=latest>viewed;
-  $("community").classList.toggle("has-alert",unread||!!separation||!!(state.space&&ourUpdates().length));
+  $("community").classList.toggle("has-alert",unread||!!separation);
+  if (!state.space) $("community").removeAttribute("data-duo");
   let message="";
   if (separation) message=separation.ready?"已确认解绑，可在处理前撤回":"你们有一条解绑申请";
   else if (unread && notices.length) message=notices[0].title;

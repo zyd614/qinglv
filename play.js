@@ -52,7 +52,14 @@ function uploadChallenge() {
 }
 Object.assign(extraPages,{kiss:kissPage,photo:photoPage,hundred:hundredPage});
 Object.assign(extraActions,{
-  kiss:async()=>{await saveTogether("kiss",{});toast("想念送到了。");},
+  kiss:async()=>{
+    await saveTogether("kiss",{});
+    const heart=document.querySelector("#heartActions [data-do=kiss] svg");
+    if (tab==="home"&&heart&&motionEnabled()) heart.animate(
+      [{transform:"scale(1)"},{transform:"scale(1.45)",fill:"currentColor"},{transform:"scale(1)"}],
+      {duration:280,easing:paperEase});
+    toast("想念送到了。");
+  },
   customKiss:()=>newRecord("kiss","给你捎句话",noteBox("想说的话","message",180,"required")),
   hug:id=>newRecord("hug","回应想念",inputBox("reply","回应","text","我也想你啦！","maxlength=80 required"),d=>({...d,id})),
   hundred:v=>saveTogether("hundred",{index:+v,checked:!rowsOf("hundred").some(r=>r.index===+v)}),

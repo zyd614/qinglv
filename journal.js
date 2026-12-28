@@ -37,18 +37,18 @@ function segments(key, values, selected, label) {
 
 function renderBook() {
   const arriving=journalUI.newPage;
-  const shortcutsOpen=!arriving&&document.querySelector(".home-links")?.open;
+  const homeOffset=!arriving&&tab==="home"&&window.scrollY;
   const log = $("conversation");
   const fromEnd = log ? log.scrollHeight - log.scrollTop - log.clientHeight : 0;
   const previousScroll = log?.scrollTop || 0;
-  const agenda=!arriving&&tab==="calendar"&&$("agendaBody");
-  const agendaScroll=agenda?.scrollTop;
+  const agendaPane=!arriving&&tab==="calendar"&&$("agendaBody");
+  const agendaScroll=agendaPane?.scrollTop;
   $("journal").dataset.page = tab;
   document.title=pageInfo[tab][0]+" · "+state.site.title;
-  $("page").innerHTML = renderSection();
-  if (shortcutsOpen&&tab==="home") document.querySelector(".home-links").open=true;
-  afterSection();
-  if (agendaScroll&&agenda.dataset.scope===$("agendaBody")?.dataset.scope) $("agendaBody").scrollTop=agendaScroll;
+  const agenda=upcoming(),updates=ourUpdates(agenda);
+  $("page").innerHTML = renderSection(updates,agenda);
+  afterSection(updates.length);
+  if (agendaScroll&&agendaPane.dataset.scope===$("agendaBody")?.dataset.scope) $("agendaBody").scrollTop=agendaScroll;
   if (tab === "messages") {
     const pane = $("conversation");
     pane.scrollTop = journalUI.newPage || journalUI.mailBottom || fromEnd < 60 ? pane.scrollHeight : previousScroll;
@@ -58,6 +58,7 @@ function renderBook() {
   updateSignals();
   checkReadSoon();
   icons();
+  if (homeOffset) window.scrollTo({top:homeOffset,behavior:"instant"});
   if (arriving) animateJournal();
 }
 
@@ -116,50 +117,26 @@ function moodCard() {
       ${goPage("moods","心情日历","link","calendar-days")}</div></section>`;
 }
 
-function homePage() {
-  const { dailies, messages, wishes, user } = state;
-  const other = partner();
-  const note = messages.find(item => item.author===other.id && !item.question);
-  const pending = wishes.filter(wish => !wish.completed);
-  const next = pending.filter(w => w.due).sort((a,b)=>a.due.localeCompare(b.due))[0] || pending[0];
-  return todayTogether()+`<div class="home-grid">
-    <div class="home-column">
-      <section class="home-diary">
-        <div class="paper-head"><h2>最近的日常</h2><div class="quick">${dailies.length?tabLink("dailies","全部")+action("post","写日常","plus"):tabLink("dailies","日常手记")}</div></div>
-        ${dailies.length ? dailies.slice(0,2).map(r=>postCard(r,true)).join("") :
-          '<div class="first-line"><p>今天，想给对方留点什么？</p>'+action("post","写下第一篇","pen-line","link")+'</div>'}
-      </section>
-      <section class="postcard paper">
-        <div><div class="ribbon">${icon("mail")} ${note ? "来自 " + escapeText(other.name) : "两人信箱"}</div>
-          <p class="excerpt">${note ? escapeText(noteSummary(note)) : "有些话，写下来留给对方慢慢读。"}</p>
-          ${tabLink("messages",note?"去回信":"写一封信")}</div>
-        <img src="/letters.svg" alt="">
-      </section>
-    </div>
-    <aside class="home-column">
-      ${promptCard()}${moodCard()}${partnerNews()}
-      <details class="home-links"><summary>更多常用入口 ${icon("chevron-down")}</summary><div class="more-together">
-        ${goPage("dates","双人约会票","link","tickets")}
-        ${goPage("songs","音乐空间","link","disc-3")}
-        ${goPage("trips","旅行足迹","link","route")}
-        ${goPage("letters","时光邮局","link","mailbox")}
-        ${goPage("album","双人相册","link","images")}
-        ${goPage("calendar","共享日历","link","calendar-days")}
-        ${goPage("gifts","惊喜礼盒","link","gift")}
-        ${goPage("distance","两地之间","link","map-pinned")}
-        ${goPage("datebox","抽个约会","link","dices")}
-        ${goPage("yearbook","年度回忆册","link","book-heart")}
-        ${goPage("wishes","心愿单","link","sparkles")}
-        ${goPage("kiss","想念往来","link","heart")}
-      </div></details>
-      <section class="paper upcoming">
-        <div class="paper-head"><h2>一起期待</h2>${cmd("profile","设置生日","pencil","icon")}</div>
-        ${[user,other].map(p=>`<div class="occasion">${icon("cake-slice")}
-          <span>${escapeText(p.name)}的生日</span><small>${birthdayText(p.birthday)}</small></div>`).join("")}
-        <button class="occasion" ${next?'data-do="viewWish" data-value="'+next.id+'"':'data-tab="wishes"'}>${icon("sparkles")}<span>${next ? escapeText(next.content) : "写个新心愿"}</span>
-          <small>${next?.due ? dayLabel(next.due) : "心愿单"} ${icon("chevron-right")}</small></button>
-      </section>
-    </aside>
+function homePage(updates,agenda) {
+  const {dailies,user,wishes}=state,other=partner();
+  const pending=wishes.filter(w=>!w.completed);
+  const next=pending.filter(w=>w.due).sort((a,b)=>a.due.localeCompare(b.due))[0]||pending[0];
+  const birthdays=[user,other].filter(p=>p.birthday);
+  // The first diary can feature above the shortcuts. Never repeat that entry in the feed.
+  const recent=dailies.slice(updates.length?0:1,3);
+  const diary=recent.length?`<section class="home-diary">
+    <div class="paper-head"><h2>日常片段</h2>${tabLink("dailies","全部日常")}</div>
+    ${recent.map(r=>postCard(r,true)).join("")}</section>`:"";
+  const occasions=birthdays.length||next?`<section class="paper upcoming">
+    <div class="paper-head"><h2>一起期待</h2>${goPage("calendar","日历","link","calendar-days")}</div>
+    ${birthdays.map(p=>`<div class="occasion">${icon("cake-slice")}
+      <span>${escapeText(p.name)}的生日</span><small>${birthdayText(p.birthday)}</small></div>`).join("")}
+    ${next?`<button class="occasion" data-do="viewWish" data-value="${next.id}">${icon("sparkles")}<span>${esc(next.content)}</span>
+      <small>${next.due?dayLabel(next.due):"心愿单"} ${icon("chevron-right")}</small></button>`:""}
+  </section>`:"";
+  return todayTogether(updates,agenda)+`<div class="home-grid">
+    <div class="home-column">${diary||promptCard()}${occasions}</div>
+    <aside class="home-column">${diary?promptCard():""}${moodCard()}</aside>
   </div>`;
 }
 

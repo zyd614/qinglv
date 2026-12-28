@@ -65,26 +65,104 @@ function stylePage() {
 }
 extraPages.theme=stylePage;
 extraActions.scene=decor=>change("appearance","PATCH",{decor});
-function todayTogether() {
-  const firstKiss=incoming()[0];
-  const latest=rowsOf("kiss").find(isMe);
-  const next=upcoming().find(item=>item.diff>=0);
+function homeShortcuts() {
+  const keys=state.user.appearance.shortcuts;
+  return keys?.length===4&&keys.every(key=>pageInfo[key]?.[2])?keys:togetherCatalog.homeShortcuts;
+}
+extraActions.editShortcuts=()=>{
+  const keys=[...homeShortcuts()];
+  const options=Object.entries(pageInfo).filter(([,v])=>!v[2]).map(([group,[title]])=>{
+    const items=Object.entries(pageInfo).filter(([,v])=>v[2]===group);
+    return items.length?`<optgroup label="${title}">${items.map(([id,[name]])=>`<option value="${id}">${name}</option>`).join("")}</optgroup>`:"";
+  }).join("");
+  openEditor("我的常用入口",`<p class="sub">选择四个入口。选中已有的入口会互换位置，只修改你的首页。</p>
+    <div class="shortcut-editor">${keys.map((key,i)=>`<div>
+      <label><span>${i+1}</span><select aria-label="第 ${i+1} 个入口">${options}</select></label>
+      <button type="button" aria-label="上移第 ${i+1} 个入口" ${i===0?"disabled":""}>${icon("arrow-up")}</button>
+      <button type="button" aria-label="下移第 ${i+1} 个入口" ${i===keys.length-1?"disabled":""}>${icon("arrow-down")}</button>
+    </div>`).join("")}</div><button class="link" type="button" id="resetShortcuts">${icon("rotate-ccw")}恢复默认</button>`,
+    "保存入口",async()=>{
+      await change("appearance","PATCH",{shortcuts:keys});
+      toast("已更新你的首页。");
+    });
+  $("modal").dataset.kind="shortcuts";
+  const rows=Array.from(document.querySelectorAll(".shortcut-editor>div"));
+  const paint=()=>rows.forEach((row,i)=>row.querySelector("select").value=keys[i]);
+  function replace(i,key) {
+    const old=keys.indexOf(key);
+    if (old>=0) keys[old]=keys[i];
+    keys[i]=key;
+    paint();
+  }
+  rows.forEach((row,i)=>{
+    const select=row.querySelector("select");
+    select.onchange=()=>replace(i,select.value);
+    row.querySelectorAll("button").forEach((button,j)=>button.onclick=()=>{
+      const target=i+(j?1:-1);
+      replace(i,keys[target]);
+      rows[target].querySelector("select").focus({preventScroll:true});
+    });
+  });
+  $("resetShortcuts").onclick=()=>{keys.splice(0,keys.length,...togetherCatalog.homeShortcuts);paint();};
+  paint();
+};
+
+function shortcutLink(key,next) {
+  const [title,glyph,,detail]=pageInfo[key];
   const calendar=next?.anniversary?(next.diff===0?"今天是周年纪念日":`距周年 ${next.diff} 天`):
     next?`${next.diff?next.diff+" 天后":"今天"} · ${next.title}`:"约好下一次见面";
-  const alerts=ourUpdates().filter(([key,label])=>key!=="kiss"&&label!==next?.label);
-  const topics=[
-    ["photo","今日合拍",state.together.subject,"camera"],
-    ["quiz","默契挑战","猜猜对方怎么选","messages-square"],
-    ["calendar","共同日历",calendar,"calendar-heart"],
-    ["room","相遇小屋",state.together.balance+" 颗爱心","house"]
-  ];
-  const letter=firstKiss||latest?.reply&&latest;
-  return `${letter?`<section class="in-love">
-     ${avatar(partner())}<div><b>${nameOf(partner().id)} ${firstKiss?"送来一份想念":"回应了你"}</b>
-     <p>${esc(firstKiss?letter.message:letter.reply)}</p></div>
-     ${firstKiss?doBtn("hug","回应","heart","soft",letter.id):goPage("kiss","看往来","link","arrow-up-right")}</section>`:""}
-    <div class="today-topics">${topics.map(([key,title,copy,glyph])=>
-      `<a data-page="${key}" ${key==="calendar"&&next?`data-day="${next.target}" href="${calendarUrl(next.target)}"`:`href="${pagePath(key)}"`} title="${esc(copy)}"><span>${icon(glyph)}</span><div><b>${title}</b><small>${esc(copy)}</small></div></a>`).join("")}</div>
-    ${alerts.length?`<div class="duo-alerts">${alerts.slice(0,2).map(reminderLink).join("")}
-      ${alerts.length>2?goPage("inbox","查看全部"):""}</div>`:""}`;
+  const [label,copy,mark]=({
+    photo:["今日合拍",state.together.subject,"camera"],
+    quiz:["默契挑战","猜猜对方怎么选","messages-square"],
+    calendar:["共同日历",calendar,"calendar-heart"],
+    room:["相遇小屋",state.together.balance+" 颗爱心","house"]
+  })[key]||[title,detail,glyph];
+  const path=key==="calendar"&&next?`data-day="${next.target}" href="${calendarUrl(next.target)}"`:`href="${pagePath(key)}"`;
+  return `<a data-page="${key}" ${path} title="${esc(copy)}">
+    <span>${icon(mark)}</span><div><b>${label}</b><small>${esc(copy)}</small></div></a>`;
 }
+function todayFeature(item) {
+  const copy=(hint,title,detail,cta)=>`<span class="feature-copy"><small>${esc(hint)}</small>
+    <b>${esc(title)}</b>${detail?`<small>${esc(detail)}</small>`:""}</span>
+    <span class="feature-go">${esc(cta)} ${icon("chevron-right")}</span>`;
+  const stamp=day=>`<time class="day-stamp-mini" datetime="${day}">${+day.slice(5,7)} 月<strong>${day.slice(8)}</strong></time>`;
+  if (item) {
+    const [page,glyph]=pageInfo[item.key];
+    const mark=item.day?stamp(item.day):`<span class="focus-icon">${icon(glyph)}</span>`;
+    return reminderTarget(item,mark+copy(item.hint||page,item.title||item.label,item.detail,item.cta||"查看"),"today-feature");
+  }
+  const last=state.dailies[0];
+  if (last) {
+    const day=dateKey(last.createdAt);
+    const mark=last.image?`<img src="${esc(last.image)}" alt="">`:stamp(day);
+    return `<button type="button" class="today-feature" data-do="recentDay" data-value="${day}">
+      ${mark}${copy("最近的日常 · "+state.profiles[last.author].name,last.content||"这一天的照片","","回看")}</button>`;
+  }
+  const note=state.messages[0];
+  if (note) return `<button type="button" class="today-feature" data-do="jumpUnread">
+    ${avatar(state.profiles[note.author])}${copy("最近的留言",noteSummary(note),"","看信")}</button>`;
+  const kiss=rowsOf("kiss")[0];
+  if (kiss) return `<a class="today-feature" href="${pagePath("kiss")}" data-page="kiss">
+    ${avatar(partner())}${copy("想念往来",kiss.reply||kiss.message,"","回看")}</a>`;
+  return `<button type="button" class="today-feature first-entry" data-action="post">
+    <img src="/camera.svg" alt="">${copy("第一篇日常","拍下今天，给以后的我们。","","去写")}</button>`;
+}
+function todayTogether(updates,agenda) {
+  const next=agenda.find(item=>item.diff>=0&&!(updates[0]?.ticket&&item.id===updates[0].ticket)&&item.label!==updates[0]?.label);
+  const today=todayKey(),week="日一二三四五六"[new Date(today).getUTCDay()];
+  return `<section class="today-page" aria-label="今天">
+    <div class="today-heading">
+      <h2>今天 <time datetime="${today}">${today.slice(5).replace("-"," / ")}　周${week}</time></h2>
+      ${goPage("inbox",updates.length?"全部提醒 · "+updates.length:"消息与提醒","link","bell")}
+    </div>
+    ${todayFeature(updates[0])}
+    <div class="today-heading"><h2>常用入口</h2>${doBtn("editShortcuts","调整","sliders-horizontal","link")}</div>
+    <div class="today-topics">${homeShortcuts().map(key=>shortcutLink(key,next)).join("")}</div>
+  </section>`;
+}
+extraActions.recentDay=day=>{
+  resetDailyFilters();
+  journalUI.dailyDate=day;
+  journalUI.dailyMonth=day.slice(0,7);
+  navigate("dailies");
+};

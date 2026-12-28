@@ -2,6 +2,7 @@
 
 // This catalog is also used by the static page builder and the server's input validators.
 const togetherCatalog = {
+  homeShortcuts:["photo","quiz","calendar","room"],
   pages: {
     home:["首页","house",""],
     record:["记录","book-open",""],

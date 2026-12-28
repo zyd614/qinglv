@@ -3,7 +3,7 @@
 .wordmark img {object-fit:contain;}
 #recoverPassword {display:flex;margin:14px auto 0;font-size:13px;}
 #community {position:relative;}
-#community.has-alert:after {content:"";position:absolute;top:5px;right:5px;width:8px;height:8px;background:#ed635d;border-radius:50%;border:2px solid #fff;}
+#community:is(.has-alert,[data-duo]):after {content:"";position:absolute;top:5px;right:5px;width:8px;height:8px;background:#ed635d;border-radius:50%;border:2px solid #fff;}
 #bulletin button {display:flex;width:100%;gap:11px;align-items:center;justify-content:flex-start;padding:12px 17px;background:var(--tint);color:var(--accent);border-radius:14px;font-size:14px;margin-top:16px;}
 #bulletin button>span {white-space:nowrap;text-overflow:ellipsis;overflow:hidden;}
 #bulletin button svg:last-child {margin-left:auto;}

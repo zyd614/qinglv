@@ -1,5 +1,6 @@
 const { randomUUID, randomBytes, createHash } = require("node:crypto");
 const { today, prompts } = require("./questions");
+const {togetherCatalog}=require("./catalog");
 
 function fail(status, message) {
   const error = new Error(message);
@@ -188,9 +189,12 @@ function createStore({ exec, one, all, run, transaction, close }) {
     CREATE TABLE IF NOT EXISTS appearance (
       id TEXT PRIMARY KEY REFERENCES users(id), font TEXT NOT NULL DEFAULT 'auto',
       decor TEXT NOT NULL DEFAULT 'auto', image TEXT NOT NULL DEFAULT '', visible INTEGER NOT NULL DEFAULT 1,
-      revision INTEGER NOT NULL DEFAULT 0
+      revision INTEGER NOT NULL DEFAULT 0, shortcuts TEXT NOT NULL DEFAULT '[]'
     ) STRICT;
   `);
+  if (!all("PRAGMA table_info(appearance)").some(column=>column.name==="shortcuts")) {
+    exec("ALTER TABLE appearance ADD COLUMN shortcuts TEXT NOT NULL DEFAULT '[]'");
+  }
   if (!one("SELECT 1 FROM configuration WHERE key='seeded'")) {
     transaction(() => {
       prompts.forEach((q,i)=>run("INSERT OR IGNORE INTO questions VALUES(?,?,1,'')", "q"+i, q));
@@ -251,8 +255,10 @@ function createStore({ exec, one, all, run, transaction, close }) {
     if (!account || account.disabled) fail(401, "请重新登录。");
     const user = { ...one(`SELECT ${personColumns} FROM users u WHERE u.id=?`, id),
       role: "member", username: account.username, email: account.email };
-    const look=one(`SELECT font,decor,visible,revision,image<>'' AS hasImage FROM appearance WHERE id=?`,id);
+    const look=one(`SELECT font,decor,visible,revision,shortcuts,image<>'' AS hasImage FROM appearance WHERE id=?`,id);
+    const shortcuts=JSON.parse(look?.shortcuts||"[]");
     user.appearance={font:look?.font||"auto",decor:look?.decor||"auto",visible:look?.visible!==0,
+      shortcuts:shortcuts.length?shortcuts:[...togetherCatalog.homeShortcuts],
       image:look?.hasImage?"/api/backgrounds/"+id+"?v="+look.revision:""};
     const spaceId = account.space_id;
     if (!spaceId) {

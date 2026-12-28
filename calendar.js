@@ -77,11 +77,6 @@ function calendarSelection() {
 function scheduleLink(day,label,glyph="") {
   return `<a class="link" href="${calendarUrl(day)}" data-page="calendar" data-day="${day}">${glyph?icon(glyph):""}${esc(label)}</a>`;
 }
-function reminderLink([key,label,day]) {
-  if (key==="moods"&&day)
-    return `<a class="link" href="${moodPath(day)}" data-page="moods" data-day="${day}">${icon("bell")}${esc(label)}</a>`;
-  return day?scheduleLink(day,label,"bell"):goPage(key,label,"link","bell");
-}
 function goCalendarDay(day) {
   calendarFilter="all";
   if (tab==="calendar") return setCalendarDate(day);
