@@ -16,7 +16,7 @@ const nameOf=id=>esc(state.profiles[id]?.name);
 const isMe=row=>row.author===state.user.id;
 const byline=row=>`${nameOf(row.author)} · ${time(row.created)}`;
 const saveTogether=(kind,body)=>change("together/"+kind,"POST",body);
-const hasLiveDraft=()=>!!document.querySelector("#drawing, #roomDraft, #guessInput, #printView.printing");
+const hasLiveDraft=()=>!!document.querySelector("#drawing, #roomDraft, #guessInput, #printView.printing, #littleSearch:focus");
 function currentPage() {
   const path=location.pathname.replace(/\/index\.html$/,"/").replace(/\/?$/,"/");
   return Object.keys(pageInfo).find(key=>pagePath(key)===path)||"home";
@@ -201,7 +201,7 @@ function renderSection(updates,agenda) {
   const crumb=`<div class="crumb">${goPage(parent,pageInfo[parent][0],"link","arrow-left")}</div>`;
   if (tab==="album") return (albumRoute().book?"":crumb)+albumPage();
   if (tab==="trips") return crumb+tripPage();
-  if (["calendar","events","ledger","goals","companion","room","yearbook","awards","moods"].includes(tab)) return crumb+extraPages[tab]();
+  if (["calendar","events","ledger","goals","companion","room","yearbook","awards","moods","hundred"].includes(tab)) return crumb+extraPages[tab]();
   if (tab==="dailies") return crumb+dailyPage();
   if (tab==="wishes") return crumb+wishPage();
   if (tab==="future") return crumb+futurePage();
@@ -219,6 +219,7 @@ function afterSection(count) {
   if (tab==="yearbook") mountYearbook();
   if (tab==="calendar") mountCalendar();
   if (tab==="moods") mountMoods();
+  if (tab==="hundred") mountHundred();
   if (tab==="wishes"||tab==="future") mountWishes();
   if (tab==="ledger"||tab==="goals") mountLedger();
   scheduleLetters();

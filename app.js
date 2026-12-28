@@ -224,6 +224,7 @@ function render(next) {
     if ($("mapScripts").dataset.ready) resetTravel();
     resetCalendar();
     resetMoodPage();
+    resetHundred();
     resetCompanion();
     resetCottage();
     resetCollection();

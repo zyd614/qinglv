@@ -1,25 +1,227 @@
 "use strict";
-const hundredGroups=[
-  ["从日常开始","一起逛早市|给彼此做早餐|交换一天的歌单|穿情侣装散步|逛一次夜市|学一道新菜|整理旧照片|一起换床单|买一束鲜花|关掉手机聊一晚"],
-  ["出门走走","去看日出|坐公交到终点|骑车去郊外|在江边吹风|去小镇住一晚|坐一次长途火车|逛当地菜场|收集旅行印章|去一座海岛|去对方的家乡"],
-  ["小小浪漫","写一封手写信|为对方准备惊喜|看一场烟花|定制纪念日蛋糕|在雨里共撑一把伞|互挑香水|坐一次摩天轮|看一场露天电影|捡一片心形树叶|重新走一次初遇的路"],
-  ["一起吃饭","包一顿饺子|烤一盘饼干|在家吃火锅|找一家老字号|做两杯特调|参加美食节|分享一个冰淇淋|搭配野餐便当|烤肉看星星|学做彼此的家乡菜"],
-  ["探索自然","去露营|爬一座山|看一片花海|去果园采摘|看一场流星雨|去海边捡贝壳|拍一张彩虹|去植物园|在草地上发呆|一起堆雪人"],
-  ["动手创造","画彼此的肖像|做一件陶器|扎染一件衣服|拼完一幅拼图|搭积木城堡|做一盏花灯|编一对手绳|录一首合唱|种活一盆植物|剪一段旅行视频"],
-  ["城市约会","一起听现场音乐|去一次美术馆|逛旧书店|探一家小咖啡馆|参观博物馆|逛一次市集|看一场话剧|打卡城市地标|在街头拍大头贴|坐一次观光船"],
-  ["并肩成长","一起跑五公里|上一堂舞蹈课|共同读一本书|学一门新语言|一起游泳|打一次羽毛球|学会拍人像|一起做志愿者|帮彼此实现一个目标|坚持早睡一周"],
-  ["认真倾听","说出初见的印象|聊一件童年往事|互画理想的家|约定吵架后的暗号|列出对方十个优点|交换一个小秘密|讲讲最喜欢的回忆|给对方一次按摩|录下晚安语音|拥抱一分钟"],
-  ["写给未来","存下第一笔旅行基金|定下下个生日的计划|写一封跨年信|制作时间胶囊|留一段给未来的视频|重拍第一张合照|制定共同愿望清单|为对方拍一天的照片|打印我们的纪念册|庆祝完成一百件事"]
-];
-function hundredPage() {
-  const done=new Map(rowsOf("hundred").map(r=>[r.index,r]));
-  return `<div class="stack">${panel("一起完成 "+done.size+" / 100",progress(done.size,100))}
-  <div class="duo-grid">${hundredGroups.map(([name,items],g)=>panel(name,`<div class="checklist">${items.split("|").map((item,i)=>{
-    const n=g*10+i,r=done.get(n);
-    return `<button type="button" data-do="hundred" data-value="${n}" aria-pressed="${!!r}">${icon(r?"check-circle":"circle")} ${n+1}. ${item}
-      ${r?`<small>${nameOf(r.author)} · ${r.day}</small>`:""}</button>`;
-  }).join("")}</div>`)).join("")}</div></div>`;
+const hundredGroups=togetherCatalog.hundredGroups||[];
+const littleList=hundredGroups.flatMap(([group,text],g)=>text.split("|").map((title,i)=>({
+  group,title,key:String(g*10+i),number:String(g*10+i+1).padStart(2,"0")
+})));
+const ownGroup="我们加的事";
+let littleView;
+function resetHundred() {
+  littleView={key:"",query:"",group:"",mode:"all",page:0};
 }
+resetHundred();
+
+function littleItems() {
+  const custom=rowsOf("littleidea").map(r=>({key:r.id,group:ownGroup,title:r.title}));
+  const items=new Map([...littleList,...custom].map(item=>[item.key,{...item,notes:[],dates:[]}]));
+  for (const row of state.together.rows) {
+    const entry=items.get(row.kind==="hundred"?String(row.index):row.item);
+    if (!entry) continue;
+    if (row.kind==="hundred"||row.kind==="littledone") entry.done=row;
+    if (row.kind==="littlewant") entry[isMe(row)?"mine":"other"]=true;
+    if (row.kind==="littlenote") entry.notes.push(row);
+    if (row.kind==="meet") entry.dates.push(row);
+  }
+  return [...items.values()];
+}
+const littleByKey=key=>littleItems().find(item=>item.key===key);
+const littlePhoto=item=>item.notes.map(n=>n.photo&&state.dailies.find(p=>p.id===n.photo&&p.image)).find(Boolean);
+
+function littleSea() {
+  return `<svg class="little-sea" aria-hidden="true" viewBox="0 0 400 216" preserveAspectRatio="xMaxYMax slice">
+    <defs>
+      <linearGradient id="morningSky" x2="0" y2="1"><stop class="sky-top"/><stop offset="1" stop-color="#ffe7b4"/></linearGradient>
+      <linearGradient id="openSea" x2="0" y2="1"><stop stop-color="#70bbc1"/><stop offset="1" stop-color="#357790"/></linearGradient>
+    </defs>
+    <path fill="url(#morningSky)" d="M0 0H400V160H0z"/>
+    <circle cx="307" cy="125" r="47" fill="#fff6ca"/>
+    <g fill="#fffcf0" opacity=".69">
+      <path d="M317 60q10-7 27-6c12-13 28-5 29-3q15-8 28-3v14zM195 93q13-5 22-4 13-8 19 0 21-3 27 3z"/>
+      <path d="M0 100q21-9 41-3 21-17 40-1 15-5 29 4z"/>
+    </g>
+    <path d="M211 55q9-3 15 4 2-7 13-9M251 42q4-2 9 2 2-5 8-5M243 69l6 2 5-4" fill="none" stroke="#4e5153" stroke-linecap="round"/>
+    <path d="M0 140l75-9 46 3 39-10 38 1 35 10 23-1 32 8h112v17H0z" fill="#90aba7"/>
+    <path d="M400 98l-12 2-10 16-8 2-15 14-21 5-17 7h83z" fill="#5e858a"/>
+    <path d="M0 140H400V216H0z" fill="url(#openSea)"/>
+    <path d="M0 140h400M286 144h47m-61 5h45m-37 5h56m-31 6h37m-56 6h34m-54 5h38m-18 10h43m-11 8h26" stroke="#fff8d2" fill="none" stroke-width="3"/>
+    <path d="M0 161q52 3 121-5t104-1M22 181q50-8 93 0m25-12h44m-54 24h68m167-30h35m-155 42q37-7 57-3m-302 5l63-7" stroke="#daeddd" fill="none" opacity=".6"/>
+    <g class="paper-boats">
+      <path d="M170 168l51 4 41-22-17 28-42 7z" fill="#fffcdf"/>
+      <path d="M187 169l19-28 22 27-19 7z" fill="#faf3db"/>
+      <path d="M206 141l7 32 16-5zM197 171l8 7 18-6z" fill="#d2a782"/>
+      <path d="M170 168l36 10 15-6-18 13z" fill="#e67352"/>
+      <path d="M304 177l21-21 18 23z" fill="#ffdc91"/><path d="M325 156l5 24 12-1z" fill="#ed8c63"/>
+      <path d="M292 171l37 9 30-15-17 25-29 1z" fill="#fffcdf"/><path d="M292 171l38 10-17 10z" fill="#ef956a"/>
+    </g>
+    <path d="M191 188l54-6m70 12l31-1" stroke="#245e71" stroke-linecap="round" opacity=".6"/>
+  </svg>`;
+}
+function littleCover(item) {
+  if (!item) return "";
+  const {key,done,notes,dates,mine,other}=item;
+  const invite=dates.find(activeDate),ticket=dates.find(t=>t.status==="done");
+  const photo=done&&littlePhoto(item);
+  const status=mine&&other?"两个人都想做":other?nameOf(partner().id)+" 想和你一起做":mine?"放进了我的想做清单":"下一次，和你一起";
+  return `<div class="little-postcard">
+    <div class="little-art ${photo?"has-photo":""}${item.title.length>9?" long-title":""}">
+      ${photo?imageButton(photo,"little-print"):littleSea()}
+      <div class="little-caption"><span>${item.number?"№ "+item.number+"　·　":""}${item.group}</span><h2>${esc(item.title)}</h2></div>
+      ${done?`<span class="little-stamp">${icon("check")} 已完成</span>`:doBtn("shuffleLittle","换一件","shuffle","little-shuffle")}
+    </div>
+    <div class="little-bottom">
+      <div class="little-byline"><p>${done?`${done.day.replaceAll("-",".")}　${nameOf(done.author)} 打了勾`:status}</p>
+      ${done?doBtn("hundred","撤销打勾","undo-2","link",key):`<button type="button" class="little-heart" data-do="wantLittle" data-value="${key}" aria-pressed="${!!mine}">${icon("heart")}${mine?"已标记":"想做"}</button>`}</div>
+      <div class="little-buttons">
+        ${done?doBtn("noteLittle",notes.some(isMe)?"编辑我的感想":"留照片和感想","camera","primary",key):
+          invite?doBtn("openDate",dateStatus(invite),"ticket","primary",invite.id):doBtn("inviteLittle","约个时间","calendar-plus","primary",key)}
+        ${done?(invite||ticket?doBtn("openDate",invite?"看约会票":"看票根","ticket","outline",(invite||ticket).id):""):
+          doBtn("hundred","直接打勾","circle-check","outline",key)}
+      </div>
+      ${!done&&ticket?doBtn("openDate","回看已完成的票根","ticket","link",ticket.id):""}
+      ${notes.map(n=>{
+        const cover=state.dailies.find(p=>p.image&&p.id===n.photo);
+        return `<div class="little-note">${cover?imageButton(cover,"little-thumb"):""}<p><b>${nameOf(n.author)}</b>${esc(n.content||"留下了一张照片")}</p></div>`;
+      }).join("")}
+    </div></div>`;
+}
+
+const littleModes=[["all","全部"],["mine","我想做"],["both","都想做"],["done","已完成"]];
+function matchingLittle(items) {
+  const {group,query,mode}=littleView;
+  const text=query.trim().toLowerCase();
+  const filtered=items.filter(i=>(group?group===i.group:i.number||text||mode!=="all")&&
+    (!text||i.title.toLowerCase().includes(text)||i.number?.includes(text)||i.group.includes(text))&&
+    (mode==="all"||(mode==="done"?i.done:!i.done&&i.mine&&(mode==="mine"||i.other))));
+  if (mode==="done") filtered.sort((a,b)=>b.done.created-a.done.created);
+  return filtered;
+}
+function littleShelf(items) {
+  const list=matchingLittle(items);
+  const page=littleView.page=Math.max(0,Math.min(littleView.page,Math.ceil(list.length/10)-1));
+  const wall=littleView.mode==="done";
+  const shown=list.slice(page*10,page*10+10);
+  const rows=shown.map(item=>{
+    const {key,title,number,mine,other,done}=item;
+    const photo=wall&&littlePhoto(item);
+    const label=mine&&other?"都想做":other?"对方想做":mine?"我想做":"";
+    if (wall) return `<button class="little-memory" data-do="openLittle" data-value="${key}">
+      ${photo?`<img src="${esc(photo.image)}" alt="" loading="lazy">`:`<span>${icon("heart-handshake")}${number?"№ "+number:"我们的事"}</span>`}
+      <b>${esc(title)}</b><time>${done.day}</time></button>`;
+    return `<div class="little-row${key===littleView.key?" is-picked":""}">
+      <button data-do="hundred" data-value="${key}" aria-pressed="${!!done}" aria-label="${done?"撤销":"完成"}${esc(title)}">${icon(done?"circle-check":"circle")}</button>
+      <button data-do="openLittle" data-value="${key}"><span>${number||"＋"}</span><strong>${esc(title)}</strong>
+      <small>${done?dayLabel(done.day):label}</small>${icon("chevron-right")}</button></div>`;
+  }).join("");
+  return `<div class="little-count"><b>${wall?"纪念墙":littleView.group||"小事清单"}</b><span>${list.length} 件</span></div>
+    <div class="${wall?"little-wall":"little-rows"}">${rows}</div>
+    ${!list.length?`<p class="little-empty">${littleView.query?"没找到这件事，试试更短的关键词。":wall?"打勾后，照片和日期会留在这里。":littleView.mode==="both"?"两个人都点了「想做」的小事会出现在这里。":"这里还没有小事。"}</p>`:""}
+    ${list.length>10?`<div class="little-pager"><button data-do="pageLittle" data-value="-1" ${page?"":"disabled"}>上一页</button>
+      ${page+1} / ${Math.ceil(list.length/10)}
+      <button data-do="pageLittle" data-value="1" ${page*10+10>=list.length?"disabled":""}>下一页</button></div>`:""}`;
+}
+function hundredPage() {
+  if (!hundredGroups.length) return doBtn("reloadChapter","清单已更新，刷新后打开","refresh-cw","primary");
+  const items=littleItems(),count=items.filter(i=>i.number&&i.done).length;
+  const pick=items.find(i=>i.key===littleView.key)||items.find(i=>!i.done&&i.mine&&i.other)||
+    items.find(i=>!i.done&&i.other)||items[10];
+  littleView.key=pick.key;
+  return `<section class="little-page">
+    <div class="little-heading"><h1>恋爱 100 件事</h1><div><b>${count}</b> / 100</div></div>
+    <progress class="little-progress" value="${count}" max="100" aria-label="共同完成进度"></progress>
+    <div class="little-desk"><div id="littleFeature">${littleCover(pick)}</div>
+    <div class="little-catalog">
+      <div class="little-tools"><div>${icon("search")}<input id="littleSearch" type="search" value="${esc(littleView.query)}" maxlength="60" placeholder="搜小事或编号" aria-label="搜索小事或编号"></div>
+        <select id="littleGroup" aria-label="选择分类">${["",ownGroup,...hundredGroups.map(([name])=>name)].map(v=>
+          `<option value="${v}" ${littleView.group===v?"selected":""}>${v||"全部分类"}</option>`).join("")}</select>
+      </div>
+      <div class="little-tabs">${littleModes.map(([key,title])=>`<button type="button" data-do="filterLittle" data-value="${key}" aria-pressed="${key===littleView.mode}">${title}</button>`).join("")}</div>
+      <div class="little-own">${doBtn("customLittle",ownGroup,"notebook-pen","link")}${doBtn("addLittle","加一件","plus","link")}</div>
+      <div id="littleShelf">${littleShelf(items)}</div>
+    </div></div></section>`;
+}
+
+function updateShelf() {
+  $("littleShelf").innerHTML=littleShelf(littleItems());
+  icons();
+}
+function mountHundred() {
+  if (!$("littleSearch")) return;
+  $("littleSearch").oninput=event=>{
+    littleView.query=event.target.value;
+    littleView.page=0;
+    updateShelf();
+  };
+  $("littleGroup").onchange=event=>{
+    littleView.group=event.target.value;
+    littleView.page=0;
+    pickFilteredLittle();
+  };
+}
+function pickFilteredLittle() {
+  const choices=matchingLittle(littleItems());
+  if (choices.length&&!choices.some(i=>i.key===littleView.key)) littleView.key=choices[0].key;
+  renderBook();
+}
+function openLittle(key) {
+  littleView.key=key;
+  if (tab!=="hundred") return navigate("hundred");
+  $("littleFeature").innerHTML=littleCover(littleByKey(key));
+  updateShelf();
+  enterPage([$("littleFeature")],6);
+  if ($("littleFeature").getBoundingClientRect().top<0)
+    $("littleFeature").scrollIntoView({block:"start",behavior:motionEnabled()?"smooth":"instant"});
+}
+async function markLittleDone(key) {
+  const item=littleByKey(key);
+  if (!item) return;
+  if (item.done&&!confirm(`撤销「${item.title}」的完成记录？它会从纪念墙移除，双方的感想、相册照片和已完成的约会票都会保留。`)) return;
+  littleView.key=key;
+  const fields={checked:!item.done,completion:item.done?.id};
+  if (item.number) await saveTogether("hundred",{index:Number(key),...fields});
+  else await saveTogether("littledone",{item:key,...fields});
+  if (tab!=="hundred"||item.done) return;
+  const stamp=document.querySelector(".little-stamp");
+  if (stamp&&motionEnabled()) stamp.animate([
+    {opacity:0,transform:"scale(1.8) rotate(-22deg)"},{opacity:1,transform:"scale(.9) rotate(-10deg)",offset:.72},
+    {transform:"scale(1) rotate(-10deg)"}],{duration:300,easing:paperEase});
+  toast("打勾了，去纪念墙留一张照片吧。");
+}
+function editLittleNote(key) {
+  const item=littleByKey(key);
+  const old=item.notes.find(isMe);
+  const options=photos().map(p=>[p.id,stampDay(p.createdAt)+" · "+(p.content.slice(0,30)||"相册照片")]);
+  openEditor("记下「"+item.title+"」",`<label>我的感想<textarea name="content" maxlength="240" placeholder="那天最想记住什么？">${esc(old?.content)}</textarea></label>`+
+    selectBox("photo","从双人相册选一张照片",[["","不附照片"],...options],old?.photo)+
+    `<p class="sub">两个人可以分别写，只有你能修改这一份。</p>`,
+    "留在纪念墙",data=>saveTogether("littlenote",{...data,item:key,completion:item.done.id,rev:old?.rev||0}));
+}
+Object.assign(extraActions,{
+  openLittle,noteLittle:editLittleNote,
+  inviteLittle:key=>inviteEditor({title:littleByKey(key).title,item:key}),
+  wantLittle:key=>saveTogether("littlewant",{item:key,wanted:!littleByKey(key).mine}),
+  shuffleLittle:()=>{
+    const options=matchingLittle(littleItems()).filter(i=>i.key!==littleView.key);
+    const fresh=options.filter(i=>!i.done);
+    const pool=fresh.length?fresh:options;
+    if (!pool.length) return toast("当前筛选里没有其他小事了。");
+    openLittle(pool[Math.floor(Math.random()*pool.length)].key);
+  },
+  filterLittle:mode=>{Object.assign(littleView,{mode,page:0});pickFilteredLittle();},
+  pageLittle:step=>{
+    littleView.page+=Number(step);
+    updateShelf();
+    if ($("littleShelf").getBoundingClientRect().top<0) $("littleShelf").scrollIntoView({block:"start"});
+  },
+  customLittle:()=>{resetHundred();littleView.group=ownGroup;pickFilteredLittle();},
+  addLittle:()=>openEditor("我们加的事",inputBox("title","想一起做什么？","text","","required maxlength=36")+
+    `<p class="sub">在单独的清单里打勾，不计入原来的 100 件和徽章。</p>`,"加入清单",async data=>{
+      await saveTogether("littleidea",data);
+      resetHundred();
+      littleView.group=ownGroup;
+      littleView.key=rowsOf("littleidea").find(r=>r.title===data.title.trim())?.id||"";
+      if (tab==="hundred") renderBook();
+    })
+});
+
 function kissPage() {
   return `<div class="duo-grid">${panel(`给 ${nameOf(partner().id)}`,`<button class="pulse-heart" data-do="kiss">${icon("heart")}想你一下</button>
     <p class="sub">轻点爱心，对方打开空间就会收到。也可以给今天的心情多写一句。</p>${doBtn("customKiss","捎一句话","message-circle-heart","outline")}`)}
@@ -62,6 +264,6 @@ Object.assign(extraActions,{
   },
   customKiss:()=>newRecord("kiss","给你捎句话",noteBox("想说的话","message",180,"required")),
   hug:id=>newRecord("hug","回应想念",inputBox("reply","回应","text","我也想你啦！","maxlength=80 required"),d=>({...d,id})),
-  hundred:v=>saveTogether("hundred",{index:+v,checked:!rowsOf("hundred").some(r=>r.index===+v)}),
+  hundred:markLittleDone,
   challenge:uploadChallenge
 });

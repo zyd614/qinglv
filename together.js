@@ -69,6 +69,7 @@ function togetherState(store,data) {
     if (row.kind==="focus") row.status=companion.phase(row,now);
     if (row.kind==="edition"&&!albumPhotos.has(row.cover)) row.cover="";
     if (row.kind==="chapter"&&!diaryIds.has(row.entry)) row.entry="";
+    if (row.kind==="littlenote"&&!albumPhotos.has(row.photo)) row.photo="";
     if (row.kind==="trip") {
       // Older trips stored just the cover. Hide moderated photos without changing the stored itinerary.
       row.photos=(row.photos||[row.photo]).filter(id=>albumPhotos.has(id));
@@ -167,6 +168,26 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
   };
   const update=(row,fields)=>run("UPDATE together_log SET body=?,updated=? WHERE id=? AND space_id=?",
     JSON.stringify({...JSON.parse(row.body),...fields}),now,row.id,space);
+  function littleItem(value) {
+    const key=text(value,48);
+    if (!/^(0|[1-9]\d?)$/.test(key)) return {key,title:get(key,"littleidea").title,kind:"littledone"};
+    const index=Number(key);
+    return {key,index,title:catalog.hundredGroups[Math.floor(index/10)][1].split("|")[index%10],kind:"hundred"};
+  }
+  function markLittle(item,checked,expected) {
+    const old=one("SELECT id FROM together_log WHERE space_id=? AND kind=? AND tag=?",space,item.kind,item.key);
+    if (checked===true) {
+      if (old) return;
+      if (item.kind==="hundred") {
+        put("hundred",{index:item.index,day},item.key);
+        task("hundred");
+      } else put("littledone",{item:item.key,day},item.key);
+    } else {
+      requireValue(checked===false);
+      if (expected) requireValue(old?.id===expected,"完成记录已变化，请刷新后再试。",409);
+      if (old) run("DELETE FROM together_log WHERE space_id=? AND id=?",space,old.id);
+    }
+  }
   function revise(tag,fields) {
     const row=one("SELECT id,body FROM together_log WHERE space_id=? AND kind=? AND tag=?",space,kind,tag);
     const rev=row?JSON.parse(row.body).rev:0;
@@ -549,7 +570,14 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
         const wish=text(b.wish,48,true),name=text(b.title,100);
         if (wish) requireValue(one(`SELECT 1 FROM entries WHERE id=? AND kind='wishes' AND space_id=?
           AND completed=0 AND content=?`,wish,space,name),"心愿已变化，请重新选择。",409);
-        put(kind,{title:name,note:optional(b.note),wish,offer:slot(),slot:null,status:"pending",rev:1});
+        const item=b.item===undefined?null:littleItem(b.item);
+        if (item) {
+          requireValue(!wish&&name===item.title,"请从原来的小事发起邀请。",409);
+          requireValue(!one(`SELECT id FROM together_log WHERE space_id=? AND kind='meet'
+            AND json_extract(body,'$.item')=? AND json_extract(body,'$.status') IN ('pending','accepted')`,
+            space,item.key),"这件事已经有一张约会票了。",409);
+        }
+        put(kind,{title:name,note:optional(b.note),wish,...(item&&{item:item.key}),offer:slot(),slot:null,status:"pending",rev:1});
         break;
       }
       const row=get(id(),kind);
@@ -583,6 +611,7 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
           run(`INSERT INTO plans VALUES(?,'日常','',?) ON CONFLICT(entry_id) DO UPDATE SET finished=excluded.finished`,row.wish,now);
           bumpWish(store,row.wish);
         }
+        if (b.completeLittle===true) markLittle(littleItem(row.item),true);
         save({status:"done",offer:null,finished:now});
         task("date");
       } else fail(400,"请选择约会操作。");
@@ -781,14 +810,37 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
       break;
     }
     case "hundred": {
-      const index=integer(b.index,0,99);
-      if (b.checked===true) {
-        put(kind,{index,day},String(index));
-        task(kind);
-      } else {
-        requireValue(b.checked===false);
-        run("DELETE FROM together_log WHERE space_id=? AND kind='hundred' AND tag=?",space,String(index));
-      }
+      markLittle(littleItem(String(integer(b.index,0,99))),b.checked,b.completion);
+      break;
+    }
+    case "littleidea": {
+      const name=text(b.title,36);
+      requireValue(one("SELECT COUNT(*) AS n FROM together_log WHERE space_id=? AND kind='littleidea'",space).n<100,
+        "自定义小事最多 100 件。");
+      put(kind,{title:name},name);
+      break;
+    }
+    case "littledone": {
+      const item=littleItem(b.item);
+      requireValue(item.kind===kind);
+      markLittle(item,b.checked,b.completion);
+      break;
+    }
+    case "littlewant": {
+      const {key}=littleItem(b.item),tag=key+":"+me;
+      requireValue(typeof b.wanted==="boolean");
+      if (!b.wanted) run("DELETE FROM together_log WHERE space_id=? AND kind=? AND tag=? AND author=?",space,kind,tag,me);
+      else if (!one("SELECT id FROM together_log WHERE space_id=? AND kind=? AND tag=?",space,kind,tag))
+        put(kind,{item:key},tag);
+      break;
+    }
+    case "littlenote": {
+      const item=littleItem(b.item),tag=item.key+":"+me;
+      const done=one("SELECT id FROM together_log WHERE space_id=? AND kind=? AND tag=?",space,item.kind,item.key);
+      requireValue(done&&done.id===b.completion,"完成记录已变化，请刷新后再写感想。",409);
+      const photo=b.photo?sharedPhoto(b.photo):"",content=text(b.content,240,true);
+      requireValue(content||photo,"写点感想或选一张照片。");
+      revise(tag,{item:item.key,content,photo});
       break;
     }
     case "buy": {

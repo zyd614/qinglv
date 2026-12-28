@@ -61,6 +61,7 @@ function dateTicket(t) {
       ${live&&t.slot?button("calendarDate","看日历","calendar-days")+button("cancelDate","取消约会"):""}
       ${done?button("noteDate",rowsOf("meetnote").some(n=>n.ticket===t.id&&isMe(n))?"修改我的回忆":"写下回忆","pen-line","primary")+button("saveDate","保存纪念票","download","outline"):""}
       ${!live&&!done?button("againDate","再约一次","calendar-plus","outline"):""}
+      ${t.item?doBtn("openLittle",done?"回看这件事":"查看这件事","book-heart","link",t.item):""}
     </div></article>`;
 }
 function dateNotes(t) {
@@ -118,7 +119,7 @@ function inviteEditor(seed={},ticket) {
   const day=candidate&&candidate>=todayKey()?candidate:addDays(todayKey(),1);
   const time=existing?.time||"19:00";
   const elapsed=Date.parse(`${day}T${time}:00+08:00`)<=Date.now();
-  const fixed=seed.wish?"readonly":"";
+  const fixed=seed.wish||seed.item?"readonly":"";
   const details=ticket?`<b>${esc(ticket.title)}</b>`:inputBox("title","约会主题","text",seed.title||"",`required maxlength=100 ${fixed}`);
   const fields=`${details}<div class="rail-inputs">
     ${inputBox("day","约会日期","date",day,`required min="${todayKey()}"`)}
@@ -130,7 +131,7 @@ function inviteEditor(seed={},ticket) {
     if (ticket) await updateDate(ticket,"propose",data);
     else {
       const known=new Set(rowsOf("meet").map(t=>t.id));
-      await saveTogether("meet",{...data,action:"invite",wish:seed.wish});
+      await saveTogether("meet",{...data,action:"invite",wish:seed.wish,item:seed.item});
       const created=rowsOf("meet").find(t=>isMe(t)&&!known.has(t.id));
       if (created) showDate(created);
     }
@@ -143,8 +144,9 @@ function finishDate(id) {
   const wish=state.wishes.find(w=>w.id===t.wish&&!w.completed&&w.content===t.title);
   openEditor("完成这次约会",`<p>${esc(t.title)} · ${dateLabel(t.slot)}</p>
     <p class="sub">约会票将收入历史票根，双方都可以写下回忆。${t.offer?"未确认的改期提议将同时结束。":""}</p>
-    ${wish?`<label class="consent-check"><input type="checkbox" name="completeWish">把关联的心愿标为已实现</label>`:""}`,
-    "确认完成",data=>updateDate(t,"finish",{completeWish:!!data.completeWish}));
+    ${wish?`<label class="consent-check"><input type="checkbox" name="completeWish">把关联的心愿标为已实现</label>`:""}
+    ${t.item&&!littleByKey(t.item)?.done?`<label class="consent-check"><input type="checkbox" name="completeLittle" checked>在恋爱 100 件事里一起打勾</label>`:""}`,
+    "确认完成",data=>updateDate(t,"finish",{completeWish:!!data.completeWish,completeLittle:!!data.completeLittle}));
 }
 function noteDate(id) {
   const note=rowsOf("meetnote").find(n=>n.ticket===id&&isMe(n));
@@ -166,7 +168,7 @@ Object.assign(extraActions,{
   },
   againDate:id=>{
     const t=dateById(id);
-    inviteEditor({title:t.title,note:t.note,place:dateSlot(t).place});
+    inviteEditor({title:t.title,note:t.note,place:dateSlot(t).place,item:t.item});
   },
   proposeDate:id=>inviteEditor({},dateById(id)),
   acceptDate:async id=>{await updateDate(dateById(id),"accept");toast("约好了，已记入共享日历。");},
