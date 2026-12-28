@@ -76,19 +76,54 @@ const journalGroups={
     ["双人空间","pairing","awards","install"]
   ]
 };
-function journalDirectory(group,featured,heading,desc,image) {
+function directoryCover(group,agenda) {
+  const who=partner(),user=state.user;
+  if (group==="record") {
+    const shots=photos();
+    return `<div><span>记录　/　${todayKey().slice(0,7).replace("-",".")}</span>
+      <h1>两个人的手记</h1><p>${state.dailies.length} 篇日常 · ${shots.length} 张照片</p>
+      ${goPage("dailies","翻看日常","primary","book-open")}</div>
+      ${shots.length?`<div class="index-film">${shots.slice(0,2).map(r=>imageButton(r,"index-shot")).join("")}</div>`:
+        '<img src="/camera.svg" alt="">'}`;
+  }
+  if (group==="play") {
+    const turn=state.together.turns[0],quiz=quizInvites();
+    const resume=turn?goPage(turn,"继续"+pageInfo[turn][0],"link","play"):quiz?
+      goPage("quiz","还有 "+quiz+" 道题等你","link","messages-square"):"";
+    return `<div><span>一起玩</span><h1>相遇小屋</h1><p>${state.together.balance} 颗爱心 · ${roomTime().period}</p>
+      ${goPage("room","进小屋","primary","house")}${resume}</div>${cottageScene()}`;
+  }
+  if (group==="life") {
+    const next=agenda.find(item=>item.diff>=0);
+    const day=next?.target||todayKey(),date=new Date(day);
+    const ticket=next?.type==="meet";
+    return `<div><span>生活　/　${next?"下一次约定":"今天"}</span><h1>${esc(next?.title||"下一次见面")}</h1>
+      <p>${next?esc(next.when+(next.time?" · "+next.time:"")):"一起选个日子吧"}</p>
+      <a data-page="calendar" data-day="${day}" href="${calendarUrl(day)}" class="primary">${icon("calendar-days")}看日历</a>
+      ${ticket?doBtn("openDate","约会票","ticket","link",next.id):""}</div>
+      <div class="index-date"><b>${+day.slice(5,7)} 月</b><strong>${day.slice(8)}</strong><small>星期${"日一二三四五六"[date.getUTCDay()]}</small></div>`;
+  }
+  const active=rowsOf("pinbadge").find(isMe);
+  const badge=active&&sharedBadges(state).find(r=>r.earned&&r.key===active.badge);
+  return `<div><span>我的空间</span><h1>${esc(user.name)}</h1><p>与 ${esc(who.name)} 相伴 ${daysTogether()} 天</p>
+    ${goPage("profile","个人资料","primary","user-round")}${badge?doBtn("viewBadge",badge.name,badge.glyph,"link",badge.key):""}</div>
+    <div class="index-portraits">${avatar(user)}${avatar(who)}</div>`;
+}
+function journalDirectory(group,featured,agenda) {
   const sections=journalGroups[group].map(([name,...keys])=>({name,keys}));
   const placed=new Set([featured,...sections.flatMap(s=>s.keys)]);
   const other=Object.keys(pageInfo).filter(key=>pageInfo[key][2]===group&&!placed.has(key));
   if (other.length) sections.push({name:"其他",keys:other});
+  const playCopy={
+    kiss:"捎一句想念",gifts:"定个拆封日",coupons:"送一份承诺",redemptions:"回看已兑现",
+    quiz:"默契有几分",datebox:"抽个好点子",photo:"今天的两面",hundred:"一起打个勾",
+    memory:"找相同图案",sketch:"轮流来出题",gomoku:"连成五颗子"
+  };
   const link=key=>{
     const [name,glyph,,detail]=pageInfo[key];
-    return `<a class="index-line" data-page="${key}" href="${pagePath(key)}">${icon(glyph)}<div><b>${name}</b><p>${detail}</p></div>${icon("arrow-up-right")}</a>`;
+    return `<a class="index-line" data-page="${key}" href="${pagePath(key)}">${icon(glyph)}<div><b>${name}</b><p>${playCopy[key]||detail}</p></div>${icon("arrow-up-right")}</a>`;
   };
-  return `<section class="index-cover ${group}"><div><span>${pageInfo[group][0]}</span>
-    <h1>${esc(heading)}</h1><p>${esc(desc)}</p>
-    ${goPage(featured,({play:"进小屋",record:"看日常",life:"看日历",mine:"个人资料"})[group],"primary","arrow-right")}</div>
-    ${image?`<img src="/${image}.svg" alt="">`:cottageScene()}</section>
+  return `<section class="index-cover ${group}">${directoryCover(group,agenda)}</section>
     <div class="index-groups">${sections.map(({name,keys})=>`<section><h2>${name}</h2>${keys.map(link).join("")}</section>`).join("")}</div>`;
 }
 

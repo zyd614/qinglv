@@ -1,4 +1,9 @@
 "use strict";
+function bytes(n) {
+  if (!n) return "0 B";
+  const i=Math.min(3,Math.floor(Math.log(n)/Math.log(1024)));
+  return (n/1024**i).toFixed(i?2:0)+" "+["B","KiB","MiB","GiB"][i];
+}
 const recycledNames={goal:"存钱目标",deposit:"存入记录",expense:"账单",song:"歌曲",plan:"日程",trip:"足迹",
   event:"纪念日",wishes:"心愿",messages:"留言",dailies:"日常"};
 function personalControls() {
@@ -38,6 +43,7 @@ function verifyBox(task,info,action,confirm=false) {
 }
 async function downloadPersonal(data) {
   const me=state.user.id;
+  await loadGroup("exportScripts");
   const pack=await api("privacy/export","POST",data);
   const parts=[];
   let error,ended=false;

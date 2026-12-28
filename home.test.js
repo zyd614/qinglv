@@ -24,6 +24,20 @@ test("发布的所有前端脚本都能解析，页面脚本之间没有重复�
   new vm.Script(sources.join("\n;\n"),{filename:"index.html"});
 });
 
+test("公开登录只加载首屏资源，地图、游戏、导出和管理员脚本分别按需加载",()=>{
+  const html=readFileSync(join(__dirname,"index.html"),"utf8");
+  const first=html.replace(/<template\b[\s\S]*?<\/template>/g,"");
+  const scripts=Array.from(first.matchAll(/<script\b[^>]*src="([^"]+)"/g),m=>m[1]);
+  assert.ok(scripts.includes("/app.js"));
+  assert.ok(scripts.length<=8);
+  assert.equal(first.match(/rel="stylesheet"/g).length,3);
+  for (const [id,file] of Object.entries({mapScripts:"travel",gameScripts:"arcade",adminScripts:"admin",exportScripts:"fflate"})) {
+    const content=html.split('<template id="'+id+'">')[1].split("</template>")[0];
+    assert.ok(content.includes('/'+file+'.js'));
+    assert.ok(!scripts.includes('/'+file+'.js'));
+  }
+});
+
 // Exercise the same reminder builders as the browser, without starting timers or network calls.
 function reminders(rows) {
   const day="2026-06-21",other={id:"b",name:"阿川"};

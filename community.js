@@ -27,7 +27,9 @@ function applyBrand(site) {
 function initCommunity() {
   api("site").then(applyBrand).catch(()=>{});
   $("staffPortal").onclick=()=>busy($("staffPortal"),async()=>{
-    render(await api("admin/state"));
+    const next=await api("admin/state");
+    await loadGroup("adminScripts");
+    render(next);
     window.scrollTo(0,0);
   });
   $("community").onclick=()=>openCenter();

@@ -69,22 +69,21 @@ function newRecord(kind,title,fields,transform=x=>x) {
 }
 function handleExplore(button) {
   const {do:key,value}=button.dataset;
+  if (key==="tripWish"&&!$("mapScripts").dataset.ready) {
+    return busy(button,async()=>{
+      await loadGroup("mapScripts");
+      if (button.isConnected&&state?.space) extraActions.tripWish(value);
+    });
+  }
   if (!Object.hasOwn(extraActions,key)) return;
   busy(button,()=>extraActions[key](value,button));
 }
 extraActions.remove=id=>{
   if (confirm("确定移到回收站吗？你可以在 7 天内恢复。")) return saveTogether("remove",{id});
 };
-function directory(group) {
+function directory(group,agenda) {
   const featured={play:"room",record:"dailies",life:"calendar",mine:"profile"}[group];
-  const summaries={
-    record:["一起写过的日子",`${state.dailies.length} 篇手记　·　${photos().length} 张照片　·　${state.messages.length} 封信`,"camera"],
-    play:["相遇小屋",`共有 ${state.together.balance} 颗爱心，看看今天的小屋吧。`],
-    life:["接下来的日子",upcoming()[0]?.label||"把下一次见面写进日历。","balloons"],
-    mine:[state.user.name,`和 ${partner().name} 相伴的第 ${daysTogether()} 天`,"letters"]
-  };
-  const [heading,desc,image]=summaries[group];
-  return journalDirectory(group,featured,heading,desc,image);
+  return journalDirectory(group,featured,agenda);
 }
 function incoming() {
   return rowsOf("kiss").filter(k=>!isMe(k)&&!k.reply);
@@ -182,10 +181,23 @@ function reminderTarget(item,content,style) {
 function reminderLink(item) {
   return reminderTarget(item,icon(pageInfo[item.key][1])+esc(item.label),"link");
 }
+const lazyScreens={trips:"mapScripts",memory:"gameScripts",sketch:"gameScripts",gomoku:"gameScripts"};
+function loadScreen(target,group) {
+  const active=()=>tab===target&&state?.space&&$("chapterLoading");
+  loadGroup(group).then(()=>{
+    if (active()) renderBook();
+  },error=>{
+    if (active()) $("chapterLoading").innerHTML=esc(error.message)+doBtn("reloadChapter","重新加载","refresh-cw");
+  });
+  return `<div id="chapterLoading" class="quiet" role="status">正在打开${pageInfo[target][0]}…</div>`;
+}
+extraActions.reloadChapter=()=>location.reload();
 function renderSection(updates,agenda) {
   if (tab==="home") return homePage(updates,agenda);
+  const group=lazyScreens[tab];
+  if (group&&!$(group).dataset.ready) return loadScreen(tab,group);
   const [title,,parent,detail]=pageInfo[tab];
-  if (!parent) return directory(tab);
+  if (!parent) return directory(tab,agenda);
   const crumb=`<div class="crumb">${goPage(parent,pageInfo[parent][0],"link","arrow-left")}</div>`;
   if (tab==="album") return (albumRoute().book?"":crumb)+albumPage();
   if (tab==="trips") return crumb+tripPage();
@@ -211,9 +223,9 @@ function afterSection(count) {
   if (tab==="ledger"||tab==="goals") mountLedger();
   scheduleLetters();
   syncMusic();
-  mountTravel();
+  if ($("mapScripts").dataset.ready) mountTravel();
   if (tab==="distance") showDistance();
-  if (arcadeKinds.includes(tab)) mountGame();
+  if ($("gameScripts").dataset.ready&&arcadeKinds.includes(tab)) mountGame();
   if (tab==="room" || tab==="play") $("page").dataset.period=roomTime().period;
   $("community").toggleAttribute("data-duo",count>0);
   $("community").title=count?`${count} 条双人提醒`:"消息与空间管理";

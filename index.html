@@ -12,70 +12,84 @@
   <meta name="apple-mobile-web-app-title" content="相遇">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/journal.css">
-  <link rel="stylesheet" href="/admin.css">
-  <link rel="stylesheet" href="/explore.css">
-  <link rel="stylesheet" href="/space.css">
-  <link rel="stylesheet" href="/together.css">
-  <link rel="stylesheet" href="/dates.css">
-  <link rel="stylesheet" href="/chat.css">
-  <link rel="stylesheet" href="/music.css">
-  <link rel="stylesheet" href="/travel.css">
-  <link rel="stylesheet" href="/postoffice.css">
-  <link rel="stylesheet" href="/quizzes.css">
-  <link rel="stylesheet" href="/datebox.css">
-  <link rel="stylesheet" href="/coupons.css">
+  <template id="memberStyles">
+    <link rel="stylesheet" href="/admin.css">
+    <link rel="stylesheet" href="/explore.css">
+    <link rel="stylesheet" href="/space.css">
+    <link rel="stylesheet" href="/together.css">
+    <link rel="stylesheet" href="/dates.css">
+    <link rel="stylesheet" href="/chat.css">
+    <link rel="stylesheet" href="/music.css">
+    <link rel="stylesheet" href="/travel.css">
+    <link rel="stylesheet" href="/postoffice.css">
+    <link rel="stylesheet" href="/quizzes.css">
+    <link rel="stylesheet" href="/datebox.css">
+    <link rel="stylesheet" href="/coupons.css">
+  </template>
   <link rel="stylesheet" href="/journal-look.css">
-  <link rel="stylesheet" href="/album.css">
-  <link rel="stylesheet" href="/calendar.css">
-  <link rel="stylesheet" href="/ledger.css">
-  <link rel="stylesheet" href="/wishes.css">
-  <link rel="stylesheet" href="/companion.css">
-  <link rel="stylesheet" href="/cottage.css">
-  <link rel="stylesheet" href="/collection.css">
-  <link rel="stylesheet" href="/moods.css">
+  <template id="chapterStyles">
+    <link rel="stylesheet" href="/album.css">
+    <link rel="stylesheet" href="/calendar.css">
+    <link rel="stylesheet" href="/ledger.css">
+    <link rel="stylesheet" href="/wishes.css">
+    <link rel="stylesheet" href="/companion.css">
+    <link rel="stylesheet" href="/cottage.css">
+    <link rel="stylesheet" href="/collection.css">
+    <link rel="stylesheet" href="/moods.css">
+  </template>
+  <template id="memberScripts">
+    <script src="/schedule.js"></script>
+    <script src="/life.js"></script>
+    <script src="/calendar.js"></script>
+    <script src="/mood-art.js"></script>
+    <script src="/moods.js"></script>
+    <script src="/ledger.js"></script>
+    <script src="/wishes.js"></script>
+    <script src="/companion-rules.js"></script>
+    <script src="/companion.js"></script>
+    <script src="/play.js"></script>
+    <script src="/cottage.js"></script>
+    <script src="/keepsakes.js"></script>
+    <script src="/account-tools.js"></script>
+    <script src="/presence.js"></script>
+    <script src="/space.js"></script>
+    <script src="/voice.js"></script>
+    <script src="/distance.js"></script>
+    <script src="/moments.js"></script>
+    <script src="/dates.js"></script>
+    <script src="/chat.js"></script>
+    <script src="/music.js"></script>
+    <script src="/postoffice.js"></script>
+    <script src="/quizzes.js"></script>
+    <script src="/datebox.js"></script>
+    <script src="/coupons.js"></script>
+    <script src="/album.js"></script>
+    <script src="/interior.js"></script>
+    <script src="/badge-rules.js"></script>
+    <script src="/yearbook.js"></script>
+    <script src="/badges.js"></script>
+  </template>
+  <template id="adminScripts">
+    <script src="/admin.js"></script>
+  </template>
+  <template id="mapScripts">
+    <script src="/cities.js"></script>
+    <script src="/travel.js"></script>
+    <script src="/postcards.js"></script>
+  </template>
+  <template id="gameScripts">
+    <script src="/arcade.js"></script>
+  </template>
+  <template id="exportScripts">
+    <script src="/fflate.js"></script>
+  </template>
   <script defer src="/lucide.js"></script>
   <script defer src="/journal.js"></script>
-  <script defer src="/admin.js"></script>
   <script defer src="/community.js"></script>
   <script defer src="/catalog.js"></script>
   <script defer src="/explore.js"></script>
-  <script defer src="/schedule.js"></script>
-  <script defer src="/life.js"></script>
-  <script defer src="/calendar.js"></script>
-  <script defer src="/mood-art.js"></script>
-  <script defer src="/moods.js"></script>
-  <script defer src="/ledger.js"></script>
-  <script defer src="/wishes.js"></script>
-  <script defer src="/companion-rules.js"></script>
-  <script defer src="/companion.js"></script>
-  <script defer src="/play.js"></script>
-  <script defer src="/arcade.js"></script>
-  <script defer src="/cottage.js"></script>
-  <script defer src="/keepsakes.js"></script>
-  <script defer src="/fflate.js"></script>
-  <script defer src="/account-tools.js"></script>
-  <script defer src="/presence.js"></script>
-  <script defer src="/space.js"></script>
   <script defer src="/install.js"></script>
-  <script defer src="/voice.js"></script>
-  <script defer src="/distance.js"></script>
-  <script defer src="/moments.js"></script>
-  <script defer src="/dates.js"></script>
-  <script defer src="/chat.js"></script>
-  <script defer src="/music.js"></script>
-  <script defer src="/cities.js"></script>
-  <script defer src="/travel.js"></script>
-  <script defer src="/postcards.js"></script>
-  <script defer src="/postoffice.js"></script>
-  <script defer src="/quizzes.js"></script>
-  <script defer src="/datebox.js"></script>
-  <script defer src="/coupons.js"></script>
   <script defer src="/journal-look.js"></script>
-  <script defer src="/album.js"></script>
-  <script defer src="/interior.js"></script>
-  <script defer src="/badge-rules.js"></script>
-  <script defer src="/yearbook.js"></script>
-  <script defer src="/badges.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
@@ -148,7 +162,7 @@
       <div class="pair-grid">
         <section class="letter">
           <div class="letter-top"><i data-lucide="mail"></i><span>给我最想分享日常的人</span></div>
-          <img class="cranes" alt="" src="/cranes.svg">
+          <img class="cranes" alt="" loading="lazy" src="/cranes.svg">
           <div id="inviteBox" hidden>
             <strong class="invite-code" id="myCode"></strong>
             <p id="expires" class="sub"></p>

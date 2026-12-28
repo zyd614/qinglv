@@ -16,6 +16,37 @@ let previewURL;
 let saveAction;
 let serverClockSkew=0;
 
+// Templates keep inactive files out of the browser's preload scanner. Fetch each
+// group in parallel, preserving the original cascade and classic script order.
+const resourceLoads=new Map();
+function loadGroup(id) {
+  if (resourceLoads.has(id)) return resourceLoads.get(id);
+  const template=$(id);
+  const tasks=Array.from(template.content.children,source=>new Promise((resolve,reject)=>{
+    const node=document.createElement(source.localName);
+    node.onload=resolve;
+    node.onerror=()=>reject(new Error("页面资源加载失败，请刷新重试。"));
+    if (source.localName==="script") {
+      node.async=false;
+      node.src=source.getAttribute("src");
+    } else {
+      node.rel="stylesheet";
+      node.href=source.getAttribute("href");
+    }
+    template.before(node);
+  }));
+  const ready=Promise.all(tasks).then(()=>{template.dataset.ready="true";});
+  resourceLoads.set(id,ready);
+  return ready;
+}
+let memberReady;
+async function loadMember(user) {
+  memberReady??=Promise.all(["memberStyles","chapterStyles","memberScripts"].map(loadGroup))
+    .then(()=>bindAlbumViewer());
+  if (user.role==="admin") await Promise.all([memberReady,loadGroup("adminScripts")]);
+  else await memberReady;
+}
+
 function toast(message) {
   clearTimeout(toastTimer);
   $("toast").textContent = message;
@@ -86,14 +117,20 @@ $("loginForm").onsubmit = async event => {
   if ($("authSubmit").disabled) return;
   $("formError").textContent = "";
   $("authSubmit").disabled = true;
+  version++;
   try {
     const body = Object.fromEntries(new FormData(event.currentTarget));
     const next = await api(signingUp ? "register" : "login", "POST", body);
     $("loginForm").reset();
+    $("authSubmit").querySelector("span").textContent="正在打开空间…";
+    await loadMember(next.user);
     render(next);
     window.scrollTo(0,0);
   } catch (error) { $("formError").textContent = error.message; }
-  finally { $("authSubmit").disabled = false; }
+  finally {
+    $("authSubmit").disabled = false;
+    $("authSubmit").querySelector("span").textContent=signingUp?"注册并继续":"登录相遇";
+  }
 };
 
 function avatar(person) {
@@ -108,7 +145,7 @@ function render(next) {
     resetDateBox();
     resetCoupons();
     resetAlbum();
-    resetTravel();
+    if ($("mapScripts").dataset.ready) resetTravel();
     resetCalendar();
     resetMoodPage();
     resetCompanion();
@@ -157,6 +194,7 @@ async function refresh() {
   const startingVersion = version;
   if (state?.user.role==="admin") return;
   const result = await api("state");
+  if (!state&&startingVersion===version) await loadMember(result.user);
   const listening=tab==="songs"&&music.joined&&state?.space?.id===result.space?.id;
   if (startingVersion === version && (listening||!$("modal").open) && (!$("viewer").open||tab==="album") && !hasLiveDraft()) {
     if (state && state.user.id !== result.user.id) return location.reload();
@@ -534,7 +572,6 @@ $("viewer").onkeydown = event => {
   if (event.key === "ArrowLeft") stepPhoto(-1);
   if (event.key === "ArrowRight") stepPhoto(1);
 };
-bindAlbumViewer();
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden || !state || $("modal").open) return;
@@ -543,4 +580,6 @@ document.addEventListener("visibilitychange", () => {
 });
 icons();
 initCommunity();
-refresh().catch(()=>{});
+refresh().catch(error=>{
+  if (error.status!==401&&!state) $("formError").textContent=error.message;
+});

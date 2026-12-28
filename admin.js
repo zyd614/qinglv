@@ -332,11 +332,6 @@ function opsAppearance() {
   </div>`;
 }
 
-function bytes(n) {
-  if (!n) return "0 B";
-  const i=Math.min(3,Math.floor(Math.log(n)/Math.log(1024)));
-  return (n/1024**i).toFixed(i?2:0)+" "+["B","KiB","MiB","GiB"][i];
-}
 async function saveSettings(event) {
   event.preventDefault();
   const form=event.currentTarget;
