@@ -141,7 +141,7 @@ function todayFeature(item) {
   const note=state.messages[0];
   if (note) return `<button type="button" class="today-feature" data-do="jumpUnread">
     ${avatar(state.profiles[note.author])}${copy("最近的留言",noteSummary(note),"","看信")}</button>`;
-  const kiss=rowsOf("kiss")[0];
+  const kiss=!quietKeys().has("kiss")&&rowsOf("kiss")[0];
   if (kiss) return `<a class="today-feature" href="${pagePath("kiss")}" data-page="kiss">
     ${avatar(partner())}${copy("想念往来",kiss.reply||kiss.message,"","回看")}</a>`;
   return `<button type="button" class="today-feature first-entry" data-action="post">

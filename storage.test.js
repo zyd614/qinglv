@@ -230,6 +230,65 @@ test("位置需要双方确认，普通状态、个人导出和云快照不含�
   assert.equal(store.one("SELECT count(*) AS n FROM distance_shares").n,0);
 });
 
+test("只有收礼人可以拆封并回信，同一份礼物并发操作只成功一次，导出分开",async t=>{
+  const {a,b,c,session,bob}=await platform(t);
+  const second=session();
+  await second("login",{username:"bob",password});
+  const d=session();
+  await d("register",{username:"outside",password},201);
+  await c("join",{code:(await d("invites",{})).invite.code});
+  const day=(await a("state")).prompt.day;
+  const payload={title:"送给周五的云",content:"今晚一起坐最后一班渡轮",wrap:"sun",day};
+  const gift=(await a("together/gift",payload)).together.rows.find(r=>r.kind==="gift");
+  const reply={id:gift.id,content:"记得带件外套"};
+  const open="together/unwrap",answer="together/giftreply";
+  for (const value of [await b("state"),await b("privacy/export",{password}),await c("state")]) {
+    const json=JSON.stringify(value);
+    assert.ok(!json.includes(payload.title)&&!json.includes(payload.content));
+  }
+  await c(open,reply,404);
+  await b(answer,reply,409);
+  await a(answer,reply,403);
+  await c(answer,reply,404);
+  for (const route of [open,answer]) {
+    const results=await Promise.all([b(route,reply),second(route,reply,409)]);
+    assert.ok(results[1].error);
+  }
+  const after=await a("state");
+  const letters=after.together.rows.filter(r=>r.kind==="giftreply");
+  assert.equal(letters.length,1);
+  assert.equal(letters[0].author,bob);
+  assert.equal(letters[0].content,reply.content);
+  assert.ok(!JSON.stringify(await a("privacy/export",{password})).includes(reply.content));
+  const pack=JSON.stringify(await b("privacy/export",{password}));
+  assert.ok(pack.includes(reply.content)&&!pack.includes(payload.title)&&!pack.includes(gift.id));
+  await a("together/withdraw",reply,409);
+  const next=(await a("together/gift",payload)).together.rows.find(r=>r.kind==="gift"&&!r.opened);
+  await a("together/withdraw",{id:next.id});
+  await b(open,{id:next.id},404);
+  await b(answer,{...reply,id:next.id},404);
+});
+
+test("个人静音按账号过滤，只允许可选互动，防止旧标签覆盖并可清理",async t=>{
+  const {a,b}=await platform(t);
+  const route="together/quietprefs";
+  const prefs=data=>data.together.rows.filter(r=>r.kind==="quietprefs");
+  const first={rev:0,muted:["gifts","kiss","kiss"]};
+  for (const muted of [true,["messages"],["dates"],["__proto__"],["admin"]])
+    await a(route,{rev:0,muted},400);
+  const mine=prefs(await a(route,first));
+  assert.deepEqual(mine[0].muted,["gifts","kiss"]);
+  assert.equal(prefs(await b("state")).length,0);
+  await a(route,first,409);
+  const other=prefs(await b(route,{rev:0,muted:["quiz"]}));
+  assert.equal(other.length,1);
+  assert.deepEqual(prefs(await a("state")),mine);
+  assert.ok(!JSON.stringify(await b("privacy/export",{password})).includes(mine[0].id));
+  await a("privacy/clear",{password,confirm:"清理资料"});
+  assert.deepEqual(prefs(await a("state")),[]);
+  assert.deepEqual(prefs(await b("state")),other);
+});
+
 test("礼盒按约定日期由收礼人拆封，双方照料宠物及一起浇水点亮星章",async t=>{
   const {store,a,b,c,space,alice}=await platform(t);
   const day=(await a("state")).prompt.day;

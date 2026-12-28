@@ -24,28 +24,104 @@ const wraps={rose:"莓果红",sea:"海盐蓝",sun:"蜂蜜金"};
 function giftArt(wrap,opened=false) {
   return `<div class="parcel ${wrap} ${opened?"unwrapped":""}" aria-hidden="true"><i></i><b></b><span></span>${icon("heart")}</div>`;
 }
+const giftById=id=>rowsOf("gift").find(g=>g.id===id);
+function openGift(id) {
+  delete viewOptions.giftYear;
+  const url=pagePath("gifts")+(id?"?gift="+encodeURIComponent(id):"");
+  if (location.pathname+location.search!==url) history.pushState(null,"",url);
+  navigate("gifts",true);
+}
+function selectGiftYear(year) {
+  viewOptions.giftYear=year;
+  history.replaceState(null,"",pagePath("gifts"));
+  renderBook();
+  enterPage([document.querySelector(".parcel-stage")]);
+}
+function giftStatus(g,reply) {
+  if (reply) return isMe(reply)?"你已经回信":"收到回信";
+  if (g.opened) return "已拆开";
+  if (g.day>todayKey()) return `还有 ${daysFrom(g.day)} 天`;
+  return isMe(g)?"等对方拆开":"可以拆开了";
+}
 function giftPage() {
   const gifts=rowsOf("gift"),today=todayKey();
+  const years=[...new Set(gifts.map(g=>g.day.slice(0,4)))].sort().reverse();
+  const id=new URLSearchParams(location.search).get("gift");
+  const picked=giftById(id);
+  const year=picked?.day.slice(0,4)||(years.includes(viewOptions.giftYear)?viewOptions.giftYear:"");
+  const list=gifts.filter(g=>g.day.startsWith(year));
+  const replies=new Map(rowsOf("giftreply").map(r=>[r.gift,r]));
+  const nearest=list.filter(g=>!g.opened&&!isMe(g)).sort((a,b)=>a.day.localeCompare(b.day))[0];
+  const selected=picked||nearest||list[0];
   const next=upcoming().find(e=>e.type==="event"&&e.diff>=0);
-  const nearest=gifts.filter(g=>!g.opened&&!isMe(g)).sort((a,b)=>a.day.localeCompare(b.day))[0];
-  const list=gifts.map(r=>{
-    const mine=isMe(r),ready=r.day<=today,opened=!!r.opened;
-    const title=opened||mine?r.title:"一份未拆的惊喜";
-    const label=opened?`${time(r.opened)} 已拆开`:ready?(mine?"等待对方拆开":"今天可以拆开了"):`还要等 ${daysFrom(r.day)} 天`;
-    const button=opened?"":mine?doBtn("withdraw","撤回","undo-2","link",r.id):
-      ready?doBtn("unwrap","拆礼物","gift","primary",r.id):"";
-    return `<article class="paper present">${giftArt(r.wrap,opened)}
-      <div><small>${mine?"我送出的":nameOf(r.author)+" 送来的"} · ${esc(label)}</small>
-      <h3>${esc(title)}</h3><p>${esc(r.content||"")}</p>
-      <div class="paper-head"><small>${r.day} · 拆封日</small>${button}</div></div></article>`;
-  }).join("");
-  return `<div class="stack"><section class="paper gift-intro"><div>
-    <div class="ribbon">${icon("calendar-heart")} ${next?esc(next.label):"礼物不一定要等到纪念日"}</div>
-    <h2>留给 ${nameOf(partner().id)} 的惊喜</h2>
-    <p>写一句想说的话，或许下一次约会。到约定那天，由对方亲手拆开。</p>
-    <div class="quick">${doBtn("gift","准备礼物","gift","primary")}${goPage("events","看纪念日","link","calendar-days")}</div>
-    </div>${giftArt(nearest?.wrap||"rose")}</section>
-    ${list?`<div class="duo-grid">${list}</div>`:blank("还没有礼盒，送出第一份小惊喜吧。","package-open")}</div>`;
+  const hidden=g=>!isMe(g)&&!g.opened;
+  const title=g=>hidden(g)?"一份未拆的惊喜":g.title;
+  const from=g=>isMe(g)?"送给 "+nameOf(partner().id):nameOf(g.author)+" 送给你";
+  function feature(g) {
+    if (id&&!picked) return `<div class="parcel-stage"><h2>这份礼物已撤回或不可用</h2>${doBtn("openGift","返回礼盒","arrow-left","outline")}</div>`;
+    if (!g) return `<div class="parcel-stage first-gift">
+      ${giftArt(state.user.theme==="ocean"?"sea":"rose")}
+      <h2>第一份礼物，送给${nameOf(partner().id)}</h2>
+      <p>${next?esc(next.label):"写下一句话，挑个日子让对方拆开。"}</p>
+      ${doBtn("gift","准备礼物","gift","primary",next?.target||"")}</div>`;
+    const reply=replies.get(g.id),mine=isMe(g);
+    return `<article class="parcel-stage" data-gift="${g.id}">
+      <div class="parcel-meta"><span>${from(g)}</span><time>${g.day.replaceAll("-",".")} 拆封</time></div>
+      ${giftArt(g.wrap,!!g.opened)}
+      <h2>${esc(title(g))}</h2>
+      ${hidden(g)?`<p>${g.day>today?`再等 ${daysFrom(g.day)} 天，就能拆开这份礼物。`:"礼物已经到了，亲手拆开吧。"}</p>`:
+        `<p class="parcel-letter">${esc(g.content)}</p>`}
+      ${reply?`<blockquote><b>${nameOf(reply.author)} 的回信</b><p>${esc(reply.content)}</p><time>${time(reply.created)}</time></blockquote>`:""}
+      ${g.opened?(!mine&&!reply?doBtn("replyGift","写封回信","pen-line","primary",g.id):`<small>${time(g.opened)} 已拆开</small>`):
+        mine?doBtn("withdraw","撤回礼物","undo-2","outline",g.id):
+        g.day<=today?doBtn("unwrap","拆礼物","gift","primary",g.id):""}
+      </article>`;
+  }
+  return `<div class="post-center">
+    <header><h1>惊喜礼盒</h1>${gifts.length?doBtn("gift","送礼物","plus","primary"):goPage("events","看纪念日","link","calendar-days")}</header>
+    <div class="post-columns">
+      ${feature(selected)}
+      <aside class="parcel-list">
+        <header><h2>往来礼物</h2>
+          <select id="giftYear" aria-label="按拆封年份查看"><option value="">全部年份</option>
+            ${years.map(y=>`<option ${year===y?"selected":""} value="${y}">${y} 年</option>`).join("")}</select>
+        </header>
+        ${list.map(g=>`<button type="button" data-do="openGift" data-value="${g.id}" aria-pressed="${selected===g&&(!id||!!picked)}">
+          ${giftArt(g.wrap,!!g.opened)}<span><b>${esc(title(g))}</b><small>${g.day} · ${isMe(g)?"送出":"收到"}</small></span>
+          <em>${giftStatus(g,replies.get(g.id))}</em></button>`).join("")||`<p class="sub">送出或收到礼物后，就能在这里翻看。</p>`}
+        ${gifts.length?goPage("events","从纪念日挑个日子","link","calendar-days"):""}
+      </aside></div></div>`;
+}
+function replyGift(id) {
+  const g=giftById(id);
+  if (!g?.opened||isMe(g)) return toast("这份礼物暂时无法回信。");
+  openEditor("回信给"+partner().name,`<p class="parcel-quote">${esc(g.title)}</p>`+
+    noteBox("想对另一半说的话","content",400,"required")+
+    `<p class="sub">一份礼物可以回信一次。寄出后会留在这份礼盒里。</p>`,"寄出回信",async data=>{
+      await saveTogether("giftreply",{id,content:data.content});
+      toast("回信已寄出。");
+    });
+}
+async function unwrapGift(id) {
+  try {
+    await saveTogether("unwrap",{id});
+  } catch (error) {
+    if ([404,409].includes(error.status)) await refresh();
+    throw error;
+  }
+  const gift=giftById(id);
+  if (!gift||tab!=="gifts") return;
+  openEditor("拆开惊喜",`<div class="reveal">${giftArt(gift.wrap,true)}
+    <h2>${esc(gift.title)}</h2><p>${esc(gift.content)}</p>
+    ${doBtn("replyGift","写封回信","pen-line","primary",id)}</div>`);
+  if (!motionEnabled()) return;
+  const reveal=$("modal").querySelector(".reveal");
+  for (const lid of reveal.querySelectorAll(".parcel b,.parcel span")) {
+    lid.animate([{transform:"translate(-8px,22px) rotate(-9deg)"},{transform:"translateY(-10px) rotate(5deg)"},{transform:"none"}],
+      {duration:460,easing:paperEase});
+  }
+  reveal.querySelector(".parcel svg").animate([{opacity:0,transform:"translateY(24px) scale(.5)"},{opacity:1,transform:"none"}],
+    {delay:110,duration:360,fill:"backwards",easing:paperEase});
 }
 function giftEditor(day) {
   const occasions=upcoming().filter(e=>e.diff>=0&&e.type==="event").slice(0,12);
@@ -57,7 +133,10 @@ function giftEditor(day) {
     ${inputBox("day","拆封日期","date",day||todayKey(),`required min="${todayKey()}"`)}
     <p class="sub">这是一张数字心意卡。对方拆开前看不到名称和内容，拆开后不能撤回。按北京时间计算。</p>`,
     "送出礼盒",async({title,content,wrap,day})=>{
+      const previous=new Set(rowsOf("gift").map(g=>g.id));
       await saveTogether("gift",{title,content,wrap,day});
+      const created=rowsOf("gift").find(g=>isMe(g)&&!previous.has(g.id));
+      if (created&&tab==="gifts") openGift(created.id);
       toast("礼盒已送出。");
     });
   const fields=$("editor").elements;
@@ -74,11 +153,11 @@ Object.assign(extraActions,{
       <p>那天，你们各自带来一壶水。树长高了一点，星星也近了一点。</p>
       <small>${esc(rowsOf("starlight")[0].day)} · 小屋的第一枚星章</small></div>`);
   },
-  gift:giftEditor,
-  unwrap:async id=>{
-    await saveTogether("unwrap",{id});
-    const gift=rowsOf("gift").find(g=>g.id===id);
-    if (gift) openEditor("拆开惊喜",`<div class="reveal">${giftArt(gift.wrap,true)}<h2>${esc(gift.title)}</h2><p>${esc(gift.content)}</p></div>`);
-  },
-  withdraw:id=>{if(confirm("撤回这份尚未拆开的礼物？")) return saveTogether("withdraw",{id});}
+  gift:giftEditor,openGift,replyGift,unwrap:unwrapGift,
+  withdraw:async id=>{
+    if (!confirm("撤回这份尚未拆开的礼物？")) return;
+    await saveTogether("withdraw",{id});
+    if (tab==="gifts") selectGiftYear(viewOptions.giftYear||"");
+    toast("已撤回礼物。");
+  }
 });

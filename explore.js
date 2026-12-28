@@ -28,6 +28,7 @@ function routeTo(target,historyMove=false) {
   if (target!==tab&&tab==="calendar") resetCalendar();
   if (target!==tab&&tab==="moods") resetMoodPage();
   if (target!==tab&&tab==="companion") resetCompanion();
+  if (target!==tab&&tab==="inbox") inboxTab="";
   if (target!==tab&&tab==="room") resetCottage();
   if (target!==tab&&["awards","yearbook"].includes(tab)) resetCollection();
   if (target==="album"||tab==="album") {
@@ -88,7 +89,8 @@ function directory(group,agenda) {
 function incoming() {
   return rowsOf("kiss").filter(k=>!isMe(k)&&!k.reply);
 }
-function partnerNews() {
+const quietKeys=()=>new Set(rowsOf("quietprefs").find(isMe)?.muted||[]);
+function partnerNews(active=[]) {
   const labels={
     photobook:["album","新建了一本共同相册"],photocomment:["album","在照片下写了评论"],
     quiz:["quiz","参加了默契挑战"],challenge:["quiz","给你出了一道专属题"],
@@ -107,8 +109,11 @@ function partnerNews() {
     const entry=state[k].find(r=>!isMe(r));
     if (entry) activities.push([entry.createdAt,k,copy]);
   }
-  if (!activities.length) return "";
-  return panel(nameOf(partner().id)+" 的最近动态",activities.sort((a,b)=>b[0]-a[0]).slice(0,3)
+  const omitted=quietKeys();
+  for (const item of active) omitted.add(item.key);
+  const recent=activities.filter(([,key])=>!omitted.has(key));
+  if (!recent.length) return "";
+  return panel(nameOf(partner().id)+" 的最近动态",recent.sort((a,b)=>b[0]-a[0]).slice(0,3)
     .map(([at,key,copy,row])=>{
       const content=`${icon(pageInfo[key][1])}<span>${copy}</span><small>${time(at)}</small>`;
       if (key==="album") return `<button class="news-row" data-do="albumNews" data-value="${row.id}">${content}</button>`;
@@ -148,7 +153,8 @@ function ourUpdates(agenda=upcoming()) {
   const mail=rowsOf("letter").filter(waitingToOpen);
   if (mail.length) due.push({key:"letters",label:`有 ${mail.length} 封信等你拆开`});
   const gifts=rowsOf("gift").filter(r=>!isMe(r)&&!r.opened&&r.day<=todayKey());
-  if (gifts.length) due.push({key:"gifts",label:`有 ${gifts.length} 份礼物可以拆开了`});
+  for (const gift of gifts) due.push({key:"gifts",gift:gift.id,day:gift.day,
+    label:"有一份礼物可以拆开了",detail:gift.day+" · 收到的礼盒",cta:"去拆开"});
   const soon=coupons.filter(r=>r.status==="issued"&&!isMe(r)&&r.expires&&daysFrom(r.expires)>=0&&daysFrom(r.expires)<=3);
   if (soon.length) (soon.some(r=>r.expires===todayKey())?due:other).push({key:"coupons",label:`有 ${soon.length} 张券将在 3 天内到期`});
   if ([100,365,520,1314].includes(daysTogether())) due.push({key:"milestone",label:`今天相伴 ${daysTogether()} 天，打开纪念页`});
@@ -169,9 +175,11 @@ function ourUpdates(agenda=upcoming()) {
   }
   const memories=pastToday().length;
   if (memories) other.push({key:"memories",label:`往年今日有 ${memories} 篇回忆，去看看`});
-  return [...replies,...due,...other];
+  const muted=quietKeys();
+  return [...replies.map(item=>({...item,section:"reply"})),...due,...other].filter(item=>!muted.has(item.key));
 }
 function reminderTarget(item,content,style) {
+  if (item.gift) return `<button type="button" class="${style}" data-do="openGift" data-value="${esc(item.gift)}">${content}</button>`;
   const {key,day,ticket,kiss}=item;
   const action=ticket?"openDate":kiss?"hug":key==="messages"?"jumpUnread":"";
   if (action) return `<button type="button" class="${style}" data-do="${action}" data-value="${esc(ticket||kiss)}">${content}</button>`;
@@ -206,7 +214,9 @@ function renderSection(updates,agenda) {
   if (tab==="wishes") return crumb+wishPage();
   if (tab==="future") return crumb+futurePage();
   if (tab==="messages") return crumb+messagePage();
-  return `${crumb}<header class="subheading"><h1>${title}</h1><p>${detail}</p></header>${tab==="inbox"?extraPages.inbox(updates):extraPages[tab]()}`;
+  if (tab==="inbox") return crumb+inboxPage(updates);
+  if (tab==="gifts") return crumb+giftPage();
+  return `${crumb}<header class="subheading"><h1>${title}</h1><p>${detail}</p></header>${extraPages[tab]()}`;
 }
 setInterval(()=>{
   if (state?.space && (tab==="room"||tab==="play") && !document.hidden && !$("roomDraft") &&
@@ -214,6 +224,7 @@ setInterval(()=>{
 },60000);
 
 function afterSection(count) {
+  if (tab==="gifts") $("giftYear").onchange=e=>selectGiftYear(e.target.value);
   mountCompanion();
   if (tab==="room") mountCottage();
   if (tab==="yearbook") mountYearbook();
@@ -237,8 +248,84 @@ Object.assign(extraPages,{
     lineItem("生日",state.user.birthday||"尚未填写")+goPage("theme","更换主题","link","palette")+goPage("privacy","数据与隐私","link","shield-check")),
   pairing:()=>panel("双人空间",lineItem(nameOf(partner().id),`从 ${state.space.since} 开始 · ${state.separation?"有一条解绑申请":"已配对"}`,serviceButton("separation","配对管理","heart-handshake"),avatar(partner()))+
     doBtn("since","修改相伴日期","pencil","link")),
-  inbox:updates=>`<div class="duo-grid">${panel("双人提醒",updates.map(reminderLink).join("")||blank("暂时没有新提醒。","bell"))}
-    ${panel("站点消息",state.notices.map(n=>lineItem(esc(n.title),esc(n.body))).join("")+state.tickets.map(t=>lineItem(esc(t.body),esc(t.reply||"等待回复"))).join("")+
-      `<div class="quick">${serviceButton("feedback","意见反馈","message-square")}${action("mail","邮箱提醒","mail","link")}</div>`)}${partnerNews()}</div>`
+  inbox:inboxPage
 });
 Object.assign(extraActions,{theme:()=>editTheme(), color:theme=>change("profile","PATCH",{theme}),since:()=>editSince()});
+
+let inboxTab="";
+function resetMailCenter() {
+  inboxTab="";
+  delete viewOptions.giftYear;
+}
+function handledUpdates() {
+  const answers=new Map(rowsOf("giftreply").map(r=>[r.gift,r]));
+  const history=[];
+  for (const r of state.together.rows) {
+    if (r.kind==="gift"&&r.opened) {
+      const reply=answers.get(r.id);
+      history.push({key:"gifts",gift:r.id,at:reply?.created||r.opened,label:r.title,
+        detail:reply?(isMe(reply)?"已寄出回信":"收到了回信"):"已拆开礼物"});
+    } else if (r.kind==="meet"&&["done","declined","cancelled"].includes(r.status)) {
+      history.push({key:"dates",ticket:r.id,at:r.updated,label:r.title,detail:dateStatus(r)});
+    } else if (r.kind==="moodreply"&&(isMe(r)||r.seen)) {
+      history.push({key:"moods",day:r.day,at:r.updated,label:dayLabel(r.day)+"的心情",detail:isMe(r)?"已回应":"已收到回应"});
+    } else if (r.kind==="kiss"&&r.reply) {
+      history.push({key:"kiss",at:r.updated,label:r.message,detail:"已回应想念"});
+    } else if (r.kind==="coupon"&&r.status==="used") {
+      history.push({key:"redemptions",at:r.usedAt,label:r.title,detail:"已兑现"});
+    } else if (r.kind==="letter"&&r.opened) {
+      history.push({key:"letters",at:r.opened,label:r.title,detail:"已拆信"});
+    }
+  }
+  return history.sort((a,b)=>b.at-a.at);
+}
+function inboxPage(updates) {
+  const groups=[
+    ["reply","待回应",updates.filter(r=>r.section==="reply"),"暂时没有需要你回应的事。"],
+    ["today","今天",updates.filter(r=>r.section!=="reply"),"今天没有新的提醒。"],
+    ["done","已处理",handledUpdates(),"拆开的礼物和处理过的约定会留在这里。"]
+  ];
+  const active=groups.find(([key])=>key===inboxTab)||groups.find(([, ,list])=>list.length)||groups[0];
+  const [key,,items,empty]=active;
+  const lines=items.map(r=>{
+    const glyph=pageInfo[r.key][1],name=pageInfo[r.key][0];
+    const stamp=r.at?time(r.at):r.day;
+    const detail=r.at?r.detail:r.hint||name;
+    const label=r.title||r.label;
+    const note=[detail,stamp,r.ticket&&!r.at?r.detail:""].filter(Boolean).join(" · ");
+    return reminderTarget(r,
+      `<span class="post-mark">${icon(glyph)}</span><span><small>${esc(note)}</small><b>${esc(label)}</b></span>${icon("chevron-right")}`,
+      "inbox-line");
+  }).join("");
+  return `<section class="post-center">
+    <header><h1>消息与提醒</h1>${doBtn("quietSettings","提醒设置","sliders-horizontal","link")}</header>
+    <div class="post-columns">
+      <section class="inbox-list">
+        <div class="inbox-tabs">${groups.map(([k,name,list])=>`<button type="button" data-do="inboxFilter" data-value="${k}" aria-pressed="${k===key}">${name}<span>${list.length}</span></button>`).join("")}</div>
+        ${key==="today"&&items.length?`<p class="sub">今天和近期的安排</p>`:""}
+        ${lines||blank(empty,key==="done"?"mail-open":"check-check")}
+      </section>
+      <aside class="stack">
+        ${panel("站点消息",state.notices.map(n=>lineItem(esc(n.title),esc(n.body))).join("")+
+          state.tickets.map(t=>lineItem(esc(t.body),esc(t.reply||"等待回复"))).join("")+
+          `<div class="quick">${serviceButton("feedback","意见反馈","message-square")}${action("mail","邮箱提醒","mail","link")}</div>`)}
+        ${partnerNews([...updates,...groups[2][2].slice(0,3)])}
+      </aside>
+    </div></section>`;
+}
+extraActions.inboxFilter=key=>{
+  inboxTab=key;
+  renderBook();
+  enterPage(Array.from(document.querySelectorAll(".inbox-line")).slice(0,4),5);
+};
+extraActions.quietSettings=()=>{
+  const previous=rowsOf("quietprefs").find(isMe);
+  const quiet=quietKeys();
+  openEditor("提醒设置",`<p class="sub">勾选想静音的互动。它们不会再出现在你的首页提醒和站内待办里，仍可在原页面查看。另一半的设置不变。</p>
+    <div class="post-checks">${Object.entries(togetherCatalog.quietOptions).map(([key,label])=>
+      `<label><input type="checkbox" name="${key}" ${quiet.has(key)?"checked":""}>${esc(label)}</label>`).join("")}</div>
+    <p class="sub">约会邀请、信箱和账号通知不受影响。</p>`,"保存设置",async data=>{
+      await saveTogether("quietprefs",{rev:previous?.rev||0,muted:Object.keys(data)});
+      toast("已保存你的提醒设置。");
+    });
+};

@@ -121,6 +121,7 @@ function togetherState(store,data) {
     AND json_extract(data,'$.turn')=?`,space,data.user.id).map(row=>row.kind);
   const songs=new Set([catalog.themeSong.id,...rows.filter(r=>r.kind==="song").map(r=>r.id)]);
   return {rows:rows.filter(r=>r.kind!=="letterstar"&&(r.kind!=="availability"||r.expires>now)&&
+      (r.kind!=="quietprefs"||r.author===data.user.id)&&
       (r.kind!=="pairlink"||(completed.has(r.target)&&r.photos.every(id=>photoDays.get(id)===r.day)))&&
       (r.kind!=="photocomment"||albumPhotos.has(r.photo))&&
       (!["songnote","songlike"].includes(r.kind)||songs.has(r.song))),
@@ -435,6 +436,19 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
       requireValue(row.author!==me,"请让收礼人拆开礼物。",403);
       requireValue(!row.opened&&row.day<=day,"礼物还没到拆封日或已经拆开了。",409);
       update(row,{opened:now});
+      break;
+    }
+    case "giftreply": {
+      const gift=get(id(),"gift");
+      requireValue(gift.author!==me,"只有收礼人可以回信。",403);
+      requireValue(gift.opened,"请先拆开礼物。",409);
+      put(kind,{gift:gift.id,content:text(b.content,400)},gift.id);
+      break;
+    }
+    case "quietprefs": {
+      requireValue(Array.isArray(b.muted)&&b.muted.length<=Object.keys(catalog.quietOptions).length&&
+        b.muted.every(key=>typeof key==="string"&&Object.hasOwn(catalog.quietOptions,key)));
+      revise(me,{muted:[...new Set(b.muted)]});
       break;
     }
     case "withdraw": {

@@ -81,3 +81,14 @@ test("心情提醒带原始日期，收到后消失，礼物到期前不会提�
   assert.match(updates[0],/moods\/\?day=2026-06-17/);
   assert.equal(reminders([gift,{...reply,seen:true}]).length,0);
 });
+test("到期礼盒只用目标编号跳转，隐藏名称与正文，静音和拆封都移除待办",()=>{
+  const gift={kind:"gift",author:"b",id:"one",day:"2026-06-21",title:"未拆封的名字",content:"未拆封的正文"};
+  const list=reminders([gift,{...gift,id:"two"}]);
+  assert.equal(list.length,2);
+  assert.match(list[0],/data-do="openGift" data-value="one"/);
+  assert.match(list[1],/data-value="two"/);
+  assert.ok(!list.join("").includes("未拆封"));
+  assert.equal(reminders([{...gift,opened:1}]).length,0);
+  assert.equal(reminders([gift,{kind:"quietprefs",author:"a",muted:["gifts"]}]).length,0);
+  assert.equal(reminders([gift,{kind:"quietprefs",author:"b",muted:["gifts"]}]).length,1);
+});

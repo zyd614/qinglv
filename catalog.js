@@ -3,6 +3,8 @@
 // This catalog is also used by the static page builder and the server's input validators.
 const togetherCatalog = {
   homeShortcuts:["photo","quiz","calendar","room"],
+  quietOptions:{gifts:"礼盒",kiss:"想你一下",quiz:"默契挑战",songs:"一起听歌",memories:"往年今日",
+    memory:"翻牌配对",sketch:"你画我猜",gomoku:"五子棋"},
   hundredGroups:[
     ["从日常开始","一起逛早市|给彼此做早餐|交换一天的歌单|穿情侣装散步|逛一次夜市|学一道新菜|整理旧照片|一起换床单|买一束鲜花|关掉手机聊一晚"],
     ["出门走走","去看日出|坐公交到终点|骑车去郊外|在江边吹风|去小镇住一晚|坐一次长途火车|逛当地菜场|收集旅行印章|去一座海岛|去对方的家乡"],

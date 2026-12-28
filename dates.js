@@ -104,14 +104,17 @@ function datesPage() {
       </aside></div>`;
 }
 function showDate(t) {
-  if (!t) return;
+  if (!t) return toast("这张票已不可用，回到票夹查看其他约会。");
   viewOptions.dateHistory=!activeDate(t);
   viewOptions.dateId=t.id;
   if (tab!=="dates"||$("modal").open) navigate("dates");
   else {renderBook();window.scrollTo(0,0);}
 }
-function updateDate(t,action,changes={}) {
-  return saveTogether("meet",{...changes,action,id:t.id,rev:t.rev}).then(()=>showDate(dateById(t.id)));
+async function updateDate(t,action,changes={}) {
+  if (!t) throw new Error("这张票已不可用，请回到票夹。");
+  await saveTogether("meet",{...changes,action,id:t.id,rev:t.rev});
+  // Don't navigate back if the reader left the ticket while saving.
+  if (tab==="dates"&&viewOptions.dateId===t.id) showDate(dateById(t.id));
 }
 function inviteEditor(seed={},ticket) {
   const existing=ticket&&dateSlot(ticket);

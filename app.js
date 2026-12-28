@@ -226,6 +226,7 @@ function render(next) {
     resetMoodPage();
     resetHundred();
     resetDuet();
+    resetMailCenter();
     resetCompanion();
     resetCottage();
     resetCollection();
