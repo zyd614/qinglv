@@ -85,8 +85,6 @@
 .celebration {text-align:center;align-items:center;}
 .celebration img {width:65%;max-height:208px;object-fit:contain;}
 #fields label :is(input,select,textarea) {margin-top:6px;}
-.photo-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
-.photo-pair figcaption {font-size:14px;margin-top:6px;text-align:center;overflow-wrap:anywhere;}
 .cottage {padding:0;overflow:hidden;}
 .cottage .stack {padding:20px var(--sp);}
 .cottage-art {display:block;width:100%;height:auto;stroke-width:1;}

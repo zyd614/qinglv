@@ -62,7 +62,7 @@ function dateTicket(t) {
       ${done?button("noteDate",rowsOf("meetnote").some(n=>n.ticket===t.id&&isMe(n))?"修改我的回忆":"写下回忆","pen-line","primary")+button("saveDate","保存纪念票","download","outline"):""}
       ${!live&&!done?button("againDate","再约一次","calendar-plus","outline"):""}
       ${t.item?doBtn("openLittle",done?"回看这件事":"查看这件事","book-heart","link",t.item):""}
-    </div></article>`;
+    </div>${done?duetLinks("meet:"+t.id):""}</article>`;
 }
 function dateNotes(t) {
   const notes=rowsOf("meetnote").filter(n=>n.ticket===t.id);

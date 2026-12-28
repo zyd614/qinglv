@@ -225,6 +225,7 @@ function render(next) {
     resetCalendar();
     resetMoodPage();
     resetHundred();
+    resetDuet();
     resetCompanion();
     resetCottage();
     resetCollection();
@@ -409,6 +410,7 @@ function photo(entry) {
 
 function openEditor(title, fields, label, action) {
   if ($("modal").open) $("modal").close();
+  if ($("modal").dataset.kind==="duet") $("save").disabled=false;
   $("modal").removeAttribute("data-kind");
   $("fields").innerHTML = fields;
   $("modalTitle").textContent = title;
@@ -423,7 +425,8 @@ function openEditor(title, fields, label, action) {
 $("close").onclick = () => $("modal").close();
 $("modal").onclose = () => {
   const kind=$("modal").dataset.kind;
-  if (!$("modal").open&&["post","album","trip","postcard","calendar","ledger","wish","companion","collection","mood","shortcuts"].includes(kind)) {
+  if (!$("modal").open&&kind==="duet") $("save").disabled=false;
+  if (!$("modal").open&&["post","album","trip","postcard","calendar","ledger","wish","companion","collection","mood","shortcuts","duet"].includes(kind)) {
     $("fields").replaceChildren();
     $("modal").removeAttribute("data-kind");
     saveAction=null;

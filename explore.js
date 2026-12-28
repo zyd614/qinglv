@@ -201,7 +201,7 @@ function renderSection(updates,agenda) {
   const crumb=`<div class="crumb">${goPage(parent,pageInfo[parent][0],"link","arrow-left")}</div>`;
   if (tab==="album") return (albumRoute().book?"":crumb)+albumPage();
   if (tab==="trips") return crumb+tripPage();
-  if (["calendar","events","ledger","goals","companion","room","yearbook","awards","moods","hundred"].includes(tab)) return crumb+extraPages[tab]();
+  if (["calendar","events","ledger","goals","companion","room","yearbook","awards","moods","hundred","photo"].includes(tab)) return crumb+extraPages[tab]();
   if (tab==="dailies") return crumb+dailyPage();
   if (tab==="wishes") return crumb+wishPage();
   if (tab==="future") return crumb+futurePage();
@@ -220,6 +220,7 @@ function afterSection(count) {
   if (tab==="calendar") mountCalendar();
   if (tab==="moods") mountMoods();
   if (tab==="hundred") mountHundred();
+  if (tab==="photo") mountDuet();
   if (tab==="wishes"||tab==="future") mountWishes();
   if (tab==="ledger"||tab==="goals") mountLedger();
   scheduleLetters();

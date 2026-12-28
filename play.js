@@ -77,6 +77,7 @@ function littleCover(item) {
           doBtn("hundred","直接打勾","circle-check","outline",key)}
       </div>
       ${!done&&ticket?doBtn("openDate","回看已完成的票根","ticket","link",ticket.id):""}
+      ${done?duetLinks("little:"+key):""}
       ${notes.map(n=>{
         const cover=state.dailies.find(p=>p.image&&p.id===n.photo);
         return `<div class="little-note">${cover?imageButton(cover,"little-thumb"):""}<p><b>${nameOf(n.author)}</b>${esc(n.content||"留下了一张照片")}</p></div>`;
@@ -228,31 +229,7 @@ function kissPage() {
     ${panel("想念往来",rowsOf("kiss").map(r=>lineItem(esc(r.message),byline(r)+(r.reply?`<br>回应 · ${esc(r.reply)}`:""),
       r.reply?"":isMe(r)?"<small>已送达</small>":doBtn("hug","回应","heart","soft",r.id),avatar(state.profiles[r.author]))).join("")||blank("点一下爱心，送出第一份想念。","heart"))}</div>`;
 }
-const challengePairs=()=>Object.groupBy(state.together.photos,r=>r.day);
-function photoPage() {
-  const pairs=challengePairs(), today=pairs[todayKey()]||[];
-  const row=(r)=>`<figure>${imageButton(state.dailies.find(p=>p.id===r.id),"tile")}<figcaption>${nameOf(r.author)}</figcaption></figure>`;
-  const frame=(day,pair)=>panel(esc(pair[0]?.subject||state.together.subject),
-    `<div class="photo-pair">${Object.values(state.profiles).map(p=>{
-      const r=pair.find(r=>r.author===p.id);
-      return r?row(r):blank(`等待 ${p.name} 拍照`,"camera");
-    }).join("")}</div><div class="paper-head"><small>${day} · ${pair.length} / 2</small>
-    ${pair.length===2?doBtn("savePhoto","保存合照卡","download","primary",day):""}</div>`);
-  return `<div class="stack"><div class="duo-grid">${frame(todayKey(),today)}
-    ${panel("两个镜头，同一个今天",`<p>每天北京时间零点换题。各自拍一张，会同时记入你们的日常。两张到齐就能保存合照卡。</p>`+
-    (today.some(isMe)?goPage("album","去相册","outline","images"):addBtn("challenge","上传今日照片")))}</div>
-    <div class="duo-grid">${Object.entries(pairs).filter(([key])=>key!==todayKey()).map(([key,items])=>frame(key,items)).join("")}</div></div>`;
-}
-function uploadChallenge() {
-  const day=todayKey(),subject=state.together.subject;
-  openEditor("每日合拍 · "+subject,`<label>添加照片<input type="file" name="image" accept="image/jpeg,image/png,image/webp" required></label>
-    ${noteBox("想写的话（可选）","content",400)}<p class="sub">每日限一张，和普通日常一样，发布后不能自行删除。</p>`,"发布到日常",async data=>{
-      const image=await prepareImage(data.image,1280);
-      if (!image) throw new Error("请先选择照片。");
-      await change("dailies","POST",{challenge:day,content:`合拍 · ${subject}\n${data.content.trim()}`,image});
-    });
-}
-Object.assign(extraPages,{kiss:kissPage,photo:photoPage,hundred:hundredPage});
+Object.assign(extraPages,{kiss:kissPage,hundred:hundredPage});
 Object.assign(extraActions,{
   kiss:async()=>{
     await saveTogether("kiss",{});
@@ -264,6 +241,5 @@ Object.assign(extraActions,{
   },
   customKiss:()=>newRecord("kiss","给你捎句话",noteBox("想说的话","message",180,"required")),
   hug:id=>newRecord("hug","回应想念",inputBox("reply","回应","text","我也想你啦！","maxlength=80 required"),d=>({...d,id})),
-  hundred:markLittleDone,
-  challenge:uploadChallenge
+  hundred:markLittleDone
 });

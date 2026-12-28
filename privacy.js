@@ -31,7 +31,12 @@ function personalExport(store,user) {
     const activities=togetherState(store,data).rows.filter(mine);
     result.wishContributions=personalPlans(data.wishes,activities,user.id);
     const ownTrips=new Set(activities.filter(row=>row.kind==="trip").map(row=>row.id));
+    const ownActivities=new Set(activities.map(row=>row.id));
     result.activities=activities.map(row=>{
+      if (row.kind==="pairlink") {
+        row.photos=row.photos.filter(id=>ownPhotos.has(id));
+        if (!/^little:\d{1,2}$/.test(row.target)&&!ownActivities.has(row.target.split(":")[1])) delete row.target;
+      }
       if (row.kind==="expense"&&!ownTrips.has(row.tripId)) delete row.tripId;
       // Do not package another person's reply or a link to their photograph.
       if (row.kind==="kiss") delete row.reply;
@@ -79,7 +84,7 @@ function clearPersonal(store,user) {
   run("UPDATE users SET email='',mood='',birthday='',image='',avatar='♡' WHERE id=?",user.id);
   run(`DELETE FROM together_log WHERE kind='moodreply' AND tag IN
     (SELECT id FROM together_log WHERE kind='mood' AND author=?)`,user.id);
-  run("DELETE FROM together_log WHERE kind IN ('mood','moodreply','letterstar','availability','littlewant','littlenote') AND author=?",user.id);
+  run("DELETE FROM together_log WHERE kind IN ('mood','moodreply','letterstar','availability','littlewant','littlenote','pairlink') AND author=?",user.id);
 }
 function closeAccount(store,user) {
   if (user.space_id) fail(409,"请先完成双人空间的解绑，再注销账号。");

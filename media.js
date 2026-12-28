@@ -126,6 +126,8 @@ async function migrateImages(store,max=12) {
 function forgetPhotos(store,ids) {
   if (!ids.length) return;
   const gone=new Set(ids);
+  store.run(`DELETE FROM together_log WHERE kind='pairlink' AND EXISTS
+    (SELECT 1 FROM json_each(body,'$.photos') WHERE value IN (SELECT value FROM json_each(?)))`,JSON.stringify(ids));
   store.run(`UPDATE together_log SET body=json_set(body,'$.photo','') WHERE kind='littlenote'
     AND json_extract(body,'$.photo') IN (SELECT value FROM json_each(?))`,JSON.stringify(ids));
   store.run(`DELETE FROM together_log WHERE kind='photocomment'

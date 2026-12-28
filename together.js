@@ -38,6 +38,14 @@ function capturePhoto(store,user,entry,day) {
   requireValue(result.changes,"今天已提交照片。",409);
   award(store,user,"photo",day);
 }
+
+// A link follows the two original photos, including through moderation and
+// restore. A replacement photo on the same day must not inherit their links.
+function pairTarget(row) {
+  if (row.kind==="meet"&&row.status==="done") return "meet:"+row.id;
+  if (row.kind==="hundred") return "little:"+row.index;
+  if (row.kind==="littledone") return "little:"+row.item;
+}
 function roomBalance(store,space) {
   const earned=store.one("SELECT coalesce(sum(value),0) AS total FROM heart_log WHERE space_id=?",space).total;
   const costs=store.all("SELECT body FROM together_log WHERE space_id=? AND kind='item'",space)
@@ -103,13 +111,17 @@ function togetherState(store,data) {
       delete row.reason;
     }
   }
-  const photos=store.all("SELECT entry_id AS id,day,subject,author FROM photo_tasks WHERE space_id=? ORDER BY day DESC,author",space);
+  const photos=store.all("SELECT entry_id AS id,day,subject,author FROM photo_tasks WHERE space_id=? ORDER BY day DESC,author",space)
+    .filter(photo=>albumPhotos.has(photo.id));
+  const photoDays=new Map(photos.map(p=>[p.id,p.day]));
+  const completed=new Set(rows.map(pairTarget).filter(Boolean));
   const tasks=store.all("SELECT author,task FROM heart_log WHERE space_id=? AND day=?",space,day);
   const growth=store.all(`SELECT task,count(*) AS n FROM heart_log WHERE space_id=? AND task IN ('water','feed','brush','playcat') GROUP BY task`,space);
   const turns=store.all(`SELECT kind FROM game_tables WHERE space_id=? AND json_extract(data,'$.winner')=''
     AND json_extract(data,'$.turn')=?`,space,data.user.id).map(row=>row.kind);
   const songs=new Set([catalog.themeSong.id,...rows.filter(r=>r.kind==="song").map(r=>r.id)]);
   return {rows:rows.filter(r=>r.kind!=="letterstar"&&(r.kind!=="availability"||r.expires>now)&&
+      (r.kind!=="pairlink"||(completed.has(r.target)&&r.photos.every(id=>photoDays.get(id)===r.day)))&&
       (r.kind!=="photocomment"||albumPhotos.has(r.photo))&&
       (!["songnote","songlike"].includes(r.kind)||songs.has(r.song))),
     radio:currentRoom(store,space),photos,tasks,turns,...roomBalance(store,space),growth:Object.fromEntries(growth.map(r=>[r.task,r.n])),
@@ -811,6 +823,27 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
     }
     case "hundred": {
       markLittle(littleItem(String(integer(b.index,0,99))),b.checked,b.completion);
+      break;
+    }
+    case "pairlink": {
+      if (b.action==="remove") {
+        const link=get(id(),kind);
+        mine(link);
+        run("DELETE FROM together_log WHERE space_id=? AND id=?",space,link.id);
+        break;
+      }
+      requireValue(b.action==="add");
+      const target=pairTarget(get(id()));
+      requireValue(target,"请选择已完成的约会或小事。",409);
+      const dateKey=date(b.day);
+      const photos=store.all(`SELECT p.entry_id AS id FROM photo_tasks p JOIN entries e ON e.id=p.entry_id
+        WHERE p.space_id=? AND p.day=? AND e.space_id=? AND e.kind='dailies' AND e.image<>'' ORDER BY p.entry_id`,
+        space,dateKey,space).map(p=>p.id);
+      requireValue(photos.length===2&&Array.isArray(b.photos)&&b.photos.length===2&&photos.every(id=>b.photos.includes(id)),
+        "两张合拍照片已变化，请刷新后再试。",409);
+      const tag=photos.join(":")+":"+target;
+      if (!one("SELECT id FROM together_log WHERE space_id=? AND kind=? AND tag=?",space,kind,tag))
+        put(kind,{day:dateKey,target,photos},tag);
       break;
     }
     case "littleidea": {

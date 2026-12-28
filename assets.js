@@ -31,6 +31,8 @@ const assets = new Map([
   ["/dates.js",["dates.js","text/javascript"]],
   ["/dates.css",["dates.css","text/css"]],
   ["/hundred.css",["hundred.css","text/css"]],
+  ["/duet.css",["duet.css","text/css"]],
+  ["/duet.js",["duet.js","text/javascript"]],
   ["/chat.js",["chat.js","text/javascript"]],
   ["/chat.css",["chat.css","text/css"]],
   ["/music.js",["music.js","text/javascript"]],

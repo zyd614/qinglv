@@ -67,35 +67,7 @@ async function printPages() {
     if (view.isConnected) window.print();
   } finally {view.classList.remove("printing");}
 }
-async function savePhotoCard(day) {
-  const pair=challengePairs()[day];
-  if (pair?.length!==2) return;
-  const canvas=document.createElement("canvas");
-  canvas.width=1440;
-  canvas.height=1030;
-  const ctx=canvas.getContext("2d");
-  ctx.fillStyle=getComputedStyle(document.body).getPropertyValue("--wash");
-  ctx.fillRect(0,0,1440,1030);
-  ctx.fillStyle=getComputedStyle(document.body).getPropertyValue("--accent");
-  ctx.font="600 56px sans-serif";
-  ctx.textAlign="center";
-  ctx.fillText(pair[0].subject,720,116);
-  for (const [i,r] of pair.entries()) {
-    const image=new Image();
-    image.src="/api/photos/"+r.id;
-    await image.decode();
-    const side=Math.min(image.width,image.height);
-    ctx.drawImage(image,(image.width-side)/2,(image.height-side)/2,side,side,60+670*i,180,650,650);
-    ctx.font="38px sans-serif";
-    ctx.fillText(state.profiles[r.author].name,385+670*i,900,600);
-  }
-  ctx.font="26px sans-serif";
-  ctx.fillText(`${state.site.title}　 /　${day}`,720,980);
-  const link=document.createElement("a");
-  link.download="合拍-"+day+".png";
-  link.href=canvas.toDataURL();
-  link.click();
-}
+
 Object.assign(extraPages,{year:summaryPage,review:summaryPage,
   book:bookPage,milestone:milestonesPage,memories:()=>`<div class="stack">${panel(dayLabel(todayKey())+" · 往年今日",
   pastToday().map(r=>`<h3>${stampDay(r.createdAt).slice(0,4)} 年</h3>`+postCard(r)).join("")||
@@ -103,5 +75,5 @@ Object.assign(extraPages,{year:summaryPage,review:summaryPage,
 Object.assign(extraActions,{
   yearJump:v=>{viewOptions.year=Math.min(9999,Math.max(1900,Number(viewOptions.year||todayKey().slice(0,4))+(+v)));renderBook();},
   step:v=>{viewOptions.step=+v;renderBook();},
-  print:printPages,savePhoto:savePhotoCard
+  print:printPages
 });

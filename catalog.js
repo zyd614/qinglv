@@ -39,7 +39,7 @@ const togetherCatalog = {
     datebox:["约会盲盒","dices","play","抽一个好点子，把彼此都想去的地方约下来。"],
     coupons:["恋爱兑换券","ticket","play","送出一份承诺，把兑现的那天留在纪念册里。"],
     redemptions:["兑换纪念册","book-heart","play","每一张兑现的券，都留着两个人的回忆。"],
-    photo:["每日拍照","camera","play","一人一张，拼成今天"],
+    photo:["每日合拍","camera","play","一人一张，拼成今天"],
     hundred:["恋爱 100 件事","list-checks","play","从一件小事开始打勾"],
     memory:["翻牌配对","grid-2x2","play","记住牌面，找出八对图案"],
     sketch:["你画我猜","pencil-ruler","play","轮流出题，画出那个词"],
