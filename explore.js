@@ -23,6 +23,7 @@ function currentPage() {
 }
 function routeTo(target,historyMove=false) {
   if (!Object.hasOwn(pageInfo,target)) target="home";
+  if (target!==tab) routeRecall(target,historyMove);
   if (target!==tab&&(target==="letters"||tab==="letters")) resetPostView();
   if (target!==tab&&tab==="quiz") resetQuiz();
   if (target!==tab&&tab==="calendar") resetCalendar();
@@ -206,7 +207,8 @@ function renderSection(updates,agenda) {
   if (group&&!$(group).dataset.ready) return loadScreen(tab,group);
   const [title,,parent,detail]=pageInfo[tab];
   if (!parent) return directory(tab,agenda);
-  const crumb=`<div class="crumb">${goPage(parent,pageInfo[parent][0],"link","arrow-left")}</div>`;
+  const crumb=`<div class="crumb">${recallView.source===tab?doBtn("backToRecall","返回搜索结果","arrow-left","link"):goPage(parent,pageInfo[parent][0],"link","arrow-left")}</div>`;
+  if (tab==="recall") return crumb+recallPage();
   if (group==="gameScripts"||tab==="songs") return crumb+extraPages[tab]();
   if (tab==="album") return (albumRoute().book?"":crumb)+albumPage();
   if (tab==="trips") return crumb+tripPage();
@@ -227,6 +229,7 @@ setInterval(()=>{
 },60000);
 
 function afterSection(count) {
+  if (tab==="recall") mountRecall();
   if (tab==="gifts") $("giftYear").onchange=e=>selectGiftYear(e.target.value);
   mountCompanion();
   if (tab==="room") mountCottage();

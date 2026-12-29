@@ -24,6 +24,7 @@ const togetherCatalog = {
     life:["生活","coffee",""],
     mine:["我的","user-round",""],
     dailies:["日常","notebook-pen","record","沿时间线翻阅手记"],
+    recall:["找回忆","search","record","按地点、关键词或日期翻找那一天"],
     album:["双人相册","images","record","照片墙、时间轴和共同相册"],
     messages:["信箱","mail","record","图文、语音、引用回复和每日问答"],
     yearbook:["年度回忆册","book-heart","record","挑封面、写下两个人的年度寄语"],

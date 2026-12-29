@@ -112,6 +112,7 @@ function directoryCover(group,agenda) {
 function journalDirectory(group,featured,agenda) {
   const sections=journalGroups[group].map(([name,...keys])=>({name,keys}));
   const placed=new Set([featured,...sections.flatMap(s=>s.keys)]);
+  if (group==="record") placed.add("recall");
   const other=Object.keys(pageInfo).filter(key=>pageInfo[key][2]===group&&!placed.has(key));
   if (other.length) sections.push({name:"其他",keys:other});
   const playCopy={
@@ -124,6 +125,7 @@ function journalDirectory(group,featured,agenda) {
     return `<a class="index-line" data-page="${key}" href="${pagePath(key)}">${icon(glyph)}<div><b>${name}</b><p>${playCopy[key]||detail}</p></div>${icon("arrow-up-right")}</a>`;
   };
   return `<section class="index-cover ${group}">${directoryCover(group,agenda)}</section>
+    ${group==="record"?goPage("recall","找回忆　·　搜地点、文字，或选一天","recall-link","search"):""}
     <div class="index-groups">${sections.map(({name,keys})=>`<section><h2>${name}</h2>${keys.map(link).join("")}</section>`).join("")}</div>`;
 }
 

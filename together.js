@@ -202,9 +202,19 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
     }
   }
   function revise(tag,fields) {
-    const row=one("SELECT id,body FROM together_log WHERE space_id=? AND kind=? AND tag=?",space,kind,tag);
-    const rev=row?JSON.parse(row.body).rev:0;
+    const row=one("SELECT id,author,body FROM together_log WHERE space_id=? AND kind=? AND tag=?",space,kind,tag);
+    const before=row?JSON.parse(row.body):{rev:0};
+    const rev=before.rev;
     requireValue(b.rev===rev,"另一端刚刚修改过，请重新载入后再编辑。",409);
+    if (kind==="chapter"||kind==="edition") {
+      // Selecting a photo must not transfer authorship of the existing margin note.
+      const keys=kind==="chapter"?["note","entry"]:["title","cover","style"];
+      fields.writers={};
+      for (const key of keys) {
+        fields.writers[key]=fields[key]!==before[key]?me:
+          before.writers?.[key]??(rev===1?row.author:null);
+      }
+    }
     if (row) update(row,{...fields,rev:rev+1});
     else put(kind,{...fields,rev:1},tag);
   }

@@ -37,6 +37,7 @@ function segments(key, values, selected, label) {
 
 function renderBook() {
   const arriving=journalUI.newPage;
+  const searchFocus=!arriving&&tab==="recall"&&recallFocus();
   const planMark=arriving?history.state?.position:planPosition();
   const homeOffset=!arriving&&tab==="home"&&window.scrollY;
   const log = $("conversation");
@@ -61,6 +62,7 @@ function renderBook() {
   icons();
   if (homeOffset) window.scrollTo({top:homeOffset,behavior:"instant"});
   restorePlanView(planMark);
+  if (searchFocus) searchFocus();
   if (arriving) animateJournal();
 }
 

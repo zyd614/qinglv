@@ -116,3 +116,58 @@
   #printView.yearbook .chapter .tile,#printView.yearbook .chapter img {height:100%;max-height:none;}
   #printView.yearbook .ending .handwriting {font-size:16px;line-height:30px;background:none;}
 }
+
+/* Search across the shared journal. */
+#signed .recall-link {display:flex;align-items:center;justify-content:flex-start;gap:12px;margin-top:18px;padding:14px 18px;color:var(--accent);background:var(--wash);border:1px solid var(--line);border-radius:12px;font-size:15px;}
+#signed .recall-link::after {content:"↗";margin-left:auto;}
+#signed .recall-link:hover {border-color:var(--accent);}
+.recall {max-width:860px;margin-inline:auto;}
+.recall>header,.recall-type {display:flex;align-items:center;justify-content:space-between;gap:6px;}
+.recall>header {margin-bottom:17px;}
+.recall-controls {display:grid;grid-template-columns:minmax(0,1fr) 210px auto;align-items:center;gap:12px;}
+.recall-controls label {min-width:0;margin:0;display:flex;align-items:center;padding:0 14px;gap:8px;color:var(--accent);border:1px solid var(--line);border-radius:12px;background:var(--wash);}
+.recall-controls label:focus-within {border-color:var(--accent);}
+#signed .recall-controls input {min-width:0;flex:1;padding:0;min-height:46px;font-size:16px;outline:none;box-shadow:none;border:0;background:transparent;color:var(--ink);width:100%;}
+.recall-controls svg,.recall-open svg,.recall-link svg {width:18px;height:18px;flex:none;}
+.recall-kinds {display:flex;flex-wrap:wrap;gap:0 24px;margin:12px 0 0;border-bottom:1px solid var(--line);}
+#signed .recall-kinds button {position:relative;padding:0 1px;border-radius:0;background:none;color:var(--muted);min-height:44px;font-size:15px;}
+#signed .recall-kinds button[aria-pressed=true] {color:var(--accent);font-weight:650;}
+.recall-kinds button[aria-pressed=true]::after {content:"";position:absolute;inset:auto 0 -1px;height:3px;background:var(--accent);}
+.recall-count {margin:14px 0 3px;color:var(--muted);font-size:13px;}
+#signed #recallResults h2:has(time) {font:600 19px var(--serif);font-variant-numeric:tabular-nums;color:var(--accent);display:flex;gap:15px;align-items:center;margin:23px 0 5px;}
+#recallResults h2:has(time)::after {content:"";height:1px;background:var(--line);flex:1;}
+.recall-entry {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;border-bottom:1px solid var(--line);padding:10px 0 18px;align-items:center;}
+.recall-entry:has(.recall-film) {grid-template-columns:minmax(0,1fr) min(31%,220px);}
+.recall-entry>div {min-width:0;}
+.recall-type {font-size:13px;min-height:37px;color:var(--muted);}
+#signed .recall-type .link {font-size:13px;gap:5px;min-height:38px;padding:0 3px;}
+.recall-type svg {width:15px;height:15px;}
+#signed .recall-open {display:flex;text-align:left;align-items:center;justify-content:space-between;gap:10px;min-height:44px;background:none;color:var(--ink);border:0;width:100%;padding:0;}
+.recall-open b,.recall-open small {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;white-space:normal;}
+.recall-open b {font-size:17px;font-weight:600;line-height:1.55;}
+.recall-open small {margin-top:4px;font-size:14px;font-weight:400;line-height:1.6;color:var(--copy);}
+.recall-open:hover b,.recall-open svg {color:var(--accent);}
+.recall-film {display:flex;gap:9px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;padding:5px 4px 9px;}
+#signed .recall-photo {flex:none;scroll-snap-align:start;display:block;background:#fffdf8;border:1px solid #d5c6ad80;box-shadow:1px 3px 6px #58330e18;padding:4px 4px 9px;width:min(94px,100%);border-radius:1px;min-height:0;}
+.recall-film:has(>.recall-photo:only-child) {justify-content:center;}
+.recall-photo img {display:block;width:100%;aspect-ratio:1;object-fit:cover;}
+.recall-preview img {display:block;max-height:38svh;max-width:100%;margin:0 auto 15px;object-fit:contain;}
+.recall-preview p {white-space:pre-wrap;overflow-wrap:anywhere;}
+.recall-preview small {display:block;margin-top:12px;color:var(--accent);}
+.recall-empty {text-align:center;padding:46px 0;}
+.recall-empty img {width:130px;margin:0 auto 12px;}
+.recall-empty p {font-size:15px;color:var(--muted);margin:12px auto 18px;}
+#recallResults>.outline {margin-top:16px;}
+@media(max-width:660px) {
+  .recall-controls {grid-template-columns:minmax(0,1fr) auto;gap:9px 16px;}
+  .recall-controls label:first-child {grid-column:1/-1;}
+  .recall-kinds {gap:0;justify-content:space-between;margin-top:5px;}
+  #signed .recall-kinds button {font-size:14px;min-width:36px;}
+  .recall-entry:has(.recall-film>:nth-child(2)) {grid-template-columns:minmax(0,1fr);gap:4px;padding-bottom:7px;}
+  .recall-film {padding-inline:2px;}
+}
+@media(max-width:365px) {
+  #signed .recall-link {font-size:13px;gap:7px;padding:12px;}
+  #signed .recall-kinds button {font-size:13px;}
+  .recall-type,#signed .recall-type .link {font-size:12px;}
+}

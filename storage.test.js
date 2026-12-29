@@ -2045,3 +2045,103 @@ test("心情和回应的导出只含自己写的文字，清理资料移除关�
   const rows=(await b("state")).together.rows;
   assert.deepEqual(rows.map(r=>r.id),[right.id]);
 });
+
+function findMemories(model,query,kind="all",day="") {
+  const vm=require("node:vm"),{togetherCatalog,pagePath}=require("./catalog");
+  const context=vm.createContext({model,togetherCatalog,pagePath,location:{pathname:"/"},setInterval(){}});
+  for (const file of ["explore.js","play.js","recall.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname,file),"utf8"),context,{filename:file});
+  }
+  vm.runInContext("state=model",context);
+  const rows=context.recallMatches(context.recallEntries(),{query,day,kind});
+  return Array.from(rows,r=>({kind:r.kind,id:r.id,photos:Array.from(r.photos,p=>p.id)}));
+}
+
+test("找回忆沿真实关联展开五类记录，隐藏下架照片、未完成的约会和未开启的礼物，恢复后保持关联",async t=>{
+  const {store,a,b,c,session,alice,vault,admin}=await platform(t);
+  const d=session();
+  await d("register",{username:"memory4",password},201);
+  await c("join",{code:(await d("invites",{})).invite.code});
+  const day=(await a("state")).prompt.day;
+  const image={challenge:day,image:picture};
+  const first=(await a("dailies",{...image,content:"芒果冰"},201)).dailies[0].id;
+  const second=(await b("dailies",{...image,content:"两张车票"},201)).dailies[0].id;
+  const photos=[first,second];
+  await a("dailies",{content:"阳台浇水"},201);
+  await a("together/trip",{title:"厦门",day,note:"傍晚的沙坡尾",photos});
+  const invite={action:"invite",item:"10",title:"去看日出",place:"码头",day:"2099-06-02",time:"07:00"};
+  const {id}=(await a("together/meet",invite)).together.rows.find(r=>r.kind==="meet");
+  await b("together/meet",{action:"accept",id,rev:1});
+  assert.equal(findMemories(await a("state"),"码头").length,0);
+  store.run("UPDATE together_log SET body=json_set(body,'$.slot.start',1,'$.slot.day',?) WHERE id=?",day,id);
+  await b("together/meet",{action:"finish",id,rev:2,completeLittle:true});
+  await b("together/meetnote",{id,photo:first,content:"桂花香"});
+  await a("together/pairlink",{action:"add",day,photos,id});
+  const [year,month]=day.split("-").map(Number);
+  await a("together/chapter",{year,month,entry:first,rev:0,note:"留下那片海"});
+  const before=await a("state");
+  const query="厦门 沙坡尾";
+  const results=findMemories(before,query);
+  assert.deepEqual(results.map(r=>r.kind).sort(),["daily","daily","duet","little","meet","trip"]);
+  assert.deepEqual(results.flatMap(r=>r.photos),photos);
+  assert.equal(findMemories(before,"桂花香","trip",day).length,1);
+  assert.equal(findMemories(before,"芒果冰","all","1900-01-01").length,0);
+  assert.equal(findMemories(await c("state"),query).length,0);
+  before.together.rows.push({kind:"gift",title:"惊喜暗号"},{kind:"letter",content:"惊喜暗号"});
+  assert.equal(findMemories(before,"惊喜暗号").length,0);
+
+  await store.maintenance();
+  const dir=fs.mkdtempSync(path.join(tmpdir(),"xiangyu-recall-"));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true,maxRetries:3}));
+  for (const [name,bytes] of vault) {
+    const dest=path.join(dir,name);
+    fs.mkdirSync(path.dirname(dest),{recursive:true});
+    fs.writeFileSync(dest,bytes);
+  }
+  const target=path.join(dir,"restored.sqlite");
+  const file=path.join(dir,store.one("SELECT id FROM snapshots").id);
+  assert.equal(restoreArchive(file,dir,target).files,2);
+  const restored=openStore(target);
+  try {
+    const data=restored.state(alice);
+    data.together=require("./together").togetherState(restored,data);
+    assert.equal(data.dailies.length,3);
+    assert.deepEqual(findMemories(data,query),results);
+    assert.equal(data.together.rows.find(r=>r.kind==="chapter").entry,first);
+    for (const key of photos) assert.equal(restored.picture(restored.member(alice),"photos",key),picture);
+  } finally {restored.close();}
+  await b("reports",{id:first});
+  await admin("admin/reports/"+first,{decision:"remove"},200,"PATCH");
+  const after=await b("state");
+  assert.equal(findMemories(after,"芒果冰").length,0);
+  assert.deepEqual(findMemories(after,"厦门").flatMap(r=>r.photos),[second]);
+  assert.equal(after.together.rows.find(r=>r.kind==="chapter").entry,"");
+  const completion=after.together.rows.find(r=>r.kind==="hundred").id;
+  await b("together/hundred",{index:10,checked:false,completion});
+  assert.equal(findMemories(await b("state"),"去看日出","little").length,0);
+});
+
+test("个人导出只收录自己的合拍与回忆册修改，替换月精选不转移旁注署名",async t=>{
+  const {a,b,store}=await platform(t);
+  const day=(await a("state")).prompt.day;
+  const [year,month]=day.split("-").map(Number);
+  const mine=(await a("dailies",{image:picture,challenge:day},201)).dailies[0].id;
+  const other=(await b("dailies",{image:picture,challenge:day},201)).dailies[0].id;
+  const note="山路尽头的落日",front={year,title:"海岛假期",style:"sea",cover:other,rev:0};
+  await a("together/edition",front);
+  await a("together/chapter",{year,month,entry:mine,note,rev:0});
+  await b("together/chapter",{year,month,entry:other,note,rev:1});
+  await b("together/edition",{...front,title:"落日之后",rev:1});
+  const pack=await a("privacy/export",{password});
+  assert.deepEqual(pack.duets.map(p=>p.id),[mine]);
+  const serialized=JSON.stringify(pack);
+  assert.ok(serialized.includes(note)&&!serialized.includes(other)&&!serialized.includes("落日之后"));
+  const second=await b("privacy/export",{password});
+  const text=JSON.stringify(second);
+  assert.ok(!text.includes(mine)&&!text.includes(note));
+  assert.ok(second.yearbookContributions.some(r=>r.entry===other));
+  assert.ok(second.yearbookContributions.some(r=>r.title==="落日之后"));
+  store.run("UPDATE together_log SET body=json_remove(body,'$.writers') WHERE kind='chapter'");
+  assert.ok(!JSON.stringify(await a("privacy/export",{password})).includes(note));
+  assert.equal((await a("state")).together.rows.find(r=>r.kind==="chapter").note,note);
+});

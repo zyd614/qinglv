@@ -20,6 +20,7 @@ const assets = new Map([
   ["/interior.js",["interior.js","text/javascript"]],
   ["/badge-rules.js",["badge-rules.js","text/javascript"]],
   ["/yearbook.js",["yearbook.js","text/javascript"]],
+  ["/recall.js",["recall.js","text/javascript"]],
   ["/badges.js",["badges.js","text/javascript"]],
   ["/cottage.css",["cottage.css","text/css"]],
   ["/collection.css",["collection.css","text/css"]],

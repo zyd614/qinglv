@@ -140,7 +140,7 @@ async function downloadPersonal(data) {
 Object.assign(extraActions,{
   presence:()=>change("appearance","PATCH",{visible:!state.user.appearance.visible}),
   restoreMine:id=>change("privacy/restore","POST",{id}),
-  personalZip:()=>verifyBox("导出我的数据","将在浏览器本地生成未加密的 ZIP，包含个人资料、头像、背景照片、反馈及当前空间中你发布的日常、照片、图文与语音留言、上传的音乐、表情回应、心愿和互动。未到期信件不包含正文。",downloadPersonal),
+  personalZip:()=>verifyBox("导出我的数据","浏览器会生成未加密的 ZIP，包含你的资料、头像、背景、反馈和当前空间里你发布的日常、照片、留言、语音、音乐、心愿与互动。合拍只导出你拍的部分。共同编辑的回忆册只包含能确认由你修改的内容。未到期信件不包含正文。",downloadPersonal),
   clearPersonal:()=>verifyBox("清理资料","将结束位置分享，清除头像、背景照片、邮箱、生日、心情与历史、小事里的个人想做标记和感想、自己创建的合拍关联、静音偏好、收藏、反馈和邀请码，同时退出榜单。保留账号、昵称和双人手记。这项操作不进入回收站。",
     async data=>{await change("privacy/clear","POST",data);toast("资料已清理。");},true),
   closeAccount:()=>{

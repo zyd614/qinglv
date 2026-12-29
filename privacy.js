@@ -28,7 +28,25 @@ function personalExport(store,user) {
       emoji:r.emoji,entry:mine(m)?m.id:null,messageCreatedAt:m.createdAt
     })));
     result.wishes=data.wishes.filter(mine);
-    const activities=togetherState(store,data).rows.filter(mine);
+    const shared=togetherState(store,data);
+    result.duets=shared.photos.filter(p=>mine(p)&&ownPhotos.has(p.id));
+    const ownEntries=new Set(result.album.map(r=>r.id));
+    const activities=shared.rows.filter(mine);
+    result.yearbookContributions=[];
+    for (const row of shared.rows) {
+      if (row.kind!=="chapter"&&row.kind!=="edition") continue;
+      const contribution={kind:row.kind,year:row.year,month:row.month};
+      const keys=row.kind==="chapter"?["note","entry"]:["title","cover","style"];
+      for (const key of keys) {
+        // Earlier shared revisions have no attribution. Do not guess who wrote them.
+        const writer=row.writers?row.writers[key]:row.rev===1?row.author:null;
+        if (writer!==user.id||key==="cover"&&!ownPhotos.has(row.cover)||key==="entry"&&!ownEntries.has(row.entry)) {
+          delete row[key];
+        } else contribution[key]=row[key];
+      }
+      if (!mine(row)&&keys.some(key=>contribution[key])) result.yearbookContributions.push(contribution);
+      delete row.writers;
+    }
     result.wishContributions=personalPlans(data.wishes,activities,user.id);
     const ownTrips=new Set(activities.filter(row=>row.kind==="trip").map(row=>row.id));
     const ownActivities=new Set(activities.map(row=>row.id));
@@ -38,6 +56,9 @@ function personalExport(store,user) {
         if (!/^little:\d{1,2}$/.test(row.target)&&!ownActivities.has(row.target.split(":")[1])) delete row.target;
       }
       if (row.kind==="expense"&&!ownTrips.has(row.tripId)) delete row.tripId;
+      if (["meetnote","couponmemo"].includes(row.kind)&&!ownActivities.has(row.ticket)) delete row.ticket;
+      if (["meet","littlenote","littledone","littlewant"].includes(row.kind)&&row.item&&
+          !/^\d{1,2}$/.test(row.item)&&!ownActivities.has(row.item)) delete row.item;
       // Do not package another person's reply or a link to their photograph.
       if (row.kind==="kiss") delete row.reply;
       if (row.kind==="giftreply") delete row.gift;

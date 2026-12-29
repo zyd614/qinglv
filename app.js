@@ -153,6 +153,7 @@ async function api(route, method = "GET", body = {}, reset = false) {
 
 function signOut() {
   resetAlbum();
+  resetRecall();
   if ($("gameScripts").dataset.ready) resetGames();
   clearPostOffice();
   leaveMusic();
@@ -229,6 +230,7 @@ function render(next) {
     resetCalendar();
     resetMoodPage();
     resetHundred();
+    resetRecall();
     resetDuet();
     resetMailCenter();
     resetCompanion();
