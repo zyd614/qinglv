@@ -6,6 +6,51 @@ function bytes(n) {
 }
 const recycledNames={goal:"存钱目标",deposit:"存入记录",expense:"账单",song:"歌曲",plan:"日程",trip:"足迹",
   event:"纪念日",wishes:"心愿",messages:"留言",dailies:"日常"};
+function sharedPortraits() {
+  const badges=sharedBadges(state);
+  const member=p=>{
+    const pin=rowsOf("pinbadge").find(r=>r.author===p.id);
+    const badge=badges.find(b=>b.earned&&b.key===pin?.badge);
+    return `<div class="portrait-person">${avatar(p)}
+      <b>${esc(p.name)}</b>
+      ${badge?`<button class="portrait-pin" data-do="viewBadge" data-value="${badge.key}">${medal(badge)}${badge.name}</button>`:
+        p.id===state.user.id?goPage("awards","挑枚徽章","link","award"):'<small>还没佩戴</small>'}</div>`;
+  };
+  return `<section class="portrait-spread">
+    <div class="portrait-view"><div class="hero-art"></div>
+      <p>相伴第 <strong>${daysTogether()}</strong> 天</p>
+      <time datetime="${state.space.since}">${memoryDate(state.space.since)} 起</time></div>
+    <div class="portrait-pair">${member(state.user)}${icon("heart")}${member(partner())}</div>
+  </section>`;
+}
+function profilePage() {
+  const me=state.user;
+  return `<section class="personal-page">
+    <header class="personal-heading"><h1>个人资料</h1>${action("profile","修改资料","pencil")}</header>
+    <div class="personal-layout">${sharedPortraits()}
+      <section class="personal-lines">
+        <div><span>账号</span><b>${esc(me.username)}</b></div>
+        <div><span>性别</span><b>${esc(me.gender)}</b></div>
+        <div><span>生日</span><b>${me.birthday?memoryDate(me.birthday):"尚未填写"}</b></div>
+        ${goPage("theme","空间装扮","link","palette")}${goPage("awards","相伴徽章","link","award")}
+        ${goPage("privacy","数据与隐私","link","shield-check")}
+      </section>
+    </div></section>`;
+}
+function pairingPage() {
+  const req=state.separation;
+  const status=!req?"已配对":req.ready?"双方已确认解绑":req.mine?"等待对方确认解绑":"对方申请了解绑";
+  return `<section class="personal-page">
+    <header class="personal-heading"><h1>配对管理</h1>${doBtn("since","修改相伴日期","pencil","link")}</header>
+    <div class="personal-layout">${sharedPortraits()}
+      <div class="personal-lines"><div><span>当前状态</span><b>${status}</b></div>
+        <section><h2>解除配对</h2>
+          <p>双方同意后有 24 小时冷静期，再由管理员处理。解绑后原空间封存，请先导出需要保留的记录。</p>
+          ${goPage("privacy","导出与隐私","link","download")}
+          ${serviceButton("separation",req?"查看解绑进度":"查看解绑流程","heart-handshake")}
+        </section></div>
+    </div></section>`;
+}
 function personalControls() {
   return `<div class="data-actions">
     ${doBtn("personalZip","导出我的数据","download","primary")}
@@ -22,13 +67,22 @@ function privacyPage() {
     ${goPage("album","打开相册","link","images")}`;
   const deleted=recycle.map(r=>lineItem(esc(r.label),`${recycledNames[r.kind]} · ${time(r.expires)} 前可恢复`,
     doBtn("restoreMine","恢复","rotate-ccw","soft",r.id))).join("");
-  return `<div class="duo-grid"><section class="stack">${panel("共享媒体容量",quota)}
+  return `<div class="duo-grid privacy-layout"><section class="stack">
+    <section class="personal-export"><div><h2>保留一份副本</h2>
+      <p>导出自己的记录与附件。ZIP 未加密，请妥善保管。解绑后将无法自行导出原空间记录。</p></div>
+      ${doBtn("personalZip","导出我的数据","download","primary")}</section>
+    ${panel("共享媒体容量",quota)}
     ${panel("位置分享",`<p class="sub">${state.distance.mine?"本次大致位置已提交，随时可结束分享。":"没有分享你的位置。"}</p>`+goPage("distance","管理位置分享","link","map-pinned"))}
     ${panel("在线状态",`<p class="sub">开启后，对方可以看到你正在使用相遇。打开信箱并看到新留言时，会发送已读回执。</p>`+
       doBtn("presence",state.user.appearance.visible?"隐藏我的在线状态":"显示我的在线状态",state.user.appearance.visible?"eye-off":"eye","outline"))}
-    ${panel("我的账号",personalControls())}</section>
-    ${panel("我的回收站",`<p class="sub">保留 7 天，只能恢复你创建的心愿和生活记录。被审核删除的日常与留言需联系站长处理。</p>`+
-      (deleted||blank("暂无可恢复的记录。","archive-restore")))}</div>`;
+    </section><section class="stack">${panel("我的回收站",`<p class="sub">保留 7 天，只能恢复你创建的心愿和生活记录。被审核删除的日常与留言需联系站长处理。</p>`+
+      (deleted||blank("暂无可恢复的记录。","archive-restore")))}
+    ${panel("解除配对",`<p class="sub">先查看申请进度和冷静期。解绑后，双方的原空间记录都会封存。</p>`+
+      goPage("pairing","配对管理","link","heart-handshake"))}
+    ${panel("清理与注销",`<p class="sub">清理个人资料会保留账号和双人手记。注销账号需先完成解绑。这两项操作都无法从回收站恢复。</p>
+      <div class="data-actions">${doBtn("clearPersonal","清理个人资料","eraser","outline")}
+        ${doBtn("closeAccount","注销账号","user-round-x","outline warn")}</div>`)}
+    </section></div>`;
 }
 extraPages.privacy=privacyPage;
 document.getElementById("unpairedPrivacy").onclick=()=>openEditor("我的数据与账号",personalControls());

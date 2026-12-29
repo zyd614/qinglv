@@ -14,14 +14,14 @@ function applyLook(user) {
   wall.hidden=!url;
 }
 function studioPreview(user) {
-  return `<div class="studio-scene" id="lookPreview" data-scene="${sceneFor(user)}" data-font="${user.appearance.font}" data-color="${user.theme}">
+  return `<div class="studio-scene" data-texture="${user.background}" data-scene="${sceneFor(user)}" data-font="${user.appearance.font}" data-color="${user.theme}">
     <div class="hero-art"></div><span>相遇</span><small>属于我们的每一天</small></div>`;
 }
-function openStudio() {
+function openStudio(initialDecor) {
   const u=state.user,look=u.appearance;
   openEditor("装扮我的空间",`${studioPreview(u)}
     ${radio("theme",colors,u.theme,"主题色")}
-    ${radio("decor",scenes,look.decor,"首页插画")}
+    ${radio("decor",scenes,initialDecor||look.decor,"首页插画")}
     ${radio("font",typefaces,look.font,"界面字体")}
     ${radio("background",textures,u.background,"背景纹理")}
     <div class="wall-row">${upload}<img id="wallThumb" alt="我的背景预览" hidden>
@@ -34,7 +34,7 @@ function openStudio() {
       toast("已换上新装扮。");
     });
   $("modal").dataset.kind="studio";
-  const form=$("editor"),preview=$("lookPreview"),file=$("upload");
+  const form=$("editor"),preview=form.querySelector(".studio-scene"),file=$("upload");
   let removed=false;
   const update=()=>{
     preview.dataset.scene=sceneFor(u,form.elements.decor.value);
@@ -53,18 +53,19 @@ function openStudio() {
   $("removeWall").onclick=()=>{removed=true;file.value="";file.onchange();};
   for (const option of form.querySelectorAll("[type=radio]")) option.onchange=update;
   update();
+  $("modal").scrollTop=0;
 }
 function stylePage() {
   const me=state.user,look=me.appearance;
   return `<div class="duo-grid">${panel("我的装扮",studioPreview(me)+
     `<div class="look-labels">${[colors[me.theme],scenes[sceneFor(me)],typefaces[look.font]+"字体",look.image?"背景照片":textures[me.background]].map(name=>`<span>${name}</span>`).join("")}</div>`+
     doBtn("theme","编辑装扮","palette","primary"))}
-    ${panel("插画集",`<p class="sub">选一幅喜欢的风景放在首页，另一半可以保留自己的风格。</p>
+    ${panel("插画集",`<p class="sub">点开预览，保存后只会改变你的首页。</p>
       <div class="gallery-covers">${Object.keys(scenes).slice(1,4).map(key=>`<button type="button" data-do="scene" data-value="${key}" data-scene="${key}" aria-pressed="${sceneFor(me)===key}">
       <span class="hero-art"></span><b>${scenes[key]}</b>${icon(sceneFor(me)===key?"circle-check":"circle")}</button>`).join("")}</div>`)}</div>`;
 }
 extraPages.theme=stylePage;
-extraActions.scene=decor=>change("appearance","PATCH",{decor});
+extraActions.scene=decor=>openStudio(decor);
 function homeShortcuts() {
   const keys=state.user.appearance.shortcuts;
   return keys?.length===4&&keys.every(key=>pageInfo[key]?.[2])?keys:togetherCatalog.homeShortcuts;
