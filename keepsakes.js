@@ -23,37 +23,6 @@ function milestonesPage() {
         ${reached?doBtn("print","保存纪念页","download","soft"):doBtn("letterDay","写给那天的我们","mail","soft",day)}</div>
     </div></div>`;
 }
-function summaryPage() {
-  const yearMode=tab==="year";
-  const period=yearMode?String(viewOptions.year||todayKey().slice(0,4)):viewMonth();
-  const inPeriod=ms=>ms&&stampDay(ms).startsWith(period);
-  const logs=state.dailies.filter(r=>inPeriod(r.createdAt));
-  const notes=state.messages.filter(r=>inPeriod(r.createdAt));
-  const pics=logs.filter(r=>r.image);
-  const trips=rowsOf("trip").filter(r=>r.day.startsWith(period));
-  const wishes=state.wishes.filter(w=>w.completed&&inPeriod(w.finished));
-  const stats=[
-    [logs.length,"篇日常"],[pics.length,"张照片"],[notes.length,"封信与回答"],[wishes.length,"个心愿实现"],
-    [rowsOf("kiss").filter(r=>inPeriod(r.created)).length,"次想念"],[new Set(trips.map(r=>r.title)).size,"座城市"]
-  ];
-  const countBy=Object.groupBy([...logs,...notes],r=>stampDay(r.createdAt));
-  const peak=Object.entries(countBy).sort((a,b)=>b[1].length-a[1].length)[0];
-  const controls=yearMode?`<div class="quick">${doBtn("yearJump","上一年","chevron-left","icon",-1)}
-    <b>${period} 年</b>${doBtn("yearJump","下一年","chevron-right","icon",1)}</div>`:monthJump();
-  return `<div class="stack"><div class="paper-head no-print">${controls}${doBtn("print","保存报告","download","primary")}</div>
-    <div class="stack" id="printView"><header class="paper recap-cover"><p>${nameOf(state.user.id)}　♡　${nameOf(partner().id)}</p>
-    <h1>${period.replace("-"," · ")}　${yearMode?"年度报告":"恋爱月报"}</h1>
-    <p>${peak?`有 ${Object.keys(countBy).length} 天留下了文字或照片。${dayLabel(peak[0])} 最热闹，写了 ${peak[1].length} 条。`:"这个时段还没有手记或留言。"}</p>
-    <div class="report-stats">${stats.map(([n,title])=>`<div><b>${n}</b>${title}</div>`).join("")}</div></header>
-    ${pics.length?`<div class="recap-photos">${pics.slice(0,6).map(r=>imageButton(r,"tile")).join("")}</div>`:""}
-    <div class="duo-grid">${panel("我们写下的",Object.values(state.profiles).map(p=>lineItem(nameOf(p.id),
-      `${logs.filter(r=>r.author===p.id).length} 篇日常 · ${notes.filter(r=>r.author===p.id).length} 封信与回答`,"",avatar(p))).join(""))}
-      ${panel("值得记住的瞬间",wishes.slice(0,3).map(r=>lineItem(esc(r.content),"实现于 "+stampDay(r.finished))).join("")+
-      trips.slice(0,3).map(r=>lineItem(esc(r.title),r.day)).join("") || blank("这一页，留给下一个实现的心愿。","sparkles"))}</div>
-    ${logs.length?panel("第一篇和最近一篇",[...new Set([logs.at(-1),logs[0]])].map(r=>lineItem(esc(r.content||"留了一张照片"),byline(r))).join("")):""}
-    </div>${yearMode?goPage("yearbook","翻开年度回忆册","soft","book-heart"):""}
-    ${goPage(yearMode?"review":"year",yearMode?"查看月报":"查看年报","link","arrow-up-right")}</div>`;
-}
 function bookPage() {
   return `<div class="stack"><div class="paper-head no-print"><p class="sub">共 ${state.dailies.length} 篇 · 打印时选择「另存为 PDF」可保留图文。</p>
     ${doBtn("print","导出纪念册","download","primary")}</div><div id="printView" class="stack">
@@ -73,7 +42,7 @@ async function printPages() {
   } finally {view.classList.remove("printing");}
 }
 
-Object.assign(extraPages,{year:summaryPage,review:summaryPage,
+Object.assign(extraPages,{
   book:bookPage,milestone:milestonesPage,memories:()=>`<div class="stack">${panel(dayLabel(todayKey())+" · 往年今日",
   pastToday().map(r=>`<h3>${stampDay(r.createdAt).slice(0,4)} 年</h3>`+postCard(r)).join("")||
   blank("往年这一天还没有日常，今天的记录会在未来重逢。","history"),action("post","写日常","plus"))}</div>`});

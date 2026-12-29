@@ -254,6 +254,7 @@ Object.assign(extraActions,{
 function visiblePhotos() {
   if (tab==="messages") return state.messages.filter(m=>m.image).reverse();
   if (tab==="trips") return travelViewerPhotos();
+  if (tab==="review"||tab==="year") return photos().filter(p=>stampDay(p.createdAt).startsWith(reportPeriod()));
   return tab==="album"?albumItems(albumRoute().book):photos();
 }
 function setPhotoThread(open) {

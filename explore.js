@@ -190,7 +190,8 @@ function reminderTarget(item,content,style) {
 function reminderLink(item) {
   return reminderTarget(item,icon(pageInfo[item.key][1])+esc(item.label),"link");
 }
-const lazyScreens={trips:"mapScripts",memory:"gameScripts",sketch:"gameScripts",gomoku:"gameScripts"};
+const lazyScreens={trips:"mapScripts",memory:"gameScripts",sketch:"gameScripts",gomoku:"gameScripts",
+  review:"reportScripts",year:"reportScripts"};
 function loadScreen(target,group) {
   const active=()=>tab===target&&state?.space&&$("chapterLoading");
   loadGroup(group).then(()=>{
@@ -209,7 +210,7 @@ function renderSection(updates,agenda) {
   if (!parent) return directory(tab,agenda);
   const crumb=`<div class="crumb">${recallView.source===tab?doBtn("backToRecall","返回搜索结果","arrow-left","link"):goPage(parent,pageInfo[parent][0],"link","arrow-left")}</div>`;
   if (tab==="recall") return crumb+recallPage();
-  if (group==="gameScripts"||tab==="songs") return crumb+extraPages[tab]();
+  if (group==="gameScripts"||group==="reportScripts"||tab==="songs") return crumb+extraPages[tab]();
   if (tab==="album") return (albumRoute().book?"":crumb)+albumPage();
   if (tab==="trips") return crumb+tripPage();
   if (["calendar","events","milestone","distance","profile","pairing","coupons","redemptions","install","ledger","goals","companion","room","yearbook","awards","moods","hundred","photo"].includes(tab)) return crumb+extraPages[tab]();
@@ -230,6 +231,7 @@ setInterval(()=>{
 
 function afterSection(count) {
   if (tab==="recall") mountRecall();
+  if ($("reportPeriod")) mountReport();
   if (tab==="gifts") $("giftYear").onchange=e=>selectGiftYear(e.target.value);
   mountCompanion();
   if (tab==="room") mountCottage();

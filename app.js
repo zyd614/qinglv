@@ -231,6 +231,10 @@ function render(next) {
     resetMoodPage();
     resetHundred();
     resetRecall();
+    delete viewOptions.review;
+    delete viewOptions.year;
+    delete viewOptions.reportDay;
+    delete viewOptions.reportCover;
     resetDuet();
     resetMailCenter();
     resetCompanion();

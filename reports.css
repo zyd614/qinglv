@@ -1,0 +1,121 @@
+.issue {max-width:1080px;margin:auto;}
+.issue-tools>div,.issue-tools>div>div,.issue-period label,.issue-entry,.issue-person,.issue-bottom {display:flex;align-items:center;gap:10px;}
+.issue-tools>div {justify-content:space-between;}
+.issue-tools>div+div {margin:9px 0 12px;}
+#signed .issue-tools .primary {min-height:42px;padding:8px 14px;font-size:14px;}
+#signed .issue-period {margin-left:-10px;gap:0;}
+.issue-period label {margin:0;position:relative;font-size:16px;color:var(--ink);gap:3px;}
+.issue-period label svg {width:14px;}
+.issue-period label:focus-within {outline:2px solid var(--accent);outline-offset:4px;}
+.issue-period select {position:absolute;inset:0;opacity:0;padding:0;cursor:pointer;}
+#signed .issue-period .icon {width:38px;height:42px;}
+#signed .issue-tools .link {font-size:14px;}
+.issue-spread {display:grid;grid-template-columns:1fr 1fr;gap:5%;}
+.issue h2 {font-weight:600;font-size:21px;}
+.issue-hero {position:relative;isolation:isolate;overflow:hidden;aspect-ratio:1.55;border-radius:14px;color:white;background:#345367;}
+.issue-hero>img,.issue-picture,.issue-picture img,.issue-hero figcaption {display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+.issue-hero figcaption {pointer-events:none;padding:6%;display:flex;flex-direction:column;justify-content:flex-end;background:linear-gradient(40deg,#161b29c4,#13233318 67%,transparent);text-shadow:0 1px 6px #18233370;}
+.issue-hero figcaption span {font-size:14px;letter-spacing:.12em;}
+.issue-hero strong {font:italic clamp(60px,7vw,86px)/1.16 Georgia,serif;letter-spacing:-.04em;font-variant-numeric:lining-nums;}
+.issue-hero strong small {font:500 20px var(--title);margin-left:7px;color:inherit;}
+.issue-hero figcaption p {font-size:15px;letter-spacing:.04em;}
+#signed .issue-hero .link {position:absolute;top:12px;right:12px;background:#13273896;border:1px solid #ffffff52;color:white;border-radius:24px;min-height:36px;padding:0 12px;font-size:13px;gap:6px;}
+.issue-hero .link svg {width:15px;}
+.issue-picture:focus-visible {outline:4px solid white;outline-offset:-6px;}
+.issue-summary {margin:22px 0 16px;}
+.issue-summary p,.issue-blank p {color:var(--muted);margin-top:5px;}
+.issue-stats {margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+.issue-stats>div {display:flex;flex-direction:column-reverse;border-top:1px solid var(--line);padding:7px 0;}
+.issue-stats dd {margin:0;font:400 32px Georgia,serif;color:var(--accent);}
+.issue-stats dt {font-size:13px;color:var(--copy);}
+.issue-calendar {min-width:0;}
+.issue-calendar h2 {margin:0 0 18px;}
+.issue-months,.issue-days {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;text-align:center;align-items:center;}
+.issue-months {grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
+.issue-calendar button {position:relative;isolation:isolate;border-radius:9px;overflow:hidden;color:var(--muted);font-weight:600;}
+.issue-calendar img,.issue-calendar .illustrated::after {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;}
+.issue .illustrated {color:white;text-shadow:0 1px 4px #101b27aa;}
+.issue-calendar .illustrated::after {content:"";background:linear-gradient(0deg,#0b2039aa,#0b203900);z-index:-1;}
+.issue-calendar .written {color:var(--accent);background:var(--tint);}
+.issue-days :is(button,span,i) {font-size:15px;}
+.issue-days>span {display:grid;place-items:center;color:var(--muted);aspect-ratio:1;}
+.issue-days>span:nth-child(-n+7) {aspect-ratio:auto;font-size:13px;margin-bottom:4px;}
+.issue-days button {aspect-ratio:1;}
+.issue-days button[aria-pressed=true] {outline:2px solid var(--accent);outline-offset:1px;}
+.issue-days .illustrated::after {background:#10263861;}
+.issue-day-copy {min-width:0;}
+.issue-day-copy b {font-weight:600;font-size:16px;}
+.issue-day-copy p {font-size:13px;color:var(--muted);}
+.issue-day-copy q {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:7px;overflow-wrap:anywhere;line-height:1.5;}
+.issue-entry {justify-content:space-between;margin:20px 0 0;border-block:1px solid var(--line);padding:15px 0;scroll-margin-bottom:100px;}
+#signed .issue-entry .link {flex:none;font-size:13px;gap:4px;}
+.issue-months button {flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:0;padding:10%;aspect-ratio:1.17;background-color:var(--wash);}
+.issue-months b {font:500 25px Georgia,serif;}
+.issue-months small,.issue-months span {font:400 13px var(--sans);color:inherit;}
+.issue-months button:not(.written,.illustrated) {background:transparent;border:1px solid var(--line);justify-content:center;align-items:center;}
+.issue-months .written {background-color:var(--tint);}
+.issue-months button:hover,.issue-days button:hover {outline:2px solid var(--accent);outline-offset:1px;}
+.issue-blank {align-self:center;}
+.issue-blank .no-print {margin-top:15px;}
+.issue-after {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr));gap:28px;margin:26px 0;border-top:1px solid var(--line);padding-top:24px;}
+.issue-after h2 {margin-bottom:16px;}
+.issue-person+.issue-person {margin-top:16px;}
+.issue-person .avatar {flex:none;width:44px;height:44px;}
+.issue-person>span:last-child {min-width:0;}
+.issue-person b,.issue-event b {font-weight:550;overflow-wrap:anywhere;}
+.issue-after small {display:block;font-size:13px;color:var(--muted);}
+.issue-event {display:grid;grid-template-columns:60px 36px minmax(0,1fr);gap:7px;margin-bottom:10px;}
+.issue-event time,.issue-event span {font-size:13px;line-height:1.94;color:var(--muted);}
+.issue-event span {color:var(--accent);}
+.issue blockquote {margin:0 0 16px;overflow-wrap:anywhere;}
+.issue blockquote p {white-space:pre-wrap;line-height:1.8;}
+.issue blockquote small {margin-top:6px;}
+.issue-bottom {border-top:1px solid var(--line);padding:14px 0;gap:6px 21px;flex-wrap:wrap;font-size:14px;letter-spacing:0;margin-top:20px;}
+#signed .issue-bottom .link {font-size:14px;}
+#reportPreview {display:block;max-height:46svh;max-width:100%;aspect-ratio:3/4;box-shadow:0 3px 14px #15243920;margin:0 auto 16px;}
+.poster-options label {display:flex;gap:10px;align-items:center;margin:0;min-height:40px;cursor:pointer;}
+#modal .poster-options input[type=checkbox] {width:19px;height:19px;margin:0;accent-color:var(--accent);}
+.poster-options p {margin:8px 0 0;}
+@media(prefers-reduced-motion:no-preference) and (hover:hover) {
+  .issue-calendar button img,.issue-picture img {transition:transform .4s ease;}
+  .issue-calendar button:hover img,.issue-picture:hover img {transform:scale(1.045);}
+}
+@media screen and (max-width:760px) {
+  .issue-spread {display:flex;gap:18px;flex-direction:column;}
+  .issue-spread>section:first-child {display:contents;}
+  .issue-hero {order:0;}
+  .issue-hero strong {font-size:clamp(54px,16vw,80px);}
+  .issue-hero figcaption {background:linear-gradient(35deg,#161b29c4,#13233324 75%,transparent);}
+  .issue-calendar {order:1;}
+  .issue-calendar h2 {margin-bottom:10px;font-size:19px;}
+  .issue-summary {order:2;margin:6px 0 0;}
+  .issue-stats {order:3;gap:8px 12px;}
+  .issue-entry {margin-top:14px;}
+  .issue-days {gap:5px;grid-auto-rows:minmax(0,auto);}
+  .issue-days>button,.issue-days>span:nth-child(n+8) {aspect-ratio:1.18;min-height:35px;}
+  .issue-months {gap:8px;}
+  .issue-after {gap:21px;}
+  .issue-blank {width:100%;padding:12px 0;}
+  .issue-tools>div+div {margin:6px 0 8px;}
+}
+@media screen and (max-width:365px) {
+  #signed .issue-tools h1 {font-size:23px;}
+  #signed .issue-tools .primary {padding:7px 10px;font-size:13px;}
+  #signed .issue-tools .link {font-size:13px;gap:4px;}
+  .issue-period label {font-size:14px;}
+  #signed .issue-period .icon {width:31px;}
+  .issue-hero figcaption p {font-size:13px;}
+  .issue-days :is(button,span,i) {font-size:13px;}
+  .issue-months button {aspect-ratio:1.05;}
+}
+@media print {
+  #printView.issue-content {print-color-adjust:exact;}
+  .issue-spread,.issue-after {break-inside:avoid;}
+  .issue-hero {border-radius:0;}
+  .issue-after {grid-template-columns:1fr 1fr;}
+  .issue-after>section {break-inside:avoid;}
+  .issue-days button[aria-pressed=true] {outline:0;}
+  .issue-months {gap:5px;}
+  .issue-months button {aspect-ratio:1.35;padding:6%;}
+  .issue-hero strong {font-size:56px;}
+}

@@ -31,7 +31,7 @@ test("公开登录只加载首屏资源，地图、游戏、导出和管理员�
   assert.ok(scripts.includes("/app.js"));
   assert.ok(scripts.length<=8);
   assert.equal(first.match(/rel="stylesheet"/g).length,3);
-  for (const [id,file] of Object.entries({mapScripts:"travel",gameScripts:"arcade",adminScripts:"admin",exportScripts:"fflate"})) {
+  for (const [id,file] of Object.entries({mapScripts:"travel",gameScripts:"arcade",reportScripts:"reports",adminScripts:"admin",exportScripts:"fflate"})) {
     const content=html.split('<template id="'+id+'">')[1].split("</template>")[0];
     assert.ok(content.includes('/'+file+'.js'));
     assert.ok(!scripts.includes('/'+file+'.js'));
@@ -145,4 +145,55 @@ test("五子棋只标出穿过最后一手的胜线，横竖或两个斜向均�
   const board=Array(225).fill(0);
   board.fill(1,12,17);
   assert.equal(context.winningStones({board,last:14,winner:"player"}).length,0);
+});
+
+function reportContext() {
+  const context=journalContext([]);
+  context.document={addEventListener(){}};
+  vm.runInContext(readFileSync(join(__dirname,"journal.js"),"utf8"),context);
+  vm.runInContext(readFileSync(join(__dirname,"reports.js"),"utf8"),context);
+  return context;
+}
+
+test("画报按北京时间跨月统计，同一日常的照片不重复计数，留言只计数",()=>{
+  const ctx=reportContext();
+  const midnight=Date.parse("2024-02-29T16:00:00Z");
+  const before={id:"before",image:"/a",author:"a",createdAt:midnight-1};
+  const after={id:"after",image:"/b",author:"b",createdAt:midnight};
+  const data={profiles:{a:{},b:{}},dailies:[after,before],wishes:[],
+    messages:[{author:"a",createdAt:midnight-1,content:"不在画报中展示",image:"/mail"}],
+    together:{rows:[{kind:"meet",status:"declined",slot:{day:"2024-02-27"}},
+      {kind:"meet",status:"done",slot:{day:"2024-02-28"}},{kind:"gift",title:"礼物正文"}]}};
+  const feb=ctx.collectReport(data,"2024-02");
+  assert.deepEqual(Array.from(feb.dates),["2024-02-28","2024-02-29"]);
+  assert.equal(feb.peak.count,2);
+  assert.equal(feb.people.get("a").notes,1);
+  assert.equal(feb.stats[1][0],1);
+  assert.equal(feb.featured.id,"before");
+  assert.doesNotMatch(JSON.stringify(feb),/不在画报中展示|礼物正文|\/mail/);
+  assert.match(ctx.monthlyIndex(feb),/2024-02-29/);
+  assert.equal(ctx.collectReport(data,"2024-03").featured.id,"after");
+  const year=ctx.collectReport(data,"2024");
+  assert.equal(year.months[1].count,2);
+  assert.equal(year.months[2].count,1);
+  assert.equal(year.months[3].count,0);
+});
+
+test("月报沿用月精选，年报沿用封面，下架照片后回退到可见图片，空年份能找回有记录的年份",()=>{
+  const ctx=reportContext();
+  const photo=id=>({id,image:"/"+id,author:"a",createdAt:Date.parse("2025-05-10T03:00Z")});
+  const data={profiles:{a:{},b:{}},dailies:[photo("new"),photo("pick"),photo("cover")],messages:[],
+    wishes:[{completed:false,finished:Date.now()}],together:{rows:[
+      {kind:"chapter",year:2025,month:5,entry:"pick"},{kind:"edition",year:2025,cover:"cover"},
+      {kind:"trip",day:"2025-05-10",title:"厦门"},{kind:"trip",day:"2025-05-12",title:"厦门"}]}};
+  assert.equal(ctx.collectReport(data,"2025-05").featured.id,"pick");
+  const annual=ctx.collectReport(data,"2025");
+  assert.equal(annual.featured.id,"cover");
+  assert.equal(annual.stats[5][0],1);
+  data.dailies.splice(1);
+  assert.equal(ctx.collectReport(data,"2025").featured.id,"new");
+  assert.equal(ctx.collectReport(data,"2025-05").featured.id,"new");
+  const empty=ctx.collectReport(data,"2026");
+  assert.equal(empty.days.size,0);
+  assert.deepEqual(Array.from(empty.periods),["2025"]);
 });
