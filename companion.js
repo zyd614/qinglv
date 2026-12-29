@@ -103,7 +103,7 @@ function companionRemaining(ms) {
 function companionStage() {
   const other=partner(),signal=companionSignal(other.id),row=companionSession(),phase=companionPhase(row);
   const mine=row&&isMe(row),star=doBtn("sendStar","送颗星星","star","sky-btn");
-  let title="一起待一会儿",sub="选一段时间，邀请对方一起读书、工作或聊天。";
+  let title="一起待一会儿",sub="约个时间，一起读书、工作或聊天。";
   let actions=doBtn("inviteFocus","邀请陪伴","coffee","sky-main")+star;
   if (phase==="waiting") {
     title=mine?"等待对方加入":"收到陪伴邀请";
@@ -139,7 +139,7 @@ function companionDays(stats,selected) {
     <label class="pair-picker">${selected.slice(0,4)} 年 ${+selected.slice(5,7)} 月 ${+selected.slice(8)} 日 ${icon("chevron-down")}
       <input id="pairDayPicker" type="date" aria-label="查看指定日期" min="1900-01-01" max="${todayKey()}" value="${selected}"></label>
     <button type="button" data-do="pairWeek" data-value="-1" class="icon" aria-label="后七天" ${!week?"disabled":""}>${icon("chevron-right")}</button>
-    ${selected!==todayKey()?doBtn("pairDate","今天","","link",todayKey()):""}</div>
+    </div>
     <div class="pair-week">${Array.from({length:7},(_,i)=>{
       const day=addDays(first,i),count=stats.counts.get(day)?.size||0;
       const night=nights.some(r=>r.day===day);
@@ -151,9 +151,12 @@ function companionDays(stats,selected) {
 }
 function companionDaily(stats,selected) {
   const me=companionEntry("checkin",state.user.id,selected),today=selected===todayKey();
-  return `<section class="pair-daily"><header><h2>双人打卡</h2>${today?doBtn("pairCheck",me?"改留言":"今天打卡",me?"pencil":"check",me?"link":"primary"):""}</header>
-    <div class="pair-totals"><p class="pair-summary">连续一起打卡 <b>${stats.streak}</b> 天　累计 <b>${stats.total}</b> 天</p>
-      ${doBtn("seeNight","看晚安","moon","link")}</div>
+  const checked=companionNames().filter(p=>companionEntry("checkin",p.id,selected)).length;
+  const night=companionEntry("goodnight",state.user.id),received=companionEntry("goodnight",partner().id);
+  const write=today&&!night;
+  return `<section class="pair-daily"><header><h2>双人打卡</h2>${today?doBtn("pairCheck",me?"改留言":"今天打卡",me?"pencil":"check",me?"link":"primary"):doBtn("pairDate","回到今天","calendar-days","link",todayKey())}</header>
+    <div class="pair-totals"><p class="pair-summary"><span>${["还没打卡","一人已打卡","两人已打卡"][checked]}</span> · 连续 <b>${stats.streak}</b> 天 · 累计 <b>${stats.total}</b> 天</p>
+      ${doBtn(write?"pairNight":"seeNight",write?received?"回晚安":"写晚安":"看晚安","moon","link")}</div>
     ${companionDays(stats,selected)}
     <div class="pair-log">${companionNames().map(p=>{
       const entry=companionEntry("checkin",p.id,selected);

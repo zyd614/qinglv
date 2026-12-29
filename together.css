@@ -177,3 +177,14 @@
   .parcel-list>button {gap:7px;padding:12px 4px;}
   .post-checks label {font-size:13px;gap:6px;}
 }
+
+.distance-layout .share-people b {max-width:100%;overflow-wrap:anywhere;}
+@media(max-width:720px) {
+  .distance-layout .globecard {padding:16px 12px;}
+  .distance-layout #world {max-width:415px;margin:4px auto 7px;}
+  .distance-layout .globe-legend {margin-bottom:5px;gap:6px 16px;}
+  .distance-layout .share-people {align-items:flex-start;order:2;gap:10px;background:transparent;padding:10px 0 0;border-top:1px solid var(--line);border-radius:0;}
+  .distance-layout .share-people .avatar {width:35px;height:35px;font-size:16px;}
+  .distance-layout .share-people b {font-size:13px;}
+}
+.distance-layout .globe-title h1 {color:#516a82;font:500 15px/1.6 var(--title);letter-spacing:.08em;}

@@ -77,7 +77,7 @@ function moodCalendar(day,entries,replies) {
   }).join("");
   return `<section class="mood-sheet"><div id="moodGrid" class="mood-grid">${Array.from("一二三四五六日",d=>`<b>${d}</b>`).join("")}
     ${"<i></i>".repeat((new Date(first).getUTCDay()+6)%7)}${cells}</div>
-    <div class="mood-key">${people.map((p,i)=>`<span>${avatar(p)}${esc(p.name)} · ${i?"右":"左"}</span>`).join("")}
+    <div class="mood-key">${people.map((p,i)=>`<span>${avatar(p)}<b title="${esc(p.name)}">${esc(p.name)}</b>${i?"右":"左"}</span>`).join("")}
     ${entries.some(r=>isMe(r)&&replies.get(r.id)?.seen===false)?'<span><i class="mood-mail"></i>新回应</span>':""}</div></section>`;
 }
 function moodConversation(p,record,reply,day) {
@@ -142,8 +142,10 @@ function moodPage() {
   const day=moodSelection(),month=day.slice(0,7);
   const entries=moodEntries().filter(r=>r.day.startsWith(month)),replies=moodReplies();
   const review=moodView.review;
+  const writing=review?todayKey():day;
+  const writeLabel=writing===todayKey()?moodOn(writing)?"编辑今天":"记录今天":(moodOn(writing)?"编辑 ":"补记 ")+(+writing.slice(5,7))+"/"+(+writing.slice(8));
   return `<div class="mood-page"><header class="pair-heading"><h1>心情日历</h1>
-    <div>${doBtn("writeMood",moodOn(todayKey())?"编辑今天":"记录今天","pen-line","primary",todayKey())}</div></header>
+    <div>${doBtn("writeMood",writeLabel,"pen-line","primary",writing)}</div></header>
     <div class="mood-nav"><div class="mood-month"><button data-do="pickMoodMonth" title="选择月份"><b>${month.slice(0,4)} 年 ${Number(month.slice(5))} 月</b>${icon("chevron-down")}</button>
       ${doBtn("moodMonth","上个月","chevron-left","icon",-1)}
       ${month===todayKey().slice(0,7)?`<button class="icon" disabled aria-label="下个月">${icon("chevron-right")}</button>`:doBtn("moodMonth","下个月","chevron-right","icon",1)}

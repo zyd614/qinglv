@@ -32,7 +32,7 @@ function ledgerPath({month,view,trip,category,pending}) {
 function showLedger(fields,focusList=false) {
   const next={...ledgerRoute(),category:"",pending:false,...fields};
   const path=ledgerPath(next);
-  if (location.pathname+location.search!==path) history.pushState(null,"",path);
+  if (location.pathname+location.search!==path) pushPlanRoute(path);
   renderBook();
   const target=focusList?$("billList"):$("ledgerSpread");
   if (motionEnabled()) enterPage([target],6);
@@ -73,12 +73,12 @@ function billSketch() {
     </g></svg>`;
 }
 function billHero(label,amount,sub="") {
-  return `<div class="bill-print">${billSketch()}<div><b>${label}</b><strong>${yuan(amount)}</strong>${sub?`<p>${sub}</p>`:""}</div></div>`;
+  return `<div class="bill-print${amount>=100000000?" bill-large":""}">${billSketch()}<div><b>${label}</b><strong>${yuan(amount)}</strong>${sub?`<p>${sub}</p>`:""}</div></div>`;
 }
 function billLimit(label,value,limit) {
   const left=limit-value;
   return `<div class="bill-limit${limit&&left<0?" over":""}"><div><span>${label}</span><b>${limit?yuan(limit):"未设置"}</b></div>
-    ${progress(value,limit||0)}<p>${limit?(left<0?"已超出 ":"还可用 ")+yuan(Math.abs(left)):"已支出 "+yuan(value)}</p></div>`;
+    ${progress(value,limit||0)}<p>${limit?(left<0?"已超出":"还可用"):"已支出"} <span>${yuan(limit?Math.abs(left):value)}</span></p></div>`;
 }
 function billOverview(entries,month) {
   const b=ledgerBudget(month),total=totalAmount(entries),trip=totalAmount(entries.filter(isTripExpense));
@@ -88,12 +88,14 @@ function billOverview(entries,month) {
     ${doBtn("budget",b?"调整预算":"设置预算","sliders-horizontal","link")}</footer></section>`;
 }
 function billContributions(entries,saving=false) {
-  return `<div class="bill-pair">${[state.user,partner()].map((p,i)=>{
-    const paid=totalAmount(entries.filter(r=>(saving?isMe(r):paidByMe(r))===!i));
-    const share=entries.reduce((sum,r)=>sum+(paidByMe(r)===!i?r.amount-(r.otherShare||0):r.otherShare||0),0);
-    return `<div><span>${nameOf(p.id)} · ${saving?"存入":"实付"}</span><strong>${yuan(paid)}</strong>
-      ${saving?"":`<p>承担 ${yuan(share)}</p>`}</div>`;
-  }).join("")}</div>`;
+  return `<table class="bill-pair"><thead><tr><th scope="col">${saving?"存入人":"成员"}</th>
+    <th scope="col">${saving?"累计存入":"实付"}</th>${saving?"":'<th scope="col">承担</th>'}</tr></thead>
+    <tbody>${[state.user,partner()].map((p,i)=>{
+      const paid=totalAmount(entries.filter(r=>(saving?isMe(r):paidByMe(r))===!i));
+      const share=entries.reduce((sum,r)=>sum+(paidByMe(r)===!i?r.amount-(r.otherShare||0):r.otherShare||0),0);
+      return `<tr><th scope="row"><span title="${nameOf(p.id)}">${nameOf(p.id)}</span></th>
+        <td>${yuan(paid)}</td>${saving?"":`<td>${yuan(share)}</td>`}</tr>`;
+    }).join("")}</tbody></table>`;
 }
 function billBalance(entries,travel=false) {
   const pending=entries.filter(r=>r.otherShare&&!r.settled);
@@ -145,9 +147,9 @@ function billRow(r,trips) {
   const trip=r.tripId?trips.get(r.tripId):null;
   const mode=r.split==="equal"?"平分":r.split==="custom"?"自定分摊":"独自承担";
   const breakdown=r.otherShare?`${nameOf(payer.id)} 承担 ${yuan(r.amount-r.otherShare)}，${nameOf(other.id)} 承担 ${yuan(r.otherShare)}`:"";
-  return `<details class="bill-item"><summary><span class="bill-symbol bill-color-${index}">${icon(billIcons[index])}</span>
-    <div><b>${esc(r.title)}</b><p>${r.category} · ${nameOf(payer.id)} ${r.payer?"付款":"记账"}${trip?" · "+esc(trip.title):""}</p></div>
-    <div><strong>${yuan(r.amount)}</strong><p>${r.otherShare?(r.settled?"已结清":"待结算 "+yuan(r.otherShare)):""}</p></div>${icon("chevron-down")}</summary>
+  return `<details class="bill-item" data-record="${r.id}"><summary><span class="bill-symbol bill-color-${index}">${icon(billIcons[index])}</span>
+    <div><b>${esc(r.title)}</b><p>${r.category} · ${r.payer?"付款人":"记账人"} ${nameOf(payer.id)}${trip?" · "+esc(trip.title):""}</p></div>
+    <div><strong>${yuan(r.amount)}</strong><p>${r.otherShare?(r.settled?"已结清":`待结算 <span>${yuan(r.otherShare)}</span>`):""}</p></div>${icon("chevron-down")}</summary>
     <div class="bill-detail"><p>${nameOf(r.author)} 记账 · ${r.payer?mode:"旧账按记录人付款统计，未分摊"}</p>
     ${breakdown?`<p>${breakdown}</p>`:""}${r.note?`<p>${esc(r.note)}</p>`:""}
     ${r.tripId&&!trip?"<p>关联的足迹已移除，旅行开销仍保留。</p>":""}
@@ -187,18 +189,20 @@ function goalSheet(g,items) {
   return `<article class="saving-sheet"><header><h2>${esc(g.title)}</h2><div>${billControls(g,"goal")}</div></header>
     <p>${deadline}</p><div class="saving-amount"><strong>${yuan(amount)}</strong><span>${percent}%</span></div>
     ${progress(amount,g.amount)}<p>目标 ${yuan(g.amount)} · ${left<=0?"已达成"+(left<0?"，多存了 "+yuan(-left):""):"还差 "+yuan(left)}</p>
+    ${doBtn("deposit","记录存入","plus","soft",g.id)}
     ${billContributions(items,true)}
     ${state.wishes.filter(w=>w.plan.goal===g.id).map(w=>doBtn("viewWish",w.content,"signpost","link goal-wish",w.id)).join("")}
-    <div class="saving-actions">${doBtn("deposit","记录存入","plus","soft",g.id)}
-    <details><summary>存入明细（${items.length}）${icon("chevron-down")}</summary>
-      ${items.map(r=>`<div class="saving-entry"><div>${nameOf(r.author)} · ${time(r.created)}${r.note?`<p>${esc(r.note)}</p>`:""}</div>
+    <div class="saving-actions"><details data-record="${g.id}"><summary>存入明细（${items.length}）${icon("chevron-down")}</summary>
+      ${items.map(r=>`<div class="saving-entry"><div>${nameOf(r.author)}<p>${time(r.created)}</p>${r.note?`<p>${esc(r.note)}</p>`:""}</div>
       <b>${yuan(r.amount)}</b>${removeBtn(r)}</div>`).join("")||"<p>还没有存入记录。</p>"}</details></div></article>`;
 }
 function goalsPage() {
   const goals=rowsOf("goal"),all=rowsOf("deposit"),byGoal=Object.groupBy(all,r=>r.goal);
   const done=goals.filter(g=>totalAmount(byGoal[g.id]||[])>=g.amount).length;
-  return `<section class="ledger">${ledgerHeading(true)}
-    <div class="saving-lead">${billHero("两人累计存入",totalAmount(all),`已实现 ${done} 个目标 · 还有 ${goals.length-done} 个进行中`)}</div>
+  const selected=new URLSearchParams(location.search).get("goal");
+  return `<section class="ledger">${ledgerHeading(true)}${planBack()}
+    ${selected&&!goals.some(g=>g.id===selected)?'<p class="bill-hint" role="status">找不到这个目标，可以到回收站查看。</p>':""}
+    <div class="saving-lead">${billHero("两人累计存入",totalAmount(all),`已实现 ${done} 项 · 进行中 ${goals.length-done} 项`)}</div>
     <p class="bill-hint">两个人都可以记录存入，这里不会实际转账。</p>
     <div class="saving-grid">${goals.map(g=>goalSheet(g,byGoal[g.id]||[])).join("")||
       `<section class="saving-empty">${blank("先定一个目标吧，比如下一趟旅行的车票。","piggy-bank")}${doBtn("goal","一起定目标","plus","outline")}</section>`}</div></section>`;

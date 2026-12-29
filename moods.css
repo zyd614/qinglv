@@ -158,3 +158,6 @@
   .mood-toggle button {padding:6px 7px;font-size:13px;}
   #modal .feeling-choices.needs {grid-template-columns:repeat(2,minmax(0,1fr));}
 }
+
+.mood-key>span:has(.avatar) {min-width:0;flex:1;}
+.mood-key b {min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-weight:500;}

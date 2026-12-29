@@ -39,7 +39,7 @@ test("公开登录只加载首屏资源，地图、游戏、导出和管理员�
 });
 
 // Exercise the same reminder builders as the browser, without starting timers or network calls.
-function reminders(rows) {
+function journalContext(rows) {
   const day="2026-06-21",other={id:"b",name:"阿川"};
   const viewer={id:"a",name:"晚晚"};
   const context=vm.createContext({
@@ -54,8 +54,43 @@ function reminders(rows) {
     vm.runInContext(readFileSync(join(__dirname,file),"utf8"),context,{filename:file});
   }
   vm.runInContext("state=model",context);
+  return context;
+}
+function reminders(rows) {
+  const context=journalContext(rows);
   return vm.runInContext("ourUpdates().map(reminderLink)",context);
 }
+
+test("共同日历跨年查找下次见面，改期确认前保留原时间",()=>{
+  const slot=(day,time="12:00")=>({day,time,start:Date.parse(day+"T"+time+":00+08:00"),place:"海边"});
+  const date={kind:"meet",id:"next",status:"accepted",slot:slot("2027-01-02"),offer:slot("2026-12-31")};
+  const now=slot("2026-12-30").start;
+  const ctx=journalContext([
+    {...date,id:"later",slot:slot("2027-01-04")},{...date,id:"done",status:"done",slot:slot("2027-01-01")},
+    {...date,id:"past",slot:slot("2026-12-30","11:59")},{...date,id:"invite",status:"invited",slot:null},date
+  ]);
+  assert.equal(ctx.nextMeeting(now).id,"next");
+  assert.equal(ctx.nextMeeting(now).slot.day,"2027-01-02");
+  date.slot=date.offer;
+  date.offer=null;
+  assert.equal(ctx.nextMeeting(now).slot.day,"2026-12-31");
+  assert.equal(ctx.nextMeeting(date.slot.start+1).id,"later");
+  assert.equal(ctx.nextMeeting(slot("2027-01-05").start),undefined);
+});
+
+test("账单两端的实付与承担按付款人计算，已结清项目仍计入，存款按记录人统计",()=>{
+  const ctx=journalContext([]);
+  ctx.yuan=n=>String(n);
+  vm.runInContext(readFileSync(join(__dirname,"ledger.js"),"utf8"),ctx);
+  const expenses=[{author:"a",payer:"partner",amount:9999999999,otherShare:4999999999},
+    {author:"b",payer:"partner",amount:4505,otherShare:100,settled:true}];
+  const summary=ctx.billContributions(expenses);
+  assert.match(summary,/晚晚[\s\S]*?<td>4505<\/td><td>5000004404<\/td>/);
+  assert.match(summary,/阿川[\s\S]*?<td>9999999999<\/td><td>5000000100<\/td>/);
+  const savings=ctx.billContributions([{author:"b",amount:36743},{author:"a",amount:15666}],true);
+  assert.match(savings,/晚晚[\s\S]*?<td>15666<\/td>/);
+  assert.match(savings,/阿川[\s\S]*?<td>36743<\/td>/);
+});
 
 test("首页优先展示即将到来的改期请求，约会与原日历项目只出现一次",()=>{
   const slot={day:"2026-06-21",start:1,time:"11:00",place:"公园",by:"a"};

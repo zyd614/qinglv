@@ -13,10 +13,55 @@ const wishTemplates=[
 function resetWishFilters() {
   Object.assign(journalUI,{wishCategory:"全部",wishMode:"all",wishQuery:""});
 }
+const planSections=["wishes","future","goals","ledger"];
+function planPosition() {
+  if (!planSections.includes(tab)) return null;
+  return {user:state.user.id,space:state.space.id,y:window.scrollY,
+    open:Array.from(document.querySelectorAll("#page details[data-record][open]"),el=>el.dataset.record)};
+}
+function samePlanSpace(mark) {
+  return mark?.user===state.user.id&&mark.space===state.space.id;
+}
+function pushPlanRoute(path,detail=false) {
+  const mark=planPosition();
+  // Keep search terms, names, notes and amounts out of history.
+  if (mark) {
+    history.replaceState({...history.state,position:mark},"");
+    // Only entries with a saved position need manual restoration on Back/Forward.
+    history.scrollRestoration="manual";
+  }
+  const back=detail&&mark?{user:mark.user,space:mark.space,page:tab}:null;
+  history.pushState(back?{back}:null,"",path);
+  if (mark) history.scrollRestoration="auto";
+}
+function planBack() {
+  const back=history.state?.back;
+  if (!samePlanSpace(back)||!planSections.includes(back.page)) return "";
+  return doBtn("planBack","返回"+({goals:"存钱罐",future:"计划",wishes:"心愿单",ledger:"账本"})[back.page],"arrow-left","link");
+}
+function restorePlanView(mark) {
+  if (!planSections.includes(tab)) return;
+  if (samePlanSpace(mark)) {
+    const open=new Set(mark.open);
+    for (const el of document.querySelectorAll("#page details[data-record]")) el.open=open.has(el.dataset.record);
+    window.scrollTo({top:mark.y,behavior:"instant"});
+  } else if (tab==="goals") {
+    const id=new URLSearchParams(location.search).get("goal");
+    const el=Array.from(document.querySelectorAll(".saving-sheet details")).find(el=>el.dataset.record===id);
+    if (!el) return;
+    el.open=true;
+    el.closest(".saving-sheet").scrollIntoView({block:"start",behavior:"instant"});
+  }
+}
 function viewWish(id) {
-  history.pushState(null,"",pagePath("future")+"?wish="+encodeURIComponent(id));
+  pushPlanRoute(pagePath("future")+"?wish="+encodeURIComponent(id),true);
   navigate("future",true);
 }
+extraActions.planBack=()=>history.back();
+extraActions.viewGoal=id=>{
+  pushPlanRoute(pagePath("goals")+"?goal="+encodeURIComponent(id),true);
+  navigate("goals",true);
+};
 function wishUpdate(w,fields) {
   return change("wishes/"+w.id,"PATCH",{...fields,rev:w.rev});
 }
@@ -102,6 +147,7 @@ function wishIdeas() {
     <span>${title}</span>${icon("plus")}</button>`).join("")}</section>`;
 }
 function wishPage() {
+  if (!state.wishes.length) return `<section class="dreams">${wishCover(false)}${wishIdeas()}</section>`;
   const filters=[["all","全部"],["open","待完成"],["both","都想先做"],["done","已实现"]];
   return `<section class="dreams">${wishCover(false)}<div class="dream-layout">
     <div><div class="wish-menu">${segments("wishMode",filters,journalUI.wishMode,"心愿进度筛选")}
@@ -114,6 +160,7 @@ function wishPage() {
 }
 function planTimeline() {
   const all=state.wishes.filter(w=>!w.completed);
+  if (!all.length) return `${wishCover(true)}${wishIdeas()}`;
   const goals=new Map(rowsOf("goal").map(g=>[g.id,g]));
   const sortKey=w=>w.due||(wishYear(w)||"9999")+"-12-31";
   const groups=Object.groupBy(all.sort((a,b)=>sortKey(a).localeCompare(sortKey(b))),w=>wishYear(w)||"未定");
@@ -121,8 +168,7 @@ function planTimeline() {
     .map(s=>({s,w}))).sort((a,b)=>(a.s.due||"9999").localeCompare(b.s.due||"9999"));
   return `${wishCover(true)}<div class="dream-layout"><div class="wish-years">
     ${Object.entries(groups).map(([year,items])=>`<section><h2>${year==="未定"?"还没定时间":year+" 年"}<small>${items.length} 项</small></h2>
-      ${items.map(w=>wishSummary(w,goals)).join("")}</section>`).join("")||`<div class="wish-empty">${blank("还没有进行中的计划。为下一件想做的事选个年份吧。","signpost")}
-      ${cmd("addWish","写个计划","plus","outline")}</div>`}
+      ${items.map(w=>wishSummary(w,goals)).join("")}</section>`).join("")}
     </div><aside><section class="wish-mine"><h2>我接下来要做的</h2>${next.map(({w,s})=>
       `<button data-do="viewWish" data-value="${w.id}"><span>${esc(s.title)}</span><small>${s.due||"日期待定"} · ${s.owner?"我负责":"一起做"}</small></button>`).join("")||
       "<p>打开一项计划，给自己或两个人安排第一步。</p>"}</section>${wishIdeas()}</aside></div>`;
@@ -145,12 +191,12 @@ function wishSavings(w) {
   const amount=totalAmount(rowsOf("deposit").filter(r=>r.goal===g.id));
   return `<section class="wish-fund"><h2>${esc(g.title)}</h2><p>已存 ${yuan(amount)} / ${yuan(g.amount)}</p>
     ${progress(amount,g.amount)}<div class="wish-links">${doBtn("deposit","记录存入","plus","link",g.id)}
-      ${goPage("goals","存钱罐","link","piggy-bank")}</div></section>`;
+      ${doBtn("viewGoal","看存入明细","piggy-bank","link",g.id)}</div></section>`;
 }
 function wishDetail(w) {
   const steps=wishSteps(w),memories=w.plan.memories||[];
   const left=steps.length-wishProgress(w);
-  return `<div class="wish-crumb">${goPage("future","全部计划","link","signpost")}${goPage("wishes","心愿单","link","sparkles")}</div>
+  return `<div class="wish-crumb">${planBack()}${goPage("future","全部计划","link","signpost")}${goPage("wishes","心愿单","link","sparkles")}</div>
     <section class="wish-detail ${w.completed?"fulfilled":""}">
       ${wishArt()}<div><div class="wish-stamp">${wishTag(w)}<span>${nameOf(w.author)} 许下</span></div>
       <h1>${esc(w.content)}</h1><p>${w.completed?wishDate(w)+(w.due?" · "+scheduleLink(w.due,"原计划 "+w.due):""):

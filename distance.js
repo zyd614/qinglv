@@ -20,16 +20,16 @@ function distancePage() {
   const shared=mine&&other;
   const hint=shared?"你们已互相分享本次位置":mine?"正在等对方确认，确认前对方看不到你的坐标。":
     other?partner().name+" 邀请你看看两地之间的距离":"各自选一个大致位置，看看相隔多远。";
-  return `<div class="duo-grid split"><section class="paper globecard">
-    <div class="globe-title"><small>${shared?"两地直线距离":"两个人，一颗星球"}</small>
-    <h2 id="miles">${shared?"正在测量…":"地球上的我们"}</h2></div>
+  return `<div class="distance-layout duo-grid split"><section class="paper globecard">
+    <div class="globe-title"><h1>两地之间</h1>
+    <h2 id="miles">${shared?"正在测量直线距离…":mine?"等待对方确认":other?"收到位置邀请":"我们相隔多远？"}</h2></div>
     <canvas id="world" width="1080" height="640" role="img" aria-label="两人距离地图"></canvas>
     <div class="globe-legend">${shared?`<b>${esc(state.user.name)}</b><b>${nameOf(partner().id)}</b>
       <button type="button" class="link" id="mapZoom">看全球</button>`:"双方确认后才会标出位置"}</div>
     <small id="mapNotice">底图来自 Natural Earth · 经纬度取约数</small></section>
-    <aside class="stack">${panel("本次分享",`<div class="share-people">${[state.user,partner()].map((p,i)=>
+    <aside class="stack">${panel("本次分享",`<p>${esc(hint)}</p>${expires?`<p class="sub">${time(expires)} 自动结束</p>`:""}
+      <div class="share-people">${[state.user,partner()].map((p,i)=>
       `<div>${avatar(p)}<b>${esc(p.name)}</b><small>${(i?other:mine)?"已确认":"未分享"}</small></div>`).join("")}</div>
-      <p>${esc(hint)}</p>${expires?`<p class="sub">${time(expires)} 自动结束</p>`:""}
       ${mine?"":doBtn("pickPoint","选择我的位置","map-pin","primary")}
       ${mine||other?doBtn("stopPoint",mine?"结束双方分享":"拒绝邀请","map-pin-off","outline"):""}`)}
     ${panel("只分享这一次",`<p class="sub">位置在你的设备上取整到 0.1°。双方都确认后，对方能看到你的大致坐标。这里显示的是球面距离，实际路程会不同。</p>

@@ -35,21 +35,28 @@
 .bill-print p {font-size:14px;color:var(--copy);margin-top:10px;}
 .bill-sketch {width:min(47%,350px);height:auto;position:absolute;right:0;bottom:0;color:var(--accent);
   mask-image:linear-gradient(to right,transparent,currentColor 28%);}
-.bill-limits,.bill-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:22px var(--pad);}
-.bill-limits>div:first-child,.bill-pair>div:first-child {padding-right:var(--pad);border-right:1px solid var(--line);}
-.bill-limits>div+div,.bill-pair>div+div {padding-left:var(--pad);}
+.bill-limits {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:22px var(--pad);}
+.bill-limits>div:first-child {padding-right:var(--pad);border-right:1px solid var(--line);}
+.bill-limits>div+div {padding-left:var(--pad);}
 .bill-limit>div {justify-content:space-between;font-size:14px;flex-wrap:wrap;gap:5px;}
 .ledger progress {width:100%;height:6px;margin:12px 0 9px;appearance:none;border:0;display:block;border-radius:8px;
   background:var(--wash);accent-color:var(--accent);}
 .ledger progress::-webkit-progress-bar {background:var(--wash);}
 .ledger progress::-webkit-progress-value {background:var(--accent);}
 .ledger progress::-moz-progress-bar {background:var(--accent);}
-.bill-limit p,.bill-pair p,.bill-item p,.saving-sheet p,.bill-hint,.bill-breakdown p {color:var(--muted);font-size:13px;line-height:1.7;}
+.bill-limit p,.bill-item p,.saving-sheet p,.bill-hint,.bill-breakdown p {color:var(--muted);font-size:13px;line-height:1.7;}
 .bill-limit.over p {color:#b33e2d;font-weight:600;}
 .bill-limit.over progress {--accent:#b33e2d;}
 .bill-slip footer {margin:0 var(--pad);padding:12px 0;border-top:1px dashed var(--line);font-size:13px;letter-spacing:0;text-align:left;flex-wrap:wrap;}
-.bill-pair span {font-size:14px;color:var(--copy);}
-.bill-pair strong {display:block;font:500 clamp(21px,2vw,29px)/1.4 var(--figures);margin:3px 0;}
+.bill-pair {width:100%;border-spacing:0;padding:16px var(--pad);font-size:15px;text-align:right;}
+.bill-pair th {font-weight:500;color:var(--copy);font-size:14px;}
+.bill-pair :is(td,th) {padding:7px 0 7px 8px;}
+.bill-pair th:first-child {text-align:left;width:100%;padding-left:0;}
+.bill-pair thead th {font-size:13px;color:var(--muted);white-space:nowrap;border-bottom:1px solid var(--line);}
+.bill-pair span {display:block;width:0;min-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.bill-pair td,.bill-item summary strong,.saving-entry b,.bill-limit p span,.bill-item summary p span {white-space:nowrap;}
+.bill-pair td {font-weight:550;letter-spacing:-.025em;}
+.bill-pair tr:first-child td,.bill-pair tr:first-child th[scope=row] {padding-top:13px;}
 .bill-color-0 {color:var(--accent);}
 .bill-color-1 {color:#ce9450;}
 .bill-color-2 {color:#568777;}
@@ -82,7 +89,7 @@
 .bill-item {border-bottom:1px solid var(--line);}
 .bill-item summary {padding:16px 4px;gap:13px;}
 .bill-item summary>div:first-of-type {flex:1;}
-.bill-item summary>div:last-of-type {text-align:right;max-width:43%;}
+.bill-item summary>div:last-of-type {text-align:right;flex:none;max-width:54%;}
 .bill-item summary>div:last-of-type p {color:var(--accent);}
 .bill-item summary b {font-weight:550;}
 .bill-item summary strong {font-size:17px;}
@@ -104,8 +111,13 @@
 .saving-amount {margin-top:16px;color:var(--accent);}
 .saving-amount strong {font-size:clamp(28px,2.7vw,38px);}
 .saving-sheet .bill-pair {padding-inline:0;}
-.saving-actions {position:relative;border-top:1px dashed var(--line);padding-top:16px;}
-.saving-actions>button {position:absolute;right:0;}
+.saving-sheet {scroll-margin-top:90px;}
+.saving-sheet>[data-do=deposit] {margin-top:12px;width:100%;}
+.saving-actions {border-top:1px dashed var(--line);margin-top:5px;padding-top:5px;}
+.ledger>[data-do=planBack] {margin-bottom:12px;}
+.bill-print.bill-large>div {max-width:100%;}
+.bill-large .bill-sketch {opacity:.28;}
+.bill-large strong {font-size:clamp(26px,6vw,42px);}
 .saving-actions summary {font-size:14px;min-height:43px;width:fit-content;}
 .saving-entry {font-size:14px;padding-top:12px;}
 .saving-entry>div {flex:1;}
@@ -149,7 +161,7 @@
   #billTrip {width:100%;}
   .ledger-heading {margin-bottom:10px;}
   .ledger-heading>div {gap:13px;}
-  .ledger-heading .primary,.saving-actions>button {min-height:40px;padding:8px 13px;}
+  .ledger-heading .primary,.saving-sheet>[data-do=deposit] {min-height:40px;padding:8px 13px;}
   .ledger-heading .link {font-size:13px;gap:4px;}
   #ledgerSpread aside:has(.bill-trend) {display:block;}
   .bill-trend {border-left:0;border-top:1px solid var(--line);padding:15px 0 0;margin-top:15px;}
@@ -160,7 +172,9 @@
   .bill-detail {padding-left:0;}
   .bill-print strong {font-size:clamp(30px,8vw,38px);}
   .ledger h2 {font-size:19px;}
-  .bill-limits,.bill-pair {padding-block:17px;}
+  .bill-limits,.bill-pair {padding-block:15px;}
+  .bill-limit p span {display:block;}
+  .saving-lead .bill-print>div {padding-block:20px;}
   .bill-slip footer {padding-block:10px;}
   .bill-sketch {width:42%;}
   .saving-lead {margin-top:20px;}
@@ -185,6 +199,14 @@
   .bill-wheel b {font-size:18px;}
   .bill-key {gap:5px;}
   .bill-item .bill-symbol {display:none;}
+  .bill-item summary strong {font-size:15px;}
+  .bill-item summary p span {display:block;}
+  .bill-print.bill-large strong {font-size:26px;}
+  .bill-pair td {font-size:13px;}
+  .bill-pair :is(td,th) {padding-left:10px;}
+  .bill-pair td+td {border-left:1px solid var(--line);}
+  .bill-pair td:has(+td),.bill-pair thead th:nth-child(2):not(:last-child) {padding-right:9px;}
+  .saving-sheet .bill-pair td {font-size:15px;}
   .bill-form {grid-template-columns:minmax(0,1fr);}
   .bill-form>label:nth-child(7):not([hidden]) {grid-column:1;}
 }

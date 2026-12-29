@@ -173,23 +173,43 @@ function agendaPanel(day,month,rows) {
     ${day&&day>todayKey()?`<div class="agenda-letter">${doBtn("letterDay","寄信到这一天","mail-plus","link",day)}</div>`:""}
   </section>`;
 }
+const memoryDate=day=>day.replaceAll("-"," . ");
+function memoryCountdown(diff) {
+  return diff===0?"就是今天":`${diff<0?"已过":"还有"} <strong>${Math.abs(diff)}</strong> 天`;
+}
 function countdownPrint(next) {
   if (!next) return "";
   return `<section class="occasion-print">
-    <div><p>${next.target.replaceAll("-"," . ")}</p><h3>${esc(next.title)}</h3>
-      <b>${next.diff===0?"就是今天":`还有 <strong>${next.diff}</strong> 天`}</b>
+    <div><p>${memoryDate(next.target)}</p><h3>${esc(next.title)}</h3>
+      <b>${memoryCountdown(next.diff)}</b>
     </div>${scheduleLink(next.target,"看这一天","arrow-up-right")}</section>`;
 }
+function nextMeeting(now=Date.now()) {
+  // An offer is only a proposal. Keep the confirmed slot until both agree.
+  return rowsOf("meet").filter(t=>t.status==="accepted"&&t.slot?.start>=now)
+    .sort((a,b)=>a.slot.start-b.slot.start)[0];
+}
+function meetingPrint(ticket) {
+  if (!ticket) return "";
+  const {slot,offer,title,id}=ticket;
+  const date=slot.day===todayKey()?"今天":slot.day.slice(0,4)===todayKey().slice(0,4)?dayLabel(slot.day):slot.day.replaceAll("-",".");
+  const reply=needsDateReply(ticket);
+  return `<section class="meeting-print" data-start="${slot.start}">
+    <div><p>${offer?"原约定 · 改期待确认":"下次见面"}　${scheduleLink(slot.day,date+" "+slot.time,"arrow-up-right")}</p>
+    <h2>${esc(title)}</h2><div>${doBtn("openDate",reply?"看改期请求":"看约会票","ticket","link",id)}
+      ${slot.place?`<span title="${esc(slot.place)}">${esc(slot.place)}</span>`:""}</div></div></section>`;
+}
 function calendarPage() {
-  const {day,month}=calendarSelection();
+  const {day,month}=calendarSelection(),today=todayKey();
   const all=monthEntries(month),rows=all.filter(r=>calendarFilter==="all"||r.type===calendarFilter);
-  const next=upcoming().find(r=>r.type==="event"&&r.diff>=0);
-  const pending=rowsOf("meet").filter(needsDateReply);
+  const next=upcoming().find(r=>r.type==="event"&&r.diff>=0),meeting=nextMeeting();
+  const pending=rowsOf("meet").filter(t=>needsDateReply(t)&&t!==meeting);
   return `<div class="planner">
     <header class="planner-head"><div><h1>共同日历</h1>
-      <p>${nameOf(state.user.id)} 和 ${nameOf(partner().id)}　·　北京时间</p></div>
-      <div>${doBtn("inviteDay","发起约会","tickets","outline",day>=todayKey()?day:"")}${addBtn("plan","新建日程")}</div>
+      <p>今天 ${dayLabel(today)} · ${calendarWeekday(today)} · 北京时间</p></div>
+      <div>${doBtn("inviteDay","发起约会","tickets","outline",day>=today?day:"")}${addBtn("plan","新建日程")}</div>
     </header>
+    ${meetingPrint(meeting)}
     ${pending.length?`<div class="planner-invites">${pending.map(t=>doBtn("openDate",`${t.slot?"改期待确认":"新邀请"} · ${t.title}　${dateLabel(t.offer)}`,"ticket","link",t.id)).join("")}</div>`:""}
     <div class="planner-layout"><section class="planner-left">
       ${monthSheet(month,day,rows)}
@@ -228,9 +248,9 @@ function mountCalendar() {
 function eventPage() {
   const events=upcoming().filter(r=>r.type==="event"),next=events.find(r=>r.diff>=0);
   return `<div class="planner"><header class="planner-head">
-    <div><h1>纪念日</h1><p>从 ${state.space.since.replaceAll("-",".")} 相伴到今天，已经 ${daysTogether()} 天</p></div>
+    <div><h1>纪念日</h1><p>从 ${memoryDate(state.space.since)} 起 · 相伴 ${daysTogether()} 天</p></div>
     <div>${goPage("calendar","共同日历","outline","calendar-days")}${addBtn("event","新增纪念日")}</div></header>
-    <div class="planner-layout"><section class="occasion-list">${events.map(r=>`<article>
+    <div class="planner-layout occasion-layout"><section class="occasion-list">${events.map(r=>`<article>
       <time><b>${r.target.slice(8)}</b>${+r.target.slice(5,7)} 月</time>
       <div><h3>${esc(r.title)}</h3><p>${r.target.slice(0,4)} 年 · ${r.annual?"每年":"单次"} · ${leadLabel(r.lead)}</p>
         <div class="agenda-links">${scheduleLink(r.target,"看日历","calendar-days")}
@@ -238,7 +258,7 @@ function eventPage() {
       <div class="occasion-actions"><b>${r.when}</b><div>${r.id&&isMe(r)?doBtn("editOccasion","编辑纪念日","pencil","icon",r.id)+
         doBtn("removeOccasion","删除纪念日","trash-2","icon",r.id):r.anniversary?doBtn("since","修改相伴日期","pencil","icon"):""}</div></div>
     </article>`).join("")}</section><aside>${countdownPrint(next)}
-      <p class="cal-help">按北京时间计算。2 月 29 日的纪念日在平年按 2 月 28 日计算。打开首页或双人提醒可以看到临近的安排。</p>
+      <p class="cal-help">按北京时间计算。2 月 29 日的纪念日在平年按 2 月 28 日计算。</p>
       ${goPage("milestone","查看相伴里程碑","link","flag")}</aside></div></div>`;
 }
 

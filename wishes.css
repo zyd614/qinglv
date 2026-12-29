@@ -160,3 +160,7 @@
   .wish-ops {margin-left:35px;}
   .wish-form>div {grid-template-columns:1fr;}
 }
+
+.dreams>.wish-ideas {margin:22px auto 0;max-width:760px;}
+.dreams .wish-crumb {flex-wrap:wrap;gap:4px 14px;}
+.wish-crumb [data-do=planBack] {margin-right:auto;}

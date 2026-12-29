@@ -40,7 +40,7 @@ function routeTo(target,historyMove=false) {
     delete viewOptions.dateId;
     delete viewOptions.dateHistory;
   }
-  if (!historyMove && (target!==tab||target==="future"&&location.search)) history.pushState(null,"",pagePath(target));
+  if (!historyMove && (target!==tab||target==="future"&&location.search)) pushPlanRoute(pagePath(target));
   tab=target;
   journalUI.newPage=true;
 }
@@ -209,7 +209,7 @@ function renderSection(updates,agenda) {
   const crumb=`<div class="crumb">${goPage(parent,pageInfo[parent][0],"link","arrow-left")}</div>`;
   if (tab==="album") return (albumRoute().book?"":crumb)+albumPage();
   if (tab==="trips") return crumb+tripPage();
-  if (["calendar","events","ledger","goals","companion","room","yearbook","awards","moods","hundred","photo"].includes(tab)) return crumb+extraPages[tab]();
+  if (["calendar","events","milestone","distance","ledger","goals","companion","room","yearbook","awards","moods","hundred","photo"].includes(tab)) return crumb+extraPages[tab]();
   if (tab==="dailies") return crumb+dailyPage();
   if (tab==="wishes") return crumb+wishPage();
   if (tab==="future") return crumb+futurePage();
@@ -219,6 +219,8 @@ function renderSection(updates,agenda) {
   return `${crumb}<header class="subheading"><h1>${title}</h1><p>${detail}</p></header>${extraPages[tab]()}`;
 }
 setInterval(()=>{
+  if (state?.space&&tab==="calendar"&&!document.hidden&&!$("modal").open&&
+      Number(document.querySelector(".meeting-print")?.dataset.start)<Date.now()) renderBook();
   if (state?.space && (tab==="room"||tab==="play") && !document.hidden && !$("roomDraft") &&
     $("page").dataset.period!==roomTime().period) renderBook();
 },60000);

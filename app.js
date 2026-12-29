@@ -200,8 +200,8 @@ $("loginForm").onsubmit = async event => {
     $("loginForm").reset();
     $("authSubmit").querySelector("span").textContent="正在打开空间…";
     await loadMember(next.user);
-    render(next);
     window.scrollTo(0,0);
+    render(next);
   } catch (error) { $("formError").textContent = error.message; }
   finally {
     $("authSubmit").disabled = false;
@@ -597,10 +597,10 @@ function navigate(target,historyMove=false) {
   if ($("modal").open) $("modal").close();
   if ($("viewer").open) $("viewer").close();
   routeTo(target,historyMove);
+  window.scrollTo(0,0);
   renderCommunity();
   renderJournal();
   icons();
-  window.scrollTo(0,0);
   refresh().catch(error => toast(error.message));
 }
 $("home").onclick = () => navigate("home");

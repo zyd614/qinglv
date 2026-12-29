@@ -74,9 +74,9 @@
 .agenda-letter {padding:14px 19px;border-top:1px solid var(--line);}
 .occasion-print {position:relative;isolation:isolate;overflow:hidden;padding:19px 20px;border-radius:6px;min-height:170px;
   background:var(--wash);border:1px solid var(--line);display:flex;flex-direction:column;align-items:start;justify-content:space-between;gap:12px;}
-.occasion-print:before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(95deg,var(--wash) 24%,transparent 124%),url("/seaside.svg") 70% 60%/cover;opacity:.82;}
-body[data-theme=rose] .occasion-print:before {background-image:linear-gradient(95deg,var(--wash) 24%,transparent 124%),url("/bloom.svg");}
-body[data-theme=ocean] .occasion-print:before {background-image:linear-gradient(95deg,var(--wash) 24%,transparent 124%),url("/harbor.svg");}
+.occasion-print:before,.meeting-print:before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(95deg,var(--wash) 24%,transparent 124%),url("/seaside.svg") 70% 60%/cover;opacity:.82;}
+body[data-theme=rose] :is(.occasion-print,.meeting-print):before {background-image:linear-gradient(95deg,var(--wash) 24%,transparent 124%),url("/bloom.svg");}
+body[data-theme=ocean] :is(.occasion-print,.meeting-print):before {background-image:linear-gradient(95deg,var(--wash) 24%,transparent 124%),url("/harbor.svg");}
 .occasion-print p {font:14px Georgia,serif;color:var(--copy);letter-spacing:.06em;}
 .occasion-print h3 {margin:9px 0 3px;font-size:19px;overflow-wrap:anywhere;}
 .occasion-print b {color:var(--accent);font-size:14px;}
@@ -155,4 +155,54 @@ body[data-theme=ocean] .occasion-print:before {background-image:linear-gradient(
   .occasion-list .agenda-links svg {display:none;}
   #modal[data-kind=calendar] :is(input,textarea,select) {font-size:14px;padding:9px 5px;}
   .schedule-pair,.schedule-lead {gap:8px;}
+}
+
+.meeting-print {position:relative;isolation:isolate;background:var(--wash);border-radius:9px;overflow:hidden;
+  padding:15px 23px;margin-bottom:18px;border:1px solid var(--line);}
+.planner .meeting-print~.planner-layout .occasion-print:before {background:url("/balloons.svg") 118% 60%/67% auto no-repeat;opacity:.57;}
+.meeting-print:before {left:auto;width:min(100%,480px);background-size:100% 100%,cover;background-repeat:no-repeat;background-position:right center;mask-image:linear-gradient(90deg,transparent 3%,#0004 47%,#000 90%);}
+.meeting-print>div {max-width:min(78%,640px);}
+.meeting-print h2 {font-size:22px;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.meeting-print p,.meeting-print>div>div,.meeting-print .link {font-size:13px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--copy);}
+.meeting-print .link {gap:4px;color:var(--accent);min-height:31px;}
+.meeting-print svg {width:16px;}
+.meeting-print>div>div {flex-wrap:nowrap;}
+.meeting-print span {border-left:1px solid var(--line);padding-left:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.milestones {max-width:690px;margin:auto;}
+.milestone-steps,.milestone-pair,.celebration>.no-print {display:flex;gap:12px;align-items:center;justify-content:center;}
+.milestone-steps {margin-bottom:13px;border-bottom:1px solid var(--line);}
+.milestone-steps button {flex:1;font-size:15px;padding:11px 0;color:var(--muted);border-bottom:2px solid transparent;}
+.milestone-steps button[aria-pressed=true] {color:var(--accent);font-weight:650;border-color:currentColor;}
+.milestone-pair {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);font-size:14px;color:var(--copy);}
+.milestone-pair span {overflow-wrap:anywhere;}
+.celebration h2 {font-size:clamp(23px,5vw,36px);}
+.celebration time {font:19px Georgia,serif;letter-spacing:.08em;}
+.celebration>.no-print {flex-wrap:wrap;}
+@media(max-width:850px) {
+  .occasion-layout aside {display:contents;}
+  .occasion-layout .occasion-print {order:-1;}
+  .occasion-layout .cal-help {order:2;margin:0;}
+}
+@media(max-width:620px) {
+  .planner-head {display:grid;grid-template-columns:1fr auto;gap:4px;margin-bottom:14px;}
+  .planner-head>div:first-child {display:contents;}
+  .planner-head h1 {font-size:24px;letter-spacing:0;}
+  .planner-head p {grid-column:1/-1;grid-row:2;margin:0;}
+  .planner-head :is(button,a) {padding-inline:9px;gap:4px;}
+  .meeting-print {padding:8px 14px;margin-bottom:13px;}
+  .meeting-print>div {max-width:88%;}
+  .meeting-print h2 {font-size:19px;}
+  .meeting-print p {gap:2px 8px;}
+  .milestone-steps {gap:4px;}
+  .milestone-steps button {font-size:14px;}
+  .milestones .celebration {padding:22px 12px;gap:15px;}
+  .milestones .celebration img {width:87%;}
+}
+@media(max-width:370px) {
+  .planner-head>div:last-child {gap:6px;}
+  .planner-head h1 {font-size:22px;}
+  .planner-head :is(button,a) svg {display:none;}
+  .meeting-print>div {max-width:100%;}
+  .meeting-print p {font-size:12px;gap:4px;}
+  .meeting-print .link {font-size:12px;}
 }

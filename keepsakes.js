@@ -9,14 +9,19 @@ function milestonesPage() {
   const count=daysTogether();
   const steps=[100,365,520,1314];
   const num=steps.includes(viewOptions.step)?viewOptions.step:steps.find(n=>n>=count)||1314;
-  const reached=count>=num;
-  return `<div class="paper stack celebration" id="printView">
-    <div class="stamp-set no-print">${steps.map(n=>doBtn("step",n+" 天","",num===n?"primary":"outline",n)).join("")}</div>
-    <img src="/balloons.svg" alt=""><p>${nameOf(state.user.id)}　♡　${nameOf(partner().id)}</p>
-    <h1>${reached?"我们走过的":"一起期待的"}第 <strong>${num}</strong> 天</h1>
-    <h3>${addDays(state.space.since,num-1).replaceAll("-"," · ")}</h3>
-    <p>${reached?({100:"一百次早安，故事才刚开始。",365:"从春到冬，四季都有你。",520:"把这一天，读作我爱你。",1314:"一生一世，从这些平常的日子里长出来。"})[num]:`还有 ${num-count} 天，不急，我们慢慢走。`}</p>
-    ${reached?doBtn("print","保存纪念页","download","soft no-print"):goPage("letters","写给那天的我们","link","mail")}</div>`;
+  const reached=count>=num,day=addDays(state.space.since,num-1);
+  return `<div class="planner milestones">
+    <header class="planner-head"><div><h1>相伴里程碑</h1><p>从 ${memoryDate(state.space.since)} 起 · 相伴 ${count} 天</p></div>
+      <div>${goPage("events","纪念日","outline","calendar-heart")}</div></header>
+    <div class="milestone-steps" role="group" aria-label="选择纪念日">${steps.map(n=>
+      `<button data-do="step" data-value="${n}" aria-pressed="${num===n}">${n} 天</button>`).join("")}</div>
+    <div class="paper stack celebration" id="printView">
+      <img src="/balloons.svg" alt=""><p class="milestone-pair"><span>${nameOf(state.user.id)}</span>♡<span>${nameOf(partner().id)}</span></p>
+      <h2>相伴第 <strong>${num}</strong> 天</h2><time datetime="${day}">${memoryDate(day)}</time>
+      <p>${reached?({100:"一百次早安，故事才刚开始。",365:"从春到冬，四季都有你。",520:"把这一天，读作我爱你。",1314:"一生一世，从这些平常的日子里长出来。"})[num]:memoryCountdown(num-count)}</p>
+      <div class="no-print">${scheduleLink(day,"看日历","calendar-days")}
+        ${reached?doBtn("print","保存纪念页","download","soft"):doBtn("letterDay","写给那天的我们","mail","soft",day)}</div>
+    </div></div>`;
 }
 function summaryPage() {
   const yearMode=tab==="year";
@@ -74,6 +79,11 @@ Object.assign(extraPages,{year:summaryPage,review:summaryPage,
   blank("往年这一天还没有日常，今天的记录会在未来重逢。","history"),action("post","写日常","plus"))}</div>`});
 Object.assign(extraActions,{
   yearJump:v=>{viewOptions.year=Math.min(9999,Math.max(1900,Number(viewOptions.year||todayKey().slice(0,4))+(+v)));renderBook();},
-  step:v=>{viewOptions.step=+v;renderBook();},
+  step:v=>{
+    viewOptions.step=+v;
+    renderBook();
+    document.querySelector('.milestone-steps [aria-pressed=true]')?.focus({preventScroll:true});
+    enterPage([$("printView")],7);
+  },
   print:printPages
 });
