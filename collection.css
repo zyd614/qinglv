@@ -44,7 +44,7 @@
 .badge-case progress,.medal-slot progress,.badge-detail progress {display:block;accent-color:var(--accent);height:7px;width:min(86%,260px);}
 .badge-pin {gap:14px;flex:1;text-align:left;min-width:0;overflow-wrap:anywhere;justify-content:flex-start;}
 .badge-pin .avatar,.badge-pin .enamel {flex-shrink:0;width:64px;height:64px;}
-.badge-pin span:last-child {font-size:17px;font-weight:600;}
+.badge-pin span:last-child {font-size:17px;font-weight:600;text-wrap:balance;word-break:break-all;}
 .badge-pin small {font-weight:400;font-size:13px;margin-top:3px;}
 .badge-hint {color:var(--copy);font-size:14px;padding:17px 0 24px;gap:10px;}
 .badge-hint>svg {color:var(--accent);flex:none;width:18px;}
@@ -95,7 +95,7 @@
   .badge-case>div {grid-column:1/-1;display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
   .badge-case b {font-size:31px;}
   .badge-case progress {width:100%;margin-top:-10px;}
-  .badge-pin {gap:9px;}
+  .badge-pin {gap:9px;align-self:stretch;flex-direction:column;text-align:center;}
   .badge-pin .avatar,.badge-pin .enamel {width:45px;height:45px;}
   .badge-pin span:last-child {font-size:15px;}
   .badge-page .book-index {gap:8px;justify-content:space-between;}

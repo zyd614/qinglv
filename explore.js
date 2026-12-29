@@ -207,9 +207,10 @@ function renderSection(updates,agenda) {
   const [title,,parent,detail]=pageInfo[tab];
   if (!parent) return directory(tab,agenda);
   const crumb=`<div class="crumb">${goPage(parent,pageInfo[parent][0],"link","arrow-left")}</div>`;
+  if (group==="gameScripts"||tab==="songs") return crumb+extraPages[tab]();
   if (tab==="album") return (albumRoute().book?"":crumb)+albumPage();
   if (tab==="trips") return crumb+tripPage();
-  if (["calendar","events","milestone","distance","profile","pairing","ledger","goals","companion","room","yearbook","awards","moods","hundred","photo"].includes(tab)) return crumb+extraPages[tab]();
+  if (["calendar","events","milestone","distance","profile","pairing","coupons","redemptions","install","ledger","goals","companion","room","yearbook","awards","moods","hundred","photo"].includes(tab)) return crumb+extraPages[tab]();
   if (tab==="dailies") return crumb+dailyPage();
   if (tab==="wishes") return crumb+wishPage();
   if (tab==="future") return crumb+futurePage();

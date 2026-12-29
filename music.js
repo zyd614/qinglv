@@ -2,7 +2,7 @@
 
 // The player lives outside the page markup so live updates never restart it.
 const roomAudio=new Audio();
-const music={id:"",joined:false,pending:false,favorites:false,source:"",dragging:false,request:0};
+const music={id:"",joined:false,pending:false,favorites:false,source:"",dragging:false,request:0,reconnecting:false,session:0};
 const songList=()=>[togetherCatalog.themeSong,...rowsOf("song")];
 const findSong=id=>id===togetherCatalog.themeSong.id?togetherCatalog.themeSong:
   state.together.rows.find(r=>r.kind==="song"&&r.id===id);
@@ -28,12 +28,15 @@ function stopTrack() {
   }
 }
 function leaveMusic() {
+  music.session++;
+  music.reconnecting=false;
   stopTrack();
   music.id="";
   music.joined=music.pending=music.favorites=false;
 }
 function failMusic() {
   if (!music.source||!state?.space||tab!=="songs") return;
+  if (!navigator.onLine) return interruptListening();
   stopTrack();
   music.joined=false;
   renderBook();
@@ -58,6 +61,8 @@ function setTrack(song,position,play) {
 function syncMusic() {
   if (!state?.space||tab!=="songs") return leaveMusic();
   if (music.pending) return;
+  if (!navigator.onLine&&!music.reconnecting) return interruptListening();
+  if (music.reconnecting) return paintMusic();
   if (music.joined&&!state.together.radio.rev) {
     leaveMusic();
     return renderBook();
@@ -77,10 +82,14 @@ function paintMusic() {
     const button=deck.querySelector("[data-do=toggleTrack]");
     if (button) button.title=button.ariaLabel=playing?"暂停":"播放";
   }
+  const status=$("songStatus");
+  const label=music.reconnecting?(navigator.onLine?"等待同步":"已离线"):!song.track?"歌曲推荐":
+    music.joined?(playing?"同听中":musicPosition()>=song.duration?"同听已结束":"同听已暂停"):(playing?"自己听":"单人试听");
+  if (status&&status.textContent!==label) status.textContent=label;
   if (!music.joined&&!music.pending&&!!$("roomInvite")!==roomIsPlaying()) return renderBook();
   const bar=$("musicTime");
   if (bar&&!music.dragging) {
-    const pos=Math.min(song.duration,roomAudio.currentTime||0);
+    const pos=music.reconnecting?Math.min(song.duration,music.position):Math.min(song.duration,roomAudio.currentTime||0);
     bar.value=pos;
     $("musicElapsed").textContent=trackTime(pos);
     bar.setAttribute("aria-valuetext",trackTime(pos));
@@ -98,9 +107,29 @@ setInterval(()=>{
 roomAudio.addEventListener("error",failMusic);
 for (const event of ["playing","pause","ended"]) roomAudio.addEventListener(event,paintMusic);
 window.addEventListener("pagehide",leaveMusic);
-window.addEventListener("offline",()=>{
-  if (state?.space&&tab==="songs") {leaveMusic();renderBook();}
-});
+function interruptListening() {
+  if (!state?.space||tab!=="songs"||music.reconnecting) return;
+  music.position=roomAudio.currentTime||0;
+  music.reconnecting=true;
+  stopTrack();
+  renderBook();
+}
+async function reconnectListening() {
+  if (!music.reconnecting||!state?.space||tab!=="songs"||!navigator.onLine) return;
+  const session=music.session;
+  try {
+    // Resume from the room's current state, never replay a stale seek or pause.
+    await refresh();
+    if (session!==music.session||!music.reconnecting||!navigator.onLine) return;
+    music.reconnecting=false;
+    if (!music.joined&&music.position&&selectedSong().track) setTrack(selectedSong(),music.position,false);
+    renderBook();
+  } catch {
+    if (session===music.session) toast("暂时连不上，稍后可以点重新同步。");
+  }
+}
+window.addEventListener("offline",interruptListening);
+window.addEventListener("online",reconnectListening);
 document.addEventListener("input",event=>{
   if (event.target.id!=="musicTime") return;
   music.dragging=true;
@@ -116,24 +145,32 @@ document.addEventListener("change",event=>{
 
 async function playTrack(song,position,playing,share=music.joined) {
   if (music.pending||!song.track) return;
+  if (music.reconnecting||!navigator.onLine) return toast("网络恢复后再播放。");
   music.id=song.id;
   setTrack(song,position,playing);
   if (!share) {
     if ($("musicDeck")?.dataset.song!==song.id) renderBook();
     return paintMusic();
   }
-  const room=state.together.radio;
+  const room=state.together.radio,session=music.session;
   music.pending=music.joined=true;
   try {
     await saveTogether("listen",{song:song.id,position,playing,rev:room.rev});
   } catch (error) {
+    if (session!==music.session||music.reconnecting) return;
+    if (!error.status) {
+      interruptListening();
+      return reconnectListening();
+    }
     music.joined=false;
     stopTrack();
     await refresh().catch(()=>{});
     throw error;
   } finally {
-    music.pending=false;
-    if (state?.space&&tab==="songs") renderBook();
+    if (session===music.session) {
+      music.pending=false;
+      if (state?.space&&tab==="songs") renderBook();
+    }
   }
 }
 function nextTrack(step) {
@@ -144,27 +181,28 @@ function nextTrack(step) {
 function platformLink(song) {
   return song.url?`<a class="link song-link" href="${esc(song.url)}" target="_blank" rel="noopener noreferrer">去音乐平台听 ${icon("external-link")}</a>`:"";
 }
-function songDeck(song) {
+function songDeck(song,liked) {
   const active=roomIsPlaying(), room=state.together.radio;
   const hasQueue=songList().filter(r=>r.track).length>1;
-  const invite=music.joined?doBtn("exitRoom","退出同听","log-out","duet-btn"):
-    active?doBtn("joinRoom","加入同听","headphones","duet-btn"):
-    song.track?doBtn("startRoom","发起同听","headphones","duet-btn"):"";
+  const invite=music.reconnecting?doBtn("reconnectRoom","重新同步","refresh-cw","listen-btn"):music.joined?doBtn("exitRoom","退出同听","log-out","listen-btn"):
+    active?doBtn("joinRoom","加入同听","headphones","listen-btn"):
+    song.track?doBtn("startRoom","发起同听","headphones","listen-btn"):"";
   return `<section id="musicDeck" data-song="${esc(song.id)}" aria-label="音乐播放器">
     <div class="record-art" aria-hidden="true"><div class="record-disc"></div>
-      <div class="record-cover"><span>相 遇</span><b>${esc(song.title)}</b><span>VOL. 01 &nbsp; ✦ &nbsp; XIANGYU</span></div></div>
+      <div class="record-cover"><span>相 遇</span><span>${esc(song.artist||"我们的歌单")}</span></div></div>
     <div class="song-player">
-      <div class="duet-status"><span>${icon(music.joined?"radio":"headphones")}${music.joined?"同听模式 · 两人均可控制":song.track?"单人试听":"歌曲推荐"}</span>${invite}</div>
+      <div class="listen-status"><span>${icon(music.joined?"radio":"headphones")}<b id="songStatus" role="status"></b></span>${invite}</div>
+      ${music.reconnecting?'<div class="music-caption">网络恢复后重新读取进度</div>':music.joined?'<div class="music-caption">两人都可控制进度</div>':""}
       ${active&&!music.joined?`<div id="roomInvite">${room.actor===state.user.id?"继续同听":nameOf(room.actor)+" 邀你一起听"}《${esc(findSong(room.song).title)}》</div>`:""}
-      <h2>${esc(song.title)}</h2><p>${esc(song.artist||"未知歌手")}</p>
-      ${song.track?`<input type="range" min="0" max="${song.duration}" step="0.1" value="0" aria-label="播放进度" id="musicTime">
+      <h2 title="${esc(song.title)}">${esc(song.title)}</h2><p title="${esc(song.artist||"未知歌手")}">${esc(song.artist||"未知歌手")}</p>
+      ${song.track?`<input type="range" ${music.reconnecting?"disabled":""} min="0" max="${song.duration}" step="0.1" value="0" aria-label="播放进度" id="musicTime">
         <div class="song-time"><time id="musicElapsed">0:00</time><time>${trackTime(song.duration)}</time></div>
-        <div class="song-controls">
+        <div class="song-controls" ${music.reconnecting?"inert":""}>
           ${doBtn("muteMusic",roomAudio.muted?"打开声音":"静音",roomAudio.muted?"volume-x":"volume-2","icon")}
           ${hasQueue?doBtn("prevSong","上一首","skip-back","icon"):doBtn("restartMusic","从头播放","rotate-ccw","icon")}
           <button type="button" data-do="toggleTrack" aria-label="播放">${icon("play")}${icon("pause")}</button>
           ${hasQueue?doBtn("nextSong","下一首","skip-forward","icon"):doBtn("skipMusic","快进 10 秒","fast-forward","icon")}
-          ${doBtn("likeMusic","喜欢这首歌","heart","icon",song.id)}
+          ${doBtn("likeMusic",liked?"取消喜欢":"喜欢这首歌","heart","icon",song.id)}
         </div>`:`<p class="song-offsite">这条推荐没有上传音频，无法同听。</p>${platformLink(song)}`}
     </div>
   </section>`;
@@ -175,6 +213,7 @@ function songDetails(song,liked) {
   const mine=notes.find(isMe);
   return panel("听后留言",`<div class="song-card">
     <div><b>《${esc(song.title)}》</b>${removeBtn(song)}</div>
+    ${song.artist?`<small>${esc(song.artist)}</small>`:""}
     <p>${esc(song.note||"没有附言，听听这首歌吧。")}</p>
     <div>${song.author?`<span>${byline(song)}</span>`:"相遇出品"}${platformLink(song)}</div>
     ${otherLikes?`<p class="other-likes">${icon("heart")}${liked?"两个人都喜欢":nameOf(partner().id)+" 喜欢这首歌"}</p>`:""}</div>
@@ -189,7 +228,10 @@ function musicPage() {
   const song=selectedSong();
   const liked=new Set(rowsOf("songlike").filter(isMe).map(r=>r.song));
   const songs=songList().filter(s=>!music.favorites||liked.has(s.id));
-  return `<div class="stack music-space ${liked.has(song.id)?"is-liked":""}">${songDeck(song)}
+  return `<div class="stack music-space ${liked.has(song.id)?"is-liked":""}">
+    <header class="music-title"><a class="music-back icon" href="${pagePath("record")}" data-page="record" aria-label="返回记录">${icon("arrow-left")}</a><h1>音乐空间</h1>${addBtn("song","推荐歌曲")}</header>
+    ${songDeck(song,liked.has(song.id))}<div class="music-shortcuts">${doBtn("showPlaylist","歌单 · "+songList().length,"list-music","link")}
+      ${doBtn("showMusicNotes","听后留言","message-circle","link")}</div>
     <div class="duo-grid">${panel("我们的歌单",`<div class="song-filter">
       ${[["all","全部"],["liked","我喜欢"]].map(([k,v])=>`<button data-do="filterSongs" data-value="${k}" aria-pressed="${music.favorites===(k==="liked")}">${v}</button>`).join("")}
       <span>${songs.length} 首</span></div><div class="track-list">${songs.map(s=>`
@@ -201,9 +243,15 @@ function musicPage() {
           ${doBtn("likeMusic",liked.has(s.id)?"取消喜欢":"喜欢","heart","icon",s.id)}
         </div>`).join("")||blank("点歌名旁的爱心，收藏你喜欢的歌。","heart")}</div>
       <p class="sub">点歌名即可试听或查看推荐。发起同听后，另一半点「加入同听」就能跟上你的进度。</p>`,
-      addBtn("song","推荐歌曲"),"song-library")}${songDetails(song,liked.has(song.id))}</div></div>`;
+      doBtn("backToPlayer","回到播放器","arrow-up","link"),"song-library")}${songDetails(song,liked.has(song.id))}</div></div>`;
 }
 extraPages.songs=musicPage;
+function focusMusic(selector) {
+  const target=document.querySelector(selector);
+  target.tabIndex=-1;
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:"start",behavior:motionEnabled()?"smooth":"instant"});
+}
 function readSongFile(file) {
   if (file.size>4194304) throw new Error("请选择 4 MiB 以内的 MP3 文件。");
   if (!/\.mp3$/i.test(file.name)) throw new Error("请选择 MP3 文件。");
@@ -259,6 +307,10 @@ function recommendSong() {
 }
 Object.assign(extraActions,{
   song:recommendSong,
+  reconnectRoom:()=>navigator.onLine?reconnectListening():toast("网络恢复后会自动同步。"),
+  backToPlayer:()=>focusMusic("#musicDeck"),
+  showPlaylist:()=>focusMusic(".song-library"),
+  showMusicNotes:()=>focusMusic(".song-notes"),
   filterSongs:value=>{music.favorites=value==="liked";renderBook();},
   writeSongNote:id=>{
     const mine=rowsOf("songnote").find(r=>r.song===id&&isMe(r));
@@ -268,6 +320,7 @@ Object.assign(extraActions,{
   },
   likeMusic:id=>saveTogether("songlike",{id,liked:!rowsOf("songlike").some(r=>r.song===id&&isMe(r))}),
   pickTrack:id=>{
+    if (music.reconnecting) return toast("网络恢复后再切歌。");
     const song=findSong(id);
     if (!song.track) {
       if (music.pending) return;

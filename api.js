@@ -356,7 +356,7 @@ function createApi(store, config, sendMail, waitUntil) {
     const game=route.match(/^\/api\/game\/(gomoku|memory|sketch)$/);
     if (game && ["GET","POST"].includes(method)) {
       if (method==="POST") throttle(route+user.id,90);
-      const execute=()=>gameRequest(store,user,game[1],method,payload,text);
+      const execute=()=>gameRequest(store,user,game[1],method,payload,text,req.headers["x-game-revision"]);
       return json(res,200,method==="POST"?store.transaction(execute):execute());
     }
     ops.track(user);

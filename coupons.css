@@ -135,3 +135,20 @@
   .cp-buttons .outline svg {display:none;}
   .cp-buttons :is(.primary,.outline) {padding:6px 9px;}
 }
+
+.cp-head h1,.install-page h1 {font-size:clamp(25px,3vw,34px);}
+.cp-summary {color:var(--muted);font-size:14px;}
+.cp-unwritten {padding:20px 16px 29px;text-align:center;border-radius:10px;background:var(--wash);}
+.cp-unwritten h2 {font-size:clamp(19px,2.2vw,25px);}
+.cp-unwritten p {font-size:14px;color:var(--copy);max-width:26em;margin:9px auto 21px;}
+.cp-book-art {display:flex;justify-content:center;align-items:center;height:165px;font-size:16px;}
+.cp-book-art span {height:7em;width:6em;background:repeating-linear-gradient(0deg,#fffaf0 0 16px,#f2e9dc 16px 17px);
+  border:3px solid #fffaf0;border-radius:8px 3px 3px 8px;box-shadow:-4px 5px 0 var(--accent),-3px 10px 9px #331f2820;transform:skewY(7deg);display:grid;place-items:center;}
+.cp-book-art span+span {border-radius:3px 8px 8px 3px;transform:skewY(-7deg);box-shadow:4px 5px 0 var(--accent),3px 10px 9px #331f2820;}
+.cp-book-art svg {width:34px;height:34px;stroke-width:1.5;color:var(--accent);fill:var(--tint);}
+@media(max-width:740px) {
+  #couponDesk .cp-head .primary {font-size:14px;min-height:39px;padding:7px 13px;}
+  #couponDesk .cp-banner h2 {font-size:18px;text-wrap:balance;}
+  #couponDesk .cp-tabs {justify-content:space-between;gap:7px;}
+  #couponDesk .cp-wallet {padding-inline:10px;}
+}

@@ -62,8 +62,8 @@ function couponCard(r) {
   </article>`;
 }
 function couponBanner(used) {
-  return `<section class="paper cp-banner"><div><div class="ribbon">${icon("gift")}给 ${nameOf(partner().id)} 的小惊喜</div>
-    <h2>把想为你做的事，写成一张券</h2>
+  return `<section class="paper cp-banner"><div><div class="ribbon">${icon("gift")}给 ${nameOf(partner().id)}</div>
+    <h2>这一次，换我请你</h2>
     <div class="cp-buttons">${doBtn("coupon","自制兑换券","plus","primary")}
       ${goPage("redemptions","兑换纪念册 · "+used,"outline","book-heart")}</div></div>
     <div class="cp-art" aria-hidden="true"><i>${icon("sparkles")}</i><i>${icon("sparkle")}</i>
@@ -92,8 +92,12 @@ function couponPage() {
       blank(active.length?"这个分类暂时没有兑换券。":rows.some(r=>r.status==="used")?"兑现过的券都在兑换纪念册里。":"还没有兑换券，挑一张喜欢的送给对方吧。","ticket")}
     ${items.length>couponView.limit?doBtn("moreCoupons","查看更多","chevron-down","link"):""}
     <p class="sub">收券人申请，送券人兑现后确认。有效期按北京时间计算，已申请的券不会过期。</p></section>`;
-  return `<div id="couponDesk" class="stack">${couponBanner(rows.filter(r=>r.status==="used").length)}
-    ${active.length?wallet+templates:templates+wallet}</div>`;
+  const used=rows.filter(r=>r.status==="used").length;
+  return `<div id="couponDesk" class="stack">
+    <header class="cp-head"><h1>恋爱兑换券</h1>${active.length?doBtn("coupon","送一张券","plus","primary"):""}</header>
+    ${active.length?`<div class="cp-head cp-summary"><span>${icon("ticket")}待我确认 ${active.filter(r=>r.status==="pending"&&isMe(r)).length} 张</span>
+      ${goPage("redemptions","兑换纪念册 · "+used,"link","book-heart")}</div>${wallet}${templates}`:
+      couponBanner(used)+templates+(rows.length?wallet:"")}</div>`;
 }
 
 function couponMemory(r,notes) {
@@ -118,9 +122,12 @@ function redemptionPage() {
     notes.get(r.ticket).push(r);
   }
   return `<div class="stack" id="redemptionBook">
-    <div class="cp-head"><b>${all.length} 份承诺已兑现</b>${goPage("coupons","回到券夹","outline","ticket")}</div>
+    <header class="cp-head"><h1>兑换纪念册</h1>${goPage("coupons","回到券夹","link","ticket")}</header>
+    ${all.length?`<p class="cp-summary">${all.length} 份承诺已兑现</p>`:""}
     ${all.length?all.slice(0,couponView.albumLimit).map(r=>couponMemory(r,notes.get(r.id)||[])).join(""):
-      panel("第一张券，等你们来兑现",blank("送券人确认兑现后，双方都能在这里写下回忆、选一张照片。","book-heart"),goPage("coupons","去送券","link","gift"))}
+      `<section class="cp-unwritten"><div class="cp-book-art" aria-hidden="true"><span>${icon("heart")}</span><span>${icon("stamp")}</span></div>
+       <h2>留给第一次兑现的那天</h2><p>送券人确认兑现后，两个人都能在这里写下回忆、选一张照片。</p>
+       ${goPage("coupons",rowsOf("coupon").some(r=>r.status==="pending")?"查看待兑现的券":"去挑一张券","primary","ticket")}</section>`}
     ${all.length>couponView.albumLimit?doBtn("olderCoupons","更早的记录","chevron-down","link"):""}
   </div>`;
 }

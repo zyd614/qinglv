@@ -68,6 +68,7 @@ const assets = new Map([
   ...["harbor","bloom"].map(name=>["/"+name+".svg",[name+".svg","image/svg+xml"]]),
   ["/fflate.js", ["node_modules/fflate/umd/index.js", "text/javascript"]],
   ...["catalog","explore","life","play","arcade","cottage","keepsakes"].map(key=>["/"+key+".js",[key+".js","text/javascript"]]),
+  ["/arcade.css",["arcade.css","text/css"]],
   ["/explore.css", ["explore.css","text/css"]],
   ["/camera.svg", ["camera.svg", "image/svg+xml"]],
   ["/letters.svg", ["letters.svg", "image/svg+xml"]],

@@ -115,7 +115,9 @@ async function api(route, method = "GET", body = {}, reset = false) {
   const start=performance.now(),base=state;
   const canStream=typeof ReadableStream!=="undefined"&&typeof TextDecoder!=="undefined";
   const response = await fetch("/api/" + route, {
-    method, headers: { "Content-Type": "application/json",
+    method, signal:route.startsWith("game/")?globalThis.AbortSignal?.timeout?.(10000):undefined,
+    headers: { "Content-Type": "application/json",
+      ...(method==="GET"&&route.startsWith("game/")&&body.revision!=null&&{"X-Game-Revision":String(body.revision)}),
       ...(canStream && {"X-Encounter-Sync": reset?"v1":memberVersions.get(base)||"v1"}),
       ...(base?.space && { "X-Encounter-Space": base.space.id }),
       ...(base && { "X-Encounter-User": base.user.id || "admin" }) },
@@ -151,6 +153,7 @@ async function api(route, method = "GET", body = {}, reset = false) {
 
 function signOut() {
   resetAlbum();
+  if ($("gameScripts").dataset.ready) resetGames();
   clearPostOffice();
   leaveMusic();
   clearChatDraft();
@@ -222,6 +225,7 @@ function render(next) {
     resetCoupons();
     resetAlbum();
     if ($("mapScripts").dataset.ready) resetTravel();
+    if ($("gameScripts").dataset.ready) resetGames();
     resetCalendar();
     resetMoodPage();
     resetHundred();

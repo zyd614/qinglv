@@ -190,3 +190,15 @@ body[data-scene=none] #welcome .hero-art {display:none;}
 @media(prefers-reduced-motion:no-preference) {
   .studio-scene {transition:background-color .2s ease;}
 }
+
+.install-page h1 {margin-bottom:18px;}
+.install-page .app-preview {border-radius:12px;position:relative;isolation:isolate;background-color:var(--wash);overflow:hidden;}
+.install-page .app-preview:before {content:"";position:absolute;z-index:-1;inset:0;background:var(--illustration) center/cover;opacity:.15;}
+.install-page h2 {font-size:21px;color:var(--ink);}
+.install-page .app-preview p {font-size:14px;line-height:1.7;max-width:23em;margin-top:6px;}
+@media(max-width:760px) {
+  .install-page .app-preview {display:grid;grid-template-columns:auto minmax(0,1fr);text-align:left;padding:20px 15px;align-items:center;gap:15px;}
+  .install-page .app-preview img {width:66px;height:66px;}
+  .install-page .app-preview h2 {font-size:19px;}
+  .install-page .app-preview .primary {grid-column:1/-1;width:100%;}
+}

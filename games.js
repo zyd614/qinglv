@@ -77,11 +77,15 @@ function play(kind,g,me,other,b,text) {
   }
 }
 
-function gameRequest(store,user,kind,method,b,text) {
+function gameRequest(store,user,kind,method,b,text,seen) {
   const space=user.space_id, me=user.id;
   requireValue(space,"请先完成配对。",403);
   const row=store.one("SELECT revision,data FROM game_tables WHERE space_id=? AND kind=?",space,kind);
-  let revision=row?.revision||0, game=row?JSON.parse(row.data):null;
+  let revision=row?.revision||0;
+  // A mismatched pair can flip back without a new move. Always send the board for that poll.
+  if (method==="GET"&&seen===String(revision)&&kind!=="memory") return {revision,unchanged:true};
+  let game=row?JSON.parse(row.data):null;
+  if (method==="GET"&&seen===String(revision)&&!game?.until) return {revision,unchanged:true};
   if (game?.until && Date.now()>=game.until) {
     game.flipped=[];
     game.until=0;

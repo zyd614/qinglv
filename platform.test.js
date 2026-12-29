@@ -15,8 +15,8 @@ async function site(t, options={}) {
   const url = `http://127.0.0.1:${server.address().port}/api/`;
   return function client() {
     let cookie = "";
-    async function request(route, method = "GET", data, status = 200) {
-      const result = await fetch(url + route, { method, headers: { cookie, "content-type": "application/json" },
+    async function request(route, method = "GET", data, status = 200, headers={}) {
+      const result = await fetch(url + route, { method, headers: { cookie, "content-type": "application/json", ...headers },
         body: data && JSON.stringify(data) });
       if (result.headers.has("set-cookie")) cookie = result.headers.get("set-cookie").split(";")[0];
       if (Array.isArray(status)) {
@@ -583,6 +583,11 @@ test("双人游戏隔离、过期回合拒绝、五子棋胜负判定与猜词�
   await a.post("game/sketch",start);
   await a.post("game/sketch",{revision:1,drawing:[[1,30,40,70,80]],word:"谜底"});
   assert.ok(!JSON.stringify(await b.get("game/sketch")).includes("谜底"));
+  const poll=rev=>b.request("game/sketch","GET",null,200,{"X-Game-Revision":String(rev)});
+  assert.deepEqual(await poll(2),{revision:2,unchanged:true});
+  const missed=await poll(1);
+  assert.equal(missed.game.word,undefined);
+  assert.deepEqual(missed.game.drawing,[[1,30,40,70,80]]);
   const solved=await b.post("game/sketch",{revision:2,guess:"谜底"});
   assert.equal(solved.game.word,"谜底");
   const game=await a.post("game/memory",start);
@@ -591,4 +596,20 @@ test("双人游戏隔离、过期回合拒绝、五子棋胜负判定与猜词�
   const visible=await b.get("game/memory");
   assert.equal(visible.game.deck.filter(card=>card!==null).length,1);
   await a.post("game/memory",{revision:2,index:10},409);
+});
+
+test("翻牌等待结束时，即使回合版本没变也要盖回两张牌",()=>{
+  const {gameRequest}=require("./games");
+  const board={deck:[0,1,0,1],flipped:[0,1],matched:[],until:Date.now()+60000};
+  const store={one:()=>({revision:3,data:JSON.stringify(board)})};
+  const read=()=>gameRequest(store,{id:"a",space_id:"one"},"memory","GET",{},null,"3");
+  assert.deepEqual(read().game.deck,[0,1,null,null]);
+  board.until=Date.now()-1;
+  const done=read();
+  assert.equal(done.revision,3);
+  assert.equal(done.game.until,0);
+  assert.deepEqual(done.game.deck,[null,null,null,null]);
+  assert.deepEqual(done.game.flipped,[]);
+  board.until=0;
+  assert.deepEqual(read(),{revision:3,unchanged:true});
 });

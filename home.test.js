@@ -127,3 +127,22 @@ test("到期礼盒只用目标编号跳转，隐藏名称与正文，静音和�
   assert.equal(reminders([gift,{kind:"quietprefs",author:"a",muted:["gifts"]}]).length,0);
   assert.equal(reminders([gift,{kind:"quietprefs",author:"b",muted:["gifts"]}]).length,1);
 });
+
+test("五子棋只标出穿过最后一手的胜线，横竖或两个斜向均不能跨边界",()=>{
+  const context=vm.createContext({
+    extraPages:{},extraActions:{},setInterval:()=>{},
+    window:{addEventListener(){}},document:{addEventListener(){}}
+  });
+  vm.runInContext(readFileSync(join(__dirname,"arcade.js"),"utf8"),context);
+  for (const step of [1,15,14,16]) {
+    const indices=[-2,-1,0,1,2].map(n=>112+step*n);
+    const board=Array(225).fill(0);
+    for (const i of indices) board[i]=2;
+    const game={board,last:112,winner:"player"};
+    assert.deepEqual(Array.from(context.winningStones(game)).sort((a,b)=>a-b),indices);
+    assert.equal(context.winningStones({...game,winner:"over"}).length,0);
+  }
+  const board=Array(225).fill(0);
+  board.fill(1,12,17);
+  assert.equal(context.winningStones({board,last:14,winner:"player"}).length,0);
+});
