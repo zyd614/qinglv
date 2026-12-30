@@ -61,6 +61,7 @@ const assets = new Map([
   ["/coupons.css",["coupons.css","text/css"]],
   ["/journal-look.css",["journal-look.css","text/css"]],
   ["/album.css",["album.css","text/css"]],
+  ["/writing.js",["writing.js","text/javascript"]],
   ["/album.js",["album.js","text/javascript"]],
   ["/journal-look.js",["journal-look.js","text/javascript"]],
   ["/seawall.webp",["seawall.webp","image/webp"]],

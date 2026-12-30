@@ -24,6 +24,38 @@ test("发布的所有前端脚本都能解析，页面脚本之间没有重复�
   new vm.Script(sources.join("\n;\n"),{filename:"index.html"});
 });
 
+test("日常草稿默认不落盘，仅按选择保存文字，换账号、换空间和过期时清除",()=>{
+  const source=readFileSync(join(__dirname,"writing.js"),"utf8");
+  const person={user:{id:"alice"},space:{id:"sea"}};
+  const storage=new Map();
+  const sessionStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
+  const open=()=>{
+    const env=vm.createContext({state:null,sessionStorage,dailyStorageKey:"test",
+      document:{querySelectorAll:()=>[]},$:()=>({open:false})});
+    vm.runInContext(source,env);
+    return env;
+  };
+  const draft={requestId:require("node:crypto").randomUUID(),text:"看海",file:{name:"private.png",bytes:"private"}};
+  const first=open();
+  first.state=person;
+  first.storeDailyText(draft);
+  assert.equal(storage.size,0);
+  first.storeDailyText({...draft,keep:true});
+  assert.ok(!storage.get("test").includes("private"));
+  const next=open();
+  next.syncDailyDraft(person);
+  assert.equal(vm.runInContext("dailyDraft.text",next),draft.text);
+  assert.equal(vm.runInContext("dailyDraft.missing",next),true);
+  for (const patch of [{user:{id:"bob"}},{space:{id:"other"}},{space:null},{}]) {
+    first.storeDailyText({...draft,keep:true});
+    if (!Object.keys(patch).length) storage.set("test",JSON.stringify({...JSON.parse(storage.get("test")),until:1}));
+    const fresh=open();
+    fresh.syncDailyDraft({...person,...patch});
+    assert.equal(fresh.hasDailyDraft(),false);
+    assert.equal(storage.size,0);
+  }
+});
+
 test("公开登录只加载首屏资源，地图、游戏、导出和管理员脚本分别按需加载",()=>{
   const html=readFileSync(join(__dirname,"index.html"),"utf8");
   const first=html.replace(/<template\b[\s\S]*?<\/template>/g,"");

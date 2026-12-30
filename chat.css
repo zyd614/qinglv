@@ -79,3 +79,12 @@
   #noteForm .primary{min-width:52px;padding-inline:8px}
   #emojiBox{left:3px;max-width:97%}
 }
+
+@media(max-width:760px) {
+  html[data-keyboard=mail] #signed :is(.top,.crumb,.mail-filters) {display:none;}
+  html[data-keyboard=mail] #signed .journal[data-page=messages] .mailbox:has(#noteForm:focus-within) {
+    position:fixed;inset:auto 0 var(--keyboard-bottom);height:var(--visible-height);min-height:0;z-index:10;
+  }
+  html[data-keyboard=mail] #signed .mail-header {padding-block:6px;}
+  html[data-keyboard=mail] #signed #mailExtras {max-height:calc(var(--visible-height)*.19);overflow:auto;}
+}

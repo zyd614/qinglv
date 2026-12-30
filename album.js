@@ -165,57 +165,134 @@ function chooseBookPhotos(id,kind) {
 }
 
 function uploadAlbum(album) {
-  const owner=state.user.id,space=state.space.id;
   const hint=album?`新照片将加入《${esc(bookById(album).title)}》，并逐张发布到日常。`:"每张照片都会发布为一篇日常。";
-  let done=0,urls=[];
-  const cleanup=()=>{urls.forEach(url=>URL.revokeObjectURL(url));urls=[];};
-  albumEditor("上传照片",`<p class="sub">${hint}一次最多 12 张，支持 JPG、PNG 和 WebP，每张不超过 24 MB。</p>
-    <label>选择照片<input id="albumFiles" type="file" multiple required accept="image/jpeg,image/png,image/webp"></label>
-    <div id="uploadStrip"></div>${noteBox("给这组照片写一句话（选填）","content",500)}
-    <p class="sub" role="status" id="uploadProgress"></p>`,"上传并发布",async ({content})=>{
-    const files=[...input.files];
-    if (!files.length||files.length>12) throw new Error("请一次选择 1 至 12 张照片。");
+  let done=0,queue=[],pause=false;
+  function cleanup() {
+    for (const item of queue) URL.revokeObjectURL(item.url);
+    queue=[];
+  }
+  albumEditor("上传照片",`<p class="sub">${hint}</p>
+    <input id="albumFiles" type="file" class="visually-hidden" multiple accept="image/jpeg,image/png,image/webp">
+    <label class="choose-photos" for="albumFiles">${icon("image-plus")}选择照片</label>
+    <div id="uploadStrip"></div>
+    <progress id="uploadMeter" aria-label="已发布照片" hidden></progress>
+    <p class="sub" role="status" id="uploadProgress"></p>
+    ${noteBox("给这组照片写一句话（选填）","content",500)}`,"上传并发布",async ({content})=>{
+    if (!queue.length) throw new Error("请先选择照片。");
+    if (done===queue.length) return;
+    pause=false;
     input.disabled=true;
-    const active=()=>input.isConnected&&$("modal").open&&state?.space?.id===space&&state.user.id===owner;
+    caption.readOnly=true;
+    $("editHint").replaceChildren();
+    const counter=document.createElement("span"),stop=document.createElement("button");
+    stop.type="button";
+    stop.className="link";
+    stop.textContent="暂停";
+    stop.onclick=()=>{pause=true;stop.disabled=true;stop.textContent="本张发完后暂停";};
+    $("editHint").append(counter,stop);
     try {
-      resetDailyFilters();
-      while (done<files.length&&active()) {
-        progress.textContent=`正在上传第 ${done+1} 张，共 ${files.length} 张`;
-        const image=await prepareImage(files[done],1920);
-        if (!image) throw new Error("不能上传空文件。");
+      await publishing(async active=>{
+        resetDailyFilters();
+        while (done<queue.length&&active()&&!pause) {
+          const item=queue[done];
+          const n=done+1;
+          counter.textContent=`${n} / ${queue.length}`;
+          stop.hidden=n===queue.length;
+          mark(item,"sending","处理中");
+          progress.textContent=`正在处理第 ${n} 张照片`;
+          const image=await prepareImage(item.file,1920);
+          if (!image) throw new Error("不能上传空文件。");
+          if (!active()) return;
+          mark(item,"sending","发布中");
+          progress.textContent=`正在发布第 ${n} 张照片`;
+          await change("dailies","POST",{image,content,album,requestId:item.requestId});
+          if (!active()) return;
+          mark(item,"sent","已发布");
+          meter.value=++done;
+        }
         if (!active()) return;
-        await change("dailies","POST",{image,content,album});
-        strip.children[done++].classList.add("sent");
-      }
-      if (!active()) return;
-      if (!album&&albumRoute().mode==="books") selectAlbum("wall");
-      toast(`已上传 ${done} 张照片。`);
+        if (done<queue.length) {
+          progress.textContent=`已暂停，下次从第 ${done+1} 张继续。`;
+          return;
+        }
+        if (!album&&albumRoute().mode==="books") selectAlbum("wall");
+        toast(`已上传 ${done} 张照片。`);
+      });
+      if (done<queue.length) return false;
     } catch(error) {
-      progress.textContent=`已发布 ${done} 张。再次提交会从第 ${done+1} 张继续。`;
+      if (queue[done]) {
+        mark(queue[done],"failed","待重试");
+        progress.textContent=`第 ${done+1} 张未确认，可重试或移除这张照片。`;
+      }
       throw error;
-    } finally {input.disabled=false;}
+    } finally {
+      if (input.isConnected) describe();
+    }
   });
-  const input=$("albumFiles"),strip=$("uploadStrip"),progress=$("uploadProgress");
+  const input=$("albumFiles"),strip=$("uploadStrip"),progress=$("uploadProgress"),meter=$("uploadMeter");
+  const caption=$("fields").querySelector("textarea");
+  function describe() {
+    const total=queue.length;
+    input.disabled=done>0;
+    input.nextElementSibling.hidden=done>0;
+    caption.readOnly=done>0;
+    $("editHint").textContent=done?`已发布 ${done} / ${total} 张`:total?`已选 ${total} 张`:"最多 12 张";
+    $("save").textContent=done&&done===total?"完成":done?"继续发布":
+      strip.querySelector(".failed")?"重试发布":"上传并发布";
+    meter.hidden=!total;
+    meter.max=total||1;
+    meter.value=done;
+    strip.hidden=!total;
+    if (!total) progress.textContent="JPG、PNG 或 WebP，每张不超过 24 MB。";
+    if (done&&done===total) progress.textContent="所选照片均已发布。";
+  }
+  function mark(item,status,text) {
+    item.tile.className=status;
+    item.tile.querySelector("span").textContent=text;
+    item.tile.querySelector("button").hidden=["sent","sending"].includes(status);
+    if (status==="failed"||status==="sending") {
+      const top=item.tile.offsetTop,bottom=top+item.tile.offsetHeight;
+      if (top<strip.scrollTop||bottom>strip.scrollTop+strip.clientHeight) strip.scrollTop=top;
+    }
+  }
+  function add(file) {
+    const tile=document.createElement("div"),url=URL.createObjectURL(file);
+    const item={file,url,tile,requestId:publishingId()};
+    queue.push(item);
+    tile.innerHTML=`<img alt=""><span></span><button type="button" aria-label="移除照片">${icon("x")}</button>`;
+    const img=tile.querySelector("img"),remove=tile.querySelector("button");
+    img.src=url;
+    img.alt=file.name;
+    remove.setAttribute("aria-label","移除 "+file.name);
+    remove.onclick=()=>{
+      queue.splice(queue.indexOf(item),1);
+      URL.revokeObjectURL(url);
+      tile.remove();
+      $("modalError").textContent="";
+      progress.textContent="";
+      describe();
+    };
+    strip.append(tile);
+  }
   $("modal").addEventListener("close",cleanup,{once:true});
   input.onchange=()=>{
-    cleanup();
-    done=0;
-    strip.replaceChildren();
-    $("modalError").textContent="";
-    progress.textContent="";
-    if (input.files.length>12) {
-      input.value="";
+    const files=[...input.files];
+    input.value="";
+    if (!files.length) return;
+    if (files.length>12) {
       $("modalError").textContent="一次最多选择 12 张照片。";
       return;
     }
-    for (const file of input.files) {
-      const img=new Image();
-      img.src=URL.createObjectURL(file);
-      urls.push(img.src);
-      img.alt=file.name;
-      strip.append(img);
-    }
+    cleanup();
+    strip.replaceChildren();
+    $("modalError").textContent="";
+    progress.textContent="";
+    for (const file of files) add(file);
+    describe();
+    icons();
   };
+  caption.oninput=()=>{for (const item of queue) item.requestId=publishingId();};
+  describe();
 }
 
 Object.assign(extraActions,{

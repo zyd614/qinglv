@@ -52,6 +52,61 @@ async function platform(t) {
   return {store,media,vault,a,b,c,session,admin,space:space.id,alice:aa.user.id,bob:bb.user.id};
 }
 
+test("日常重试复用原记录，按作者隔离，不重复写入相册、媒体和奖励",async t=>{
+  const {a,b,c,media,vault,store}=await platform(t);
+  const post={content:" 一起看海 ",requestId:randomUUID()};
+  await c("dailies",post,403);
+  await a("dailies",{...post,requestId:"bad"},400);
+  const created=await a("dailies",post,201);
+  assert.deepEqual((await a("dailies",post)).dailies,created.dailies);
+  await a("dailies",{...post,content:"改过了"},409);
+  await a("dailies",{...post,image:picture},409);
+  assert.equal((await b("dailies",post,201)).dailies.length,2);
+  const first=(await a("dailies",{image:picture},201)).dailies.find(row=>row.image).id;
+  const book=data=>data.together.rows.find(row=>row.kind==="photobook");
+  const {id:album}=book(await a("together/photobook",{title:"相片",photos:[first]}));
+  const photo={requestId:randomUUID(),image:picture,album};
+  const sent=await a("dailies",photo,201);
+  const retry=await a("dailies",photo);
+  assert.equal(retry.dailies.length,4);
+  assert.equal(retry.together.balance,sent.together.balance);
+  assert.deepEqual(book(retry).photos,book(sent).photos);
+  assert.equal(book(retry).photos.length,2);
+  assert.equal(media.size,2);
+  assert.equal(vault.size,2);
+  const id=created.dailies[0].id;
+  store.transaction(()=>{
+    require("./recycling").stashEntry(store,id);
+    store.run("DELETE FROM entries WHERE id=?",id);
+  });
+  await a("dailies",post,409);
+  assert.equal((await b("state")).dailies.length,3);
+});
+
+test("同一次发布的两个请求交错写入媒体时，只提交一篇日常并清理暂存副本",async t=>{
+  const {a,store,media,vault}=await platform(t);
+  const photo={requestId:randomUUID(),image:picture};
+  const started=Promise.withResolvers(),resume=Promise.withResolvers();
+  const put=vault.put.bind(vault);
+  vault.put=async(key,value)=>{
+    vault.put=put;
+    started.resolve();
+    await resume.promise;
+    return put(key,value);
+  };
+  const slow=a("dailies",photo);
+  await started.promise;
+  const first=await a("dailies",photo,201);
+  resume.resolve();
+  assert.deepEqual((await slow).dailies,first.dailies);
+  assert.equal(first.dailies.length,1);
+  assert.equal(store.one("SELECT count(*) AS n FROM media_cleanup").n,1);
+  store.run("UPDATE media_cleanup SET active_until=1,mirror_until=1");
+  await cleanMedia(store);
+  assert.equal(media.size,1);
+  assert.equal(vault.size,1);
+});
+
 test("仅站长可按需统计两个 R2 桶，合并并发查询、跟随游标、隐藏键名，并标注不完整的结果",async t=>{
   const {a,store,media,vault,admin,alice}=await platform(t);
   const path="admin/r2-usage";

@@ -408,3 +408,15 @@ body[data-font=auto] #journal .index-cover:is(.record,.play) h1 {font:400 clamp(
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after {transition-duration:0s!important;animation:none!important;scroll-behavior:auto!important;}
 }
+
+@media(max-width:760px) {
+  html[data-keyboard=editor] body #modal[open] {
+    position:fixed;inset:auto 0 var(--keyboard-bottom);margin:0 auto;
+    max-height:calc(var(--visible-height) - 8px);padding-bottom:0;animation:none;
+  }
+  html[data-keyboard=editor] #modal[open]>.section-head,
+  html[data-keyboard=editor] #modal .editor-foot {padding-block:5px;}
+  html[data-keyboard=editor] #modal #fields {padding-block:10px;}
+  html[data-keyboard=editor] #modal #fields textarea {max-height:calc(var(--visible-height)*.4);}
+  html[data-keyboard=editor] #modal #modalError {max-height:calc(var(--visible-height)*.16);}
+}

@@ -142,7 +142,7 @@ Object.assign(extraActions,{
   restoreMine:id=>change("privacy/restore","POST",{id}),
   personalZip:()=>verifyBox("导出我的数据","浏览器会生成未加密的 ZIP，包含你的资料、头像、背景、反馈和当前空间里你发布的日常、照片、留言、语音、音乐、心愿与互动。合拍只导出你拍的部分。共同编辑的回忆册只包含能确认由你修改的内容。未到期信件不包含正文。",downloadPersonal),
   clearPersonal:()=>verifyBox("清理资料","将结束位置分享，清除头像、背景照片、邮箱、生日、心情与历史、小事里的个人想做标记和感想、自己创建的合拍关联、静音偏好、收藏、反馈和邀请码，同时退出榜单。保留账号、昵称和双人手记。这项操作不进入回收站。",
-    async data=>{await change("privacy/clear","POST",data);toast("资料已清理。");},true),
+    async data=>{await change("privacy/clear","POST",data);clearDailyDraft();toast("资料已清理。");},true),
   closeAccount:()=>{
     if (state.space) return openEditor("注销前先解除配对",`<p class="sub">请先导出资料，然后完成解绑。双方确认后有 24 小时冷静期，待管理员批准后可重新登录注销。</p>
       <div class="data-actions">${doBtn("personalZip","导出我的数据","download","primary")}${serviceButton("separation","配对管理","heart-handshake")}</div>`);

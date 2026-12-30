@@ -131,23 +131,79 @@ const paperEase="cubic-bezier(.18,.76,.26,1)";
 function motionEnabled() {
   return typeof Element.prototype.animate==="function"&&!matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
-function enterPage(elements,dy=12) {
+const paperMotion=new WeakMap();
+function enterPage(elements,dy=12,dx=0) {
   if (!motionEnabled()) return;
-  elements.filter(Boolean).forEach((el,i)=>{
-    el.animate([{opacity:.28,transform:`translateY(${dy}px)`},{opacity:1,transform:"translateY(0)"}],
-      {duration:280,delay:Math.min(i,3)*36,easing:paperEase,fill:"backwards"});
+  [...new Set(elements.filter(el=>el&&!el.hidden))].forEach((el,i)=>{
+    paperMotion.get(el)?.cancel();
+    const move=el.animate([
+      {opacity:.4,transform:`translate(${dx}px,${dy}px)`},
+      {opacity:1,transform:"none"}
+    ],{duration:260,delay:Math.min(i,3)*30,easing:paperEase,fill:"backwards"});
+    paperMotion.set(el,move);
   });
 }
-function animateJournal() {
+function animateJournal(previous) {
   if (!motionEnabled()) return;
+  const level=key=>pageInfo[key]?.[2]?1:0;
+  const dx=previous?14*(level(tab)-level(previous)):0;
   if (tab==="home") {
-    enterPage([$("welcome"),document.querySelector(".today-page"),document.querySelector(".home-grid")]);
+    enterPage([$("welcome"),document.querySelector(".today-page"),document.querySelector(".home-grid")],dx?3:10,dx);
     return;
   }
   const page=$("page");
   if (page.querySelector(".index-cover")) {
-    enterPage([page.querySelector(".index-cover"),...page.querySelectorAll(".index-groups section")]);
+    enterPage([page.querySelector(".index-cover"),...page.querySelectorAll(".index-groups section")],dx?3:10,dx);
     return;
   }
-  enterPage([page.querySelector(".subheading"),page.lastElementChild],9);
+  enterPage([page.querySelector(".subheading"),page.lastElementChild],dx?3:8,dx);
+}
+
+// Some mobile browsers resize only the visual viewport when a keyboard opens.
+// Leave native layout resizing and pinch zoom alone.
+if (window.visualViewport) {
+  const viewport=window.visualViewport,root=document.documentElement;
+  let pending=false;
+  function fitEditor() {
+    pending=false;
+    const field=document.activeElement;
+    const inModal=field?.closest("#modal[open]");
+    const inChat=field?.closest("#noteForm");
+    const keyboard=innerWidth<=760&&Math.abs(viewport.scale-1)<.02&&innerHeight-viewport.height>90&&
+      (inModal||inChat)&&field.matches("textarea,input:not([type=button],[type=checkbox],[type=radio],[type=file],[type=range])");
+    if (!keyboard) {
+      if (root.hasAttribute("data-keyboard")) {
+        root.removeAttribute("data-keyboard");
+        root.style.removeProperty("--visible-height");
+        root.style.removeProperty("--keyboard-bottom");
+      }
+      return;
+    }
+    const pane=inChat&&document.getElementById("conversation");
+    const atBottom=pane&&pane.scrollHeight-pane.clientHeight-pane.scrollTop<48;
+    root.dataset.keyboard=inModal?"editor":"mail";
+    root.style.setProperty("--visible-height",Math.floor(viewport.height)+"px");
+    root.style.setProperty("--keyboard-bottom",Math.max(0,Math.ceil(innerHeight-viewport.height-viewport.offsetTop))+"px");
+    if (inModal) {
+      const fields=document.getElementById("fields");
+      const area=fields.getBoundingClientRect(),rect=field.getBoundingClientRect();
+      if (rect.height<=area.height) {
+        if (rect.bottom>area.bottom) fields.scrollTop+=rect.bottom-area.bottom+4;
+        else if (rect.top<area.top) fields.scrollTop+=rect.top-area.top-4;
+      }
+    } else if (pane) {
+      if (atBottom) pane.scrollTop=pane.scrollHeight;
+      alignQuotedNote();
+    }
+  }
+  function requestFit() {
+    if (pending) return;
+    pending=true;
+    requestAnimationFrame(fitEditor);
+  }
+  viewport.addEventListener("scroll",requestFit);
+  viewport.addEventListener("resize",requestFit);
+  window.addEventListener("resize",requestFit);
+  document.addEventListener("focusin",requestFit);
+  document.addEventListener("focusout",requestFit);
 }

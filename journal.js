@@ -45,6 +45,7 @@ function renderBook() {
   const previousScroll = log?.scrollTop || 0;
   const agendaPane=!arriving&&tab==="calendar"&&$("agendaBody");
   const agendaScroll=agendaPane?.scrollTop;
+  const previous=$("journal").dataset.page;
   $("journal").dataset.page = tab;
   document.title=pageInfo[tab][0]+" · "+state.site.title;
   const agenda=upcoming(),updates=ourUpdates(agenda);
@@ -63,7 +64,7 @@ function renderBook() {
   if (homeOffset) window.scrollTo({top:homeOffset,behavior:"instant"});
   restorePlanView(planMark);
   if (searchFocus) searchFocus();
-  if (arriving) animateJournal();
+  if (arriving) animateJournal(previous);
 }
 
 function recordActions(item) {

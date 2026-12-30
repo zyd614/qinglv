@@ -10,6 +10,7 @@ const colors = { rose: "樱粉", ocean: "雾蓝", sage: "薄荷", lilac: "紫藤
 const textures = { paper: "柔雾", lines: "细线", blush: "渐变",grid:"方格",dots:"点阵" };
 const moods = { "想你": "heart", "开心": "sun", "平静": "cloud", "抱抱": "hand-heart" };
 let signingUp = false;
+const dailyStorageKey="encounter:daily";
 let toastTimer;
 let version = 0;
 let previewURL;
@@ -115,7 +116,8 @@ async function api(route, method = "GET", body = {}, reset = false) {
   const start=performance.now(),base=state;
   const canStream=typeof ReadableStream!=="undefined"&&typeof TextDecoder!=="undefined";
   const response = await fetch("/api/" + route, {
-    method, signal:route.startsWith("game/")?globalThis.AbortSignal?.timeout?.(10000):undefined,
+    method, signal:route.startsWith("game/")?globalThis.AbortSignal?.timeout?.(10000):
+      route==="dailies"&&body.requestId?globalThis.AbortSignal?.timeout?.(60000):undefined,
     headers: { "Content-Type": "application/json",
       ...(method==="GET"&&route.startsWith("game/")&&body.revision!=null&&{"X-Game-Revision":String(body.revision)}),
       ...(canStream && {"X-Encounter-Sync": reset?"v1":memberVersions.get(base)||"v1"}),
@@ -152,6 +154,7 @@ async function api(route, method = "GET", body = {}, reset = false) {
 }
 
 function signOut() {
+  clearDailyDraft();
   resetAlbum();
   resetRecall();
   if ($("gameScripts").dataset.ready) resetGames();
@@ -219,6 +222,7 @@ function avatar(person) {
 }
 
 function render(next) {
+  syncDailyDraft(next);
   if (!next.space||state?.space?.id!==next.space.id||state?.user.id!==next.user.id) {
     clearPostOffice();
     resetQuiz();
@@ -408,7 +412,7 @@ function birthdayText(birthday) {
 
 const partner = () => Object.values(state.profiles).find(person => person.id !== state.user.id);
 const tabLink = (target, label) => `<button class="link" data-tab="${target}">${label} ${icon("arrow-up-right")}</button>`;
-const action = (name, label, glyph, style = "primary") => `<button class="${style}" data-action="${name}">${icon(glyph)} ${label}</button>`;
+const action = (name, label, glyph, style = "primary") => `<button class="${style}" data-action="${name}">${icon(glyph)} ${name==="post"&&label==="写日常"&&hasDailyDraft()?"继续写":label}</button>`;
 
 function renderJournal() {
   const { user, space } = state;
@@ -472,8 +476,8 @@ $("editor").onsubmit = event => {
   const action = saveAction;
   busy($("save"), async () => {
     $("modalError").textContent = "";
-    await action(data);
-    if (saveAction === action) $("modal").close();
+    const result = await action(data);
+    if (result!==false && saveAction === action) $("modal").close();
   });
 };
 
@@ -485,41 +489,25 @@ function radio(name, values, current, title) {
 }
 
 function watchFile() {
-  const input = $("upload");
-  const preview = $("filePreview");
-  const remove = $("removeFile");
-  const photoMode = !$("profileName");
+  const input = $("upload"), preview = $("filePreview"), remove = $("removeFile");
   const update = () => {
     if (previewURL) URL.revokeObjectURL(previewURL);
     const file = input.files[0];
     previewURL = file ? URL.createObjectURL(file) : null;
-    const src = previewURL || (!photoMode && !$("clearAvatar").value && state.user.image);
-    preview.hidden = !src;
-    remove.hidden = !src;
+    const src = previewURL || (!$("clearAvatar").value && state.user.image);
+    preview.hidden = remove.hidden = !src;
     if (src) preview.src = src;
-    if (photoMode) {
-      $("photoLabel").textContent = src?"换一张照片":"添加照片";
-      $("dailyInput").rows=src?3:5;
-      $("modalError").textContent="";
-    }
-    else $("avatarFallback").hidden = !!src;
+    $("avatarFallback").hidden = !!src;
   };
   input.onchange = update;
   remove.onclick = () => {
-    if (!photoMode) $("clearAvatar").value = "yes";
+    $("clearAvatar").value = "yes";
     input.value = "";
     update();
   };
-  if (!photoMode) {
-    $("profileAvatar").oninput = event => {
-      $("avatarFallback").textContent = event.target.value || Array.from($("profileName").value)[0] || "♡";
-    };
-  } else {
-    $("dailyInput").oninput = event => {
-      $("dailyCount").textContent = event.target.value.length + " / 500";
-      $("modalError").textContent = "";
-    }
-  }
+  $("profileAvatar").oninput = event => {
+    $("avatarFallback").textContent = event.target.value || Array.from($("profileName").value)[0] || "♡";
+  };
   update();
 }
 
@@ -576,30 +564,6 @@ function editSince() {
   openEditor("在一起的日子", `<p class="sub">从这一天开始计算相伴天数，两个人会同时看到。</p>
    <label for="sinceDate">在一起的第一天</label><input name="since" id="sinceDate" type="date"
    value="${state.space.since}" max="${localToday()}" required>`,"保存纪念日",data=>change("anniversary","PATCH",data));
-}
-
-function compose() {
-  const today=new Date();
-  openEditor("写日常", `<div class="entry-date"><time>${today.getMonth()+1} 月 ${today.getDate()} 日　周${"日一二三四五六"[today.getDay()]}</time>
-      <small id="dailyCount">0 / 500</small></div>
-    <textarea name="content" id="dailyInput" aria-label="日常内容" maxlength="500" rows="5"
-      placeholder="今天想记下什么？"></textarea>
-    <div class="photo-zone">
-      <img class="preview" id="filePreview" hidden alt="照片预览">
-      <button type="button" class="icon" aria-label="移除照片" id="removeFile" hidden>${icon("x")}</button>
-    </div>
-    <div class="daily-attach">${upload}
-      <label id="selectPhoto" for="upload">${icon("image-plus")}<span id="photoLabel">添加照片</span></label>
-    </div>`,
-    "发布日常", async data => {
-      data.image = await prepareImage(data.image, 1920);
-      if (!data.content.trim() && !data.image) throw new Error("写几句话或添加一张照片吧。");
-      resetDailyFilters();
-      await change("dailies","POST",data);
-      toast("已记在你们的手记里。");
-    },"发布到双人手记");
-  $("modal").dataset.kind="daily";
-  watchFile();
 }
 
 function editMail() {
@@ -703,5 +667,7 @@ document.addEventListener("visibilitychange", () => {
 icons();
 initCommunity();
 refresh().catch(error=>{
-  if (error.status!==401&&!state) $("formError").textContent=error.message;
+  if (error.status===401&&!state) {
+    try { sessionStorage.removeItem(dailyStorageKey); } catch {}
+  } else if (!state) $("formError").textContent=error.message;
 });

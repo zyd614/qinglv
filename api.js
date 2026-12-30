@@ -2,7 +2,7 @@ const { randomUUID } = require("node:crypto");
 const { accounts, genders, defaults, normalize } = require("./accounts");
 const { operations } = require("./operations");
 const { notifications } = require("./notifications");
-const { fail } = require("./database");
+const { fail, hash } = require("./database");
 const { togetherState, togetherAction, award, capturePhoto } = require("./together");
 const { gameRequest } = require("./games");
 const {stageMedia,acceptMedia,retire,unpack,readMedia,checkSpace,bucketMeter}=require("./media");
@@ -129,7 +129,32 @@ function checkReply(store,space,body) {
   return id;
 }
 
-function writeSpace(store, mail, user, route, method, body,uploaded) {
+// A lost response must not cause another diary entry, reward or album attachment.
+function dailyEntryId(user,requestId) {
+  if (!user.space_id) fail(403,"请先和另一半完成配对。");
+  if (typeof requestId!=="string"||!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(requestId))
+    fail(400,"发布编号格式不正确。");
+  const id=hash(JSON.stringify(["dailies",user.space_id,user.id,requestId.toLowerCase()]));
+  return [id.slice(0,8),id.slice(8,12),id.slice(12,16),id.slice(16,20),id.slice(20,32)].join("-");
+}
+function dailyPublished(store,user,id,body) {
+  const row=store.one("SELECT content,image FROM entries WHERE id=? AND space_id=? AND author=? AND kind='dailies'",
+    id,user.space_id,user.id);
+  if (!row) {
+    if (store.one("SELECT id FROM recycle WHERE id=?",id)) fail(409,"这篇日常已移入回收站。");
+    return false;
+  }
+  const image=imageValue(body.image,4*1024*1024);
+  const digest=value=>{
+    const file=unpack(value);
+    return file.digest||hash(file.bytes);
+  };
+  if (row.content!==text(body.content,500,!!image)||!!row.image!==!!image||image&&digest(image)!==digest(row.image))
+    fail(409,"这篇日常已有不同的内容，请先查看手记。");
+  return true;
+}
+
+function writeSpace(store, mail, user, route, method, body,uploaded,dailyId) {
   const space = user.space_id;
   if (!space) fail(403, "请先和另一半完成配对。");
   const { run } = store;
@@ -153,7 +178,7 @@ function writeSpace(store, mail, user, route, method, body,uploaded) {
     const voice=kind==="messages"&&body.voice!==undefined;
     const content=voice?`语音留言 · ${body.seconds} 秒`:
       text(body.content, { dailies: 500, messages: 300, wishes: 100 }[kind], !!image);
-    const id = randomUUID();
+    const id = dailyId || randomUUID();
     store.transaction(() => {
       if (image) {
         checkSpace(store,space,unpack(image).size);
@@ -377,6 +402,9 @@ function createApi(store, config, sendMail, waitUntil) {
       const isProfile=route==="/api/profile" && method==="PATCH";
       const isAppearance=route==="/api/appearance" && method==="PATCH";
       const isMessage=route==="/api/messages"&&method==="POST";
+      const isDaily=route==="/api/dailies"&&method==="POST";
+      const dailyId=isDaily&&payload.requestId!==undefined?dailyEntryId(user,payload.requestId):null;
+      const replay=dailyId&&dailyPublished(store,user,dailyId,payload);
       if (isMessage) {
         if (!user.space_id) fail(403,"请先和另一半完成配对。");
         if (payload.voice!==undefined&&payload.image!==undefined) fail(400,"语音和图片请分开发送。");
@@ -385,7 +413,7 @@ function createApi(store, config, sendMail, waitUntil) {
         // Check before R2 writes and again in the transaction if moderation raced the upload.
         if (payload.image!==undefined||payload.voice!==undefined) checkReply(store,user.space_id,payload);
       }
-      if (payload.image!==undefined && (isProfile || isAppearance || isMessage || (route==="/api/dailies" && method==="POST"))) {
+      if (!replay && payload.image!==undefined && (isProfile || isAppearance || isMessage || isDaily)) {
         const raw=imageValue(payload.image,(isProfile?1:isAppearance?2:4)*1024*1024);
         if (raw) {
           throttle("upload:"+user.id,20);
@@ -461,7 +489,9 @@ function createApi(store, config, sendMail, waitUntil) {
       } else {
         if (route === "/api/messages") throttle("message:" + user.id, 20);
         if (route === "/api/messages/react") throttle("react:" + user.id, 60);
-        status = writeSpace(store, settings.mail ? mail : {notify(){}}, user, route, method, payload,uploaded);
+        // Another request can commit while R2 is being written. Check again before the synchronous insert.
+        if (!replay&&!(dailyId&&uploaded&&dailyPublished(store,user,dailyId,payload)))
+          status = writeSpace(store, settings.mail ? mail : {notify(){}}, user, route, method, payload,uploaded,dailyId);
       }
     }
     if (user.space_id && !entering && !reading &&
