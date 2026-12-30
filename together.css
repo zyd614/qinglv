@@ -144,9 +144,19 @@
 .reveal .parcel {margin:34px auto 28px;}
 .inbox-tabs {gap:12px;border-bottom:1px solid var(--line);justify-content:start;}
 .inbox-tabs button {min-height:46px;flex:1;position:relative;color:var(--muted);white-space:nowrap;gap:5px;}
-.inbox-tabs span {font:italic 16px Georgia,serif;}
-.inbox-tabs button[aria-pressed=true] {color:var(--accent);font-weight:bold;}
-.inbox-tabs button[aria-pressed=true]:after {content:"";position:absolute;bottom:-1px;height:3px;left:8%;right:8%;background:currentColor;}
+.inbox-tabs span {font-size:13px;font-variant-numeric:tabular-nums;}
+.inbox-tabs button[aria-pressed=true] {color:var(--accent);font-weight:550;}
+.inbox-tabs button[aria-pressed=true]:after {content:"";position:absolute;bottom:-1px;height:2px;left:18%;right:18%;background:currentColor;}
+#signed .inbox-list .quiet {background:none;border:none;font-size:14px;min-height:155px;padding-block:30px;}
+#signed .inbox-list .quiet svg {color:var(--muted);width:25px;height:25px;}
+#signed .inbox-more {display:flex;margin:12px auto;min-height:44px;font-size:14px;}
+#signed [data-page=inbox] .post-columns aside .paper {background:none;padding:0;border:none;}
+#signed [data-page=inbox] .post-columns aside .paper h2 {font-size:var(--section-size);}
+#signed #list-site .duo-line {overflow-wrap:anywhere;}
+#signed #list-site+.quick {justify-content:space-between;flex-wrap:wrap;}
+@media(max-width:760px){
+  #signed [data-page=inbox] .post-columns aside {padding:24px 0;border-top:1px solid var(--line);}
+}
 .post-checks {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:14px 0;}
 .post-checks label {justify-content:start;min-height:42px;margin:0;cursor:pointer;}
 #modal .post-checks input {width:17px;height:17px;padding:0;margin:0;accent-color:var(--accent);}

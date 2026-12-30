@@ -243,11 +243,11 @@
     </aside>
   </dialog>
   <dialog id="modal" aria-labelledby="modalTitle">
-    <div class="section-head"><h2 id="modalTitle"></h2><button class="icon" id="close" aria-label="关闭"><i data-lucide="x"></i></button></div>
+    <div class="section-head"><h2 id="modalTitle" tabindex="-1" autofocus></h2><button class="icon" id="close" aria-label="关闭"><i data-lucide="x"></i></button></div>
     <form id="editor" method="dialog">
       <div id="fields"></div>
       <p class="error" id="modalError" role="alert"></p>
-      <button type="submit" class="primary wide" id="save">保存</button>
+      <div class="editor-foot"><span id="editHint"></span><button type="submit" class="primary" id="save">保存</button></div>
     </form>
   </dialog>
   <div class="toast" id="toast" role="status" hidden></div>

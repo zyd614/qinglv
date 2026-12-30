@@ -29,7 +29,7 @@ function routeTo(target,historyMove=false) {
   if (target!==tab&&tab==="calendar") resetCalendar();
   if (target!==tab&&tab==="moods") resetMoodPage();
   if (target!==tab&&tab==="companion") resetCompanion();
-  if (target!==tab&&tab==="inbox") inboxTab="";
+  if (target!==tab&&tab==="inbox") resetInbox();
   if (target!==tab&&tab==="room") resetCottage();
   if (target!==tab&&["awards","yearbook"].includes(tab)) resetCollection();
   if (target==="album"||tab==="album") {
@@ -260,8 +260,14 @@ Object.assign(extraPages,{
 Object.assign(extraActions,{theme:()=>editTheme(), color:theme=>change("profile","PATCH",{theme}),since:()=>editSince()});
 
 let inboxTab="";
-function resetMailCenter() {
+const inboxBatch=10;
+const inboxShown={};
+function resetInbox() {
   inboxTab="";
+  for (const key of Object.keys(inboxShown)) delete inboxShown[key];
+}
+function resetMailCenter() {
+  resetInbox();
   delete viewOptions.giftYear;
 }
 function handledUpdates() {
@@ -286,6 +292,25 @@ function handledUpdates() {
   }
   return history.sort((a,b)=>b.at-a.at);
 }
+function inboxRows(key,items,renderLine) {
+  const count=inboxShown[key]||inboxBatch;
+  const next=Math.min(inboxBatch,items.length-count);
+  return `<div id="list-${key}">${items.slice(0,count).map(renderLine).join("")}
+    ${next>0?doBtn("moreInbox","再看 "+next+" 条","chevron-down","link inbox-more",key):""}</div>`;
+}
+extraActions.moreInbox=key=>{
+  const old=$("list-"+key);
+  if (!old) return;
+  const count=inboxShown[key]||inboxBatch;
+  const anchor=old.lastElementChild.getBoundingClientRect().top;
+  inboxShown[key]=count+inboxBatch;
+  renderBook();
+  const first=$("list-"+key)?.children[count];
+  if (!first) return;
+  window.scrollBy({top:first.getBoundingClientRect().top-anchor,behavior:"instant"});
+  first.setAttribute("tabindex","-1");
+  first.focus({preventScroll:true});
+};
 function inboxPage(updates) {
   const groups=[
     ["reply","待回应",updates.filter(r=>r.section==="reply"),"暂时没有需要你回应的事。"],
@@ -294,7 +319,7 @@ function inboxPage(updates) {
   ];
   const active=groups.find(([key])=>key===inboxTab)||groups.find(([, ,list])=>list.length)||groups[0];
   const [key,,items,empty]=active;
-  const lines=items.map(r=>{
+  const lines=items.length?inboxRows(key,items,r=>{
     const glyph=pageInfo[r.key][1],name=pageInfo[r.key][0];
     const stamp=r.at?time(r.at):r.day;
     const detail=r.at?r.detail:r.hint||name;
@@ -303,7 +328,8 @@ function inboxPage(updates) {
     return reminderTarget(r,
       `<span class="post-mark">${icon(glyph)}</span><span><small>${esc(note)}</small><b>${esc(label)}</b></span>${icon("chevron-right")}`,
       "inbox-line");
-  }).join("");
+  }):"";
+  const notices=[...state.notices.map(n=>[n.title,n.body]),...state.tickets.map(t=>[t.body,t.reply||"等待回复"])];
   return `<section class="post-center">
     <header><h1>消息与提醒</h1>${doBtn("quietSettings","提醒设置","sliders-horizontal","link")}</header>
     <div class="post-columns">
@@ -313,8 +339,7 @@ function inboxPage(updates) {
         ${lines||blank(empty,key==="done"?"mail-open":"check-check")}
       </section>
       <aside class="stack">
-        ${panel("站点消息",state.notices.map(n=>lineItem(esc(n.title),esc(n.body))).join("")+
-          state.tickets.map(t=>lineItem(esc(t.body),esc(t.reply||"等待回复"))).join("")+
+        ${panel("站点消息",inboxRows("site",notices,([title,body])=>lineItem(esc(title),esc(body)))+
           `<div class="quick">${serviceButton("feedback","意见反馈","message-square")}${action("mail","邮箱提醒","mail","link")}</div>`)}
         ${partnerNews([...updates,...groups[2][2].slice(0,3)])}
       </aside>

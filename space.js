@@ -14,30 +14,66 @@ function applyLook(user) {
   wall.hidden=!url;
 }
 function studioPreview(user) {
+  const recent=state.dailies?.filter(p=>p.image).slice(0,12)||[];
+  const cover=recent.find(p=>p.id===coverSelection)||recent[0];
   return `<div class="studio-scene" data-texture="${user.background}" data-scene="${sceneFor(user)}" data-font="${user.appearance.font}" data-color="${user.theme}">
-    <div class="hero-art"></div><span>两个人的手记</span><small>今天 · ${todayKey().slice(5).replace("-"," / ")}</small></div>`;
+    <div class="hero-art">${cover?`<img alt="" src="${esc(cover.image)}" ${user.appearance.decor==="auto"?"":"hidden"}>`:""}</div>
+    <span>两个人的手记</span><small>今天 · ${todayKey().slice(5).replace("-"," / ")}</small></div>`;
+}
+function studioOptions(name,title,values,selected) {
+  const sample=key=>{
+    if (name==="decor") return key==="auto"?icon("images"):`<i class="hero-art" data-scene="${key}"></i>`;
+    if (name==="font") return `<b data-font="${key}" aria-hidden="true">相遇</b>`;
+    if (name==="background") return `<i data-texture="${key}"></i>`;
+    return `<i class="swatch ${key}"></i>`;
+  };
+  return `<fieldset class="studio-options" data-for="${name}"><legend class="visually-hidden">${title}</legend>
+    ${Object.entries(values).map(([key,label])=>`<label>
+      <input type="radio" class="visually-hidden" name="${name}" value="${key}" ${key===selected?"checked":""}>
+      <span>${sample(key)}${label}</span></label>`).join("")}</fieldset>`;
 }
 function openStudio(initialDecor) {
   const u=state.user,look=u.appearance;
-  openEditor("装扮我的空间",`${studioPreview(u)}
-    ${radio("theme",colors,u.theme,"主题色")}
-    ${radio("decor",scenes,initialDecor||look.decor,"首页插画")}
-    ${radio("font",typefaces,look.font,"界面字体")}
-    ${radio("background",textures,u.background,"背景纹理")}
-    <div class="wall-row">${upload}<img id="wallThumb" alt="我的背景预览" hidden>
-      <label class="outline" for="upload">${icon("image-plus")}自定义背景照片</label>
-      <button id="removeWall" class="link" type="button">移除照片</button></div>
-    <p class="sub">默认封面优先显示共享相册的近照。也可以固定一幅插画或选留白。装扮随账号同步，只有自己可见。</p>`,
+  const panes=[
+    ["theme","配色",colors,u.theme],
+    ["decor","封面",scenes,initialDecor||look.decor],
+    ["font","字体",typefaces,look.font],
+    ["background","背景",textures,u.background]
+  ];
+  const wallpaper=`<div class="wall-row">${upload}<label class="link" for="upload">${icon("image-plus")}背景照片</label>
+      <img id="wallThumb" alt="我的背景预览" hidden>
+      <button id="removeWall" class="link" type="button">移除</button></div>`;
+  openEditor("空间装扮",`${studioPreview(u)}
+    <div class="studio-switch" role="group" aria-label="选择装扮项目">
+      ${panes.map(([key,title])=>`<button type="button" aria-controls="studio-${key}">${title}</button>`).join("")}
+    </div>
+    <div class="studio-panes">${panes.map(([key,title,options,value])=>`<section id="studio-${key}" hidden>
+      ${studioOptions(key,title,options,value)}
+      ${key==="background"?wallpaper:key==="decor"?'<p class="sub">默认优先展示相册近照。</p>':""}
+      </section>`).join("")}</div>`,
     "保存装扮",async data=>{
       data.image=(await prepareImage(data.image,1500)) || (removed?"":undefined);
       await change("appearance","PATCH",data);
       toast("已换上新装扮。");
-    });
+    },"仅自己可见");
   $("modal").dataset.kind="studio";
   const form=$("editor"),preview=form.querySelector(".studio-scene"),file=$("upload");
+  const controls=form.querySelectorAll(".studio-switch button");
+  function selectPanel(id) {
+    for (const control of controls) {
+      const pane=$(control.getAttribute("aria-controls"));
+      pane.hidden=pane.id!==id;
+      control.setAttribute("aria-pressed",String(!pane.hidden));
+    }
+    $("fields").scrollTop=0;
+  }
+  for (const control of controls) control.onclick=()=>selectPanel(control.getAttribute("aria-controls"));
+  selectPanel(initialDecor?"studio-decor":"studio-theme");
   let removed=false;
   const update=()=>{
     preview.dataset.scene=sceneFor(u,form.elements.decor.value,form.elements.theme.value);
+    const image=preview.querySelector("img");
+    if (image) image.hidden=form.elements.decor.value!=="auto";
     preview.dataset.font=form.elements.font.value;
     preview.dataset.color=form.elements.theme.value;
     preview.dataset.texture=form.elements.background.value;
@@ -53,7 +89,7 @@ function openStudio(initialDecor) {
   $("removeWall").onclick=()=>{removed=true;file.value="";file.onchange();};
   for (const option of form.querySelectorAll("[type=radio]")) option.onchange=update;
   update();
-  $("modal").scrollTop=0;
+  $("fields").scrollTop=0;
 }
 function stylePage() {
   const me=state.user,look=me.appearance;

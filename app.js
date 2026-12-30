@@ -436,25 +436,27 @@ function photo(entry) {
   return entry.image ? `<img loading="lazy" src="${escapeText(entry.image)}" class="photo" alt="日常照片">` : "";
 }
 
-function openEditor(title, fields, label, action) {
+function openEditor(title, fields, label, action, hint="") {
   if ($("modal").open) $("modal").close();
   if ($("modal").dataset.kind==="duet") $("save").disabled=false;
   $("modal").removeAttribute("data-kind");
   $("fields").innerHTML = fields;
   $("modalTitle").textContent = title;
+  $("editHint").textContent = hint;
   $("modalError").textContent = "";
   $("save").textContent = label || "";
   $("save").hidden = !label;
   saveAction = action;
   icons();
   $("modal").showModal();
+  $("fields").scrollTop = 0;
 }
 
 $("close").onclick = () => $("modal").close();
 $("modal").onclose = () => {
   const kind=$("modal").dataset.kind;
   if (!$("modal").open&&kind==="duet") $("save").disabled=false;
-  if (!$("modal").open&&["post","album","trip","postcard","calendar","ledger","wish","companion","collection","mood","shortcuts","duet","studio"].includes(kind)) {
+  if (!$("modal").open&&["post","album","trip","postcard","calendar","ledger","wish","companion","collection","mood","shortcuts","duet","studio","daily","profile"].includes(kind)) {
     $("fields").replaceChildren();
     $("modal").removeAttribute("data-kind");
     saveAction=null;
@@ -495,7 +497,11 @@ function watchFile() {
     preview.hidden = !src;
     remove.hidden = !src;
     if (src) preview.src = src;
-    if (photoMode) $("selectPhoto").hidden = !!src;
+    if (photoMode) {
+      $("photoLabel").textContent = src?"换一张照片":"添加照片";
+      $("dailyInput").rows=src?3:5;
+      $("modalError").textContent="";
+    }
     else $("avatarFallback").hidden = !!src;
   };
   input.onchange = update;
@@ -511,6 +517,7 @@ function watchFile() {
   } else {
     $("dailyInput").oninput = event => {
       $("dailyCount").textContent = event.target.value.length + " / 500";
+      $("modalError").textContent = "";
     }
   }
   update();
@@ -546,7 +553,7 @@ function editProfile() {
     <div><label for="profileAvatar">头像文字</label><input id="profileAvatar" name="avatar" maxlength="4" value="${escapeText(user.avatar)}"></div>
     </div>
     ${radio("gender",Object.fromEntries(genders.map(g=>[g,g])),user.gender,"性别")}
-    <p class="sub">修改性别会应用对应的默认配色，仍可单独调整主题。</p>
+    <p class="sub">更改性别后会切换到对应的默认配色。</p>
     <label for="birthday">生日</label><input name="birthday" type="date" id="birthday" value="${user.birthday}" max="${localToday()}">
     <div class="row-buttons">${action("mail","邮箱与提醒","bell","link")}
       <button class="link" type="button" data-service="center">消息与空间管理</button></div>`,
@@ -557,6 +564,7 @@ function editProfile() {
       await change("profile","PATCH",data);
       toast("个人资料已更新。");
     });
+  $("modal").dataset.kind="profile";
   watchFile();
 }
 
@@ -571,12 +579,17 @@ function editSince() {
 }
 
 function compose() {
-  openEditor("记录日常", `<div class="compose-note"><textarea name="content" id="dailyInput" aria-label="日常内容" maxlength="500" rows="4"
-    placeholder="今天有什么想和对方分享？"></textarea><small id="dailyCount">0 / 500</small></div>
-    <div class="photo-zone">${upload}
-      <label id="selectPhoto" for="upload"><img src="/camera.svg" alt="">添加一张照片</label>
+  const today=new Date();
+  openEditor("写日常", `<div class="entry-date"><time>${today.getMonth()+1} 月 ${today.getDate()} 日　周${"日一二三四五六"[today.getDay()]}</time>
+      <small id="dailyCount">0 / 500</small></div>
+    <textarea name="content" id="dailyInput" aria-label="日常内容" maxlength="500" rows="5"
+      placeholder="今天想记下什么？"></textarea>
+    <div class="photo-zone">
       <img class="preview" id="filePreview" hidden alt="照片预览">
       <button type="button" class="icon" aria-label="移除照片" id="removeFile" hidden>${icon("x")}</button>
+    </div>
+    <div class="daily-attach">${upload}
+      <label id="selectPhoto" for="upload">${icon("image-plus")}<span id="photoLabel">添加照片</span></label>
     </div>`,
     "发布日常", async data => {
       data.image = await prepareImage(data.image, 1920);
@@ -584,7 +597,8 @@ function compose() {
       resetDailyFilters();
       await change("dailies","POST",data);
       toast("已记在你们的手记里。");
-    });
+    },"发布到双人手记");
+  $("modal").dataset.kind="daily";
   watchFile();
 }
 

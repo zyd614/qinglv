@@ -106,6 +106,12 @@ body[data-gender="女"] .journal :is(.primary,.soft,.outline) {border-radius:26p
 .chapter .primary {margin-left:auto;min-width:115px;}
 .diary-grid {display:grid;grid-template-columns:minmax(0,1fr) 318px;gap:38px;align-items:start;}
 .diary-main,.diary-side {min-width:0;}
+.diary-pages {display:flex;align-items:center;justify-content:space-between;gap:5px;color:var(--muted);font-size:13px;margin:19px 0 12px;scroll-margin-top:14px;}
+.diary-pages:has(#diaryJump) {margin-top:-9px;}
+.diary-pages button {min-height:42px;color:var(--accent);gap:2px;white-space:nowrap;}
+.diary-pages button:disabled {color:var(--muted);}
+.diary-pages svg {width:15px;height:15px;}
+#signed #diaryJump {min-height:42px;min-width:0;border:none;background:none;padding:4px 0;color:var(--copy);font-size:13px;letter-spacing:0;text-align:center;font-variant-numeric:tabular-nums;}
 .switches {padding-bottom:21px;}
 .switches .mobile-calendar {display:none;}
 .clear-date {margin-bottom:16px;font-size:13px;}
@@ -352,15 +358,18 @@ progress::-moz-progress-bar {background:var(--accent);border-radius:10px;}
 .identity-editor .link {display:inline-flex;align-items:center;gap:5px;margin:0;}
 #clearAvatar+button {color:var(--muted);font-size:13px;}
 .name-fields {display:grid;grid-template-columns:minmax(0,1fr) 105px;gap:14px;}
-.compose-note {position:relative;}
-#dailyInput {padding-bottom:28px;}
-#dailyCount {position:absolute;bottom:10px;right:17px;font-size:12px;}
+.entry-date,.daily-attach {display:flex;align-items:center;justify-content:space-between;}
+.entry-date {font-size:13px;color:var(--muted);margin:3px 0 10px;}
+#dailyCount {font-size:12px;font-variant-numeric:tabular-nums;}
+#modal #dailyInput {border:none;box-shadow:none;background:none;line-height:1.9;font-size:16px;resize:vertical;padding:4px 0;max-height:45dvh;min-height:94px;display:block;}
+#modal #dailyInput::placeholder {color:var(--muted);}
+#modal #dailyInput:focus {box-shadow:0 1px var(--accent);border-radius:0;}
 .photo-zone {position:relative;}
-#selectPhoto {background:var(--wash);color:var(--accent);display:flex;flex-direction:column;align-items:center;justify-content:center;
-  gap:6px;padding:16px;border:1px dashed var(--line);border-radius:16px;min-height:145px;}
-#selectPhoto:hover {border-color:var(--accent);}
-#selectPhoto img {width:131px;}
-.photo-zone button {position:absolute;right:12px;top:24px;color:white;background:#221c26aa;border-radius:50%;}
+.photo-zone .preview {display:block;border-radius:11px;}
+.photo-zone button {position:absolute;right:8px;top:8px;color:white;background:#221c26aa;border-radius:50%;}
+.daily-attach {margin-top:10px;}
+#selectPhoto {display:inline-flex;align-items:center;gap:9px;min-height:44px;margin:0;color:var(--accent);font-weight:480;}
+#selectPhoto svg {width:20px;height:20px;}
 @media(max-width:760px) {
   .rail {display:none;}
   .mail-header .mail-toggle svg {width:17px;}

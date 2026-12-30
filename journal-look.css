@@ -75,6 +75,61 @@ body:not(.backoffice) #signed .tools .icon:hover {background:var(--tint);color:v
 #signed .journal :is(.primary,.outline,.soft),#modal :is(.primary,.outline,.soft),#pair :is(.primary,.outline,.soft) {box-shadow:none;border-radius:11px;}
 body:not(.backoffice) #modal {border-radius:20px;}
 body:not(.backoffice) #modal :is(input:not([type=radio]),textarea,select) {border-radius:10px;}
+/* Scroll the fields alone so the title, validation and submit control stay in reach. */
+body #modal[open] {
+  --inset:26px;display:flex;flex-direction:column;padding:0;max-height:calc(100dvh - 40px);
+  overflow:hidden;max-width:min(100%,calc(100vw - 28px));background:#fff;
+}
+body #modal[open]>.section-head {
+  flex:none;flex-wrap:nowrap;min-width:0;padding:12px var(--inset);border-bottom:1px solid var(--line);margin:0;
+}
+#modal #modalTitle {font-size:var(--section-size);font-weight:550;overflow-wrap:anywhere;max-height:15dvh;overflow:auto;outline:none;}
+#modal #close {width:42px;height:42px;margin:0 -10px 0 0;border-radius:50%;}
+#modal #editor {display:flex;flex-direction:column;min-height:0;}
+#modal #fields {
+  padding:18px var(--inset) 20px;overflow:auto;min-height:0;overscroll-behavior:contain;
+  scroll-padding-block:20px;scrollbar-width:thin;overflow-wrap:anywhere;
+}
+#fields>:is(label,fieldset,.sub):first-child {margin-top:0;}
+#fields :is(input,textarea,select) {min-width:0;}
+#modal #modalError {flex:none;overflow:auto;max-height:16dvh;padding:8px var(--inset);background:#fff5f3;margin:0;}
+#modal #modalError:empty {display:none;}
+.editor-foot {flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px var(--inset) 18px;border-top:1px solid var(--line);}
+.editor-foot:has(#save[hidden]) {display:none;}
+#editHint {font-size:13px;color:var(--muted);}
+#modal #save {font-size:15px;font-weight:520;min-height:44px;min-width:106px;max-width:100%;padding:9px 20px;white-space:normal;line-height:1.55;}
+#editHint:empty {display:none;}
+#editHint:empty+#save {margin-left:auto;}
+#modal[data-kind=profile] .identity-editor {background:none;border-bottom:1px solid var(--line);padding:0 0 17px;border-radius:0;}
+#modal[data-kind=profile] .identity-editor .avatar {width:62px;height:62px;border:none;box-shadow:none;}
+#modal[data-kind=profile] .identity-editor b {font-weight:500;}
+#modal[data-kind=profile] .identity-editor .quick {margin-top:0;}
+#modal[data-kind=profile] .identity-editor .link {min-height:36px;}
+#modal[data-kind=profile] .choices {padding:3px;gap:4px;background:var(--wash);border-radius:11px;}
+#modal[data-kind=profile] .choices span {font-weight:450;border:none;background:none;border-radius:9px;}
+#modal[data-kind=profile] .choices input:checked+span {background:white;box-shadow:0 1px 5px #45365216;}
+#modal[data-kind=profile] .row-buttons {margin-top:19px;flex-wrap:wrap;}
+@media(max-width:600px) {
+  body:not(.backoffice) #modal[open],body.backoffice #modal[open] {
+    --inset:clamp(16px,5vw,23px);width:100%;max-width:100%;margin:auto 0 0;inset:auto 0 0;
+    max-height:calc(100dvh - max(12px,env(safe-area-inset-top)));border-radius:22px 22px 0 0;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  body #modal[open]>.section-head {padding-block:8px;}
+  #modal #fields {padding-block:16px;}
+  #modal .editor-foot {padding-block:11px 14px;}
+  #modal #fields :is(input:not([type=radio],[type=checkbox],[type=file],[type=range]),textarea) {font-size:16px;}
+  #modal #save {min-width:96px;}
+}
+@media(max-height:500px) {
+  body #modal[open]>.section-head,#modal .editor-foot {padding-block:5px;}
+  #modal #fields {padding-block:10px;}
+  #modal #dailyInput {max-height:30dvh;}
+}
+@media(max-width:600px) and (prefers-reduced-motion:no-preference) {
+  body #modal[open] {animation:editor-rise .24s cubic-bezier(.17,.72,.28,1);}
+  @keyframes editor-rise {from {transform:translateY(36px);opacity:.4;}to {transform:none;opacity:1;}}
+}
 #signed .journal .crumb {margin:0 0 10px;}
 #signed .journal .crumb>a {font-size:13px;color:var(--muted);}
 #signed .subheading {display:flex;align-items:baseline;gap:12px 24px;flex-wrap:wrap;margin-bottom:27px;}

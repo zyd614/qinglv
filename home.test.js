@@ -60,6 +60,40 @@ test("纪念册按最早到最近翻页，保留完整打印顺序，往年同�
   assert.deepEqual(Array.from(days.get("02-29").keys()),["2024","2020"]);
 });
 
+test("时间线分页不改变原始顺序，收藏筛选和解除筛选后从有效页开始",()=>{
+  const ctx=journalContext([]);
+  ctx.document={addEventListener(){}};
+  vm.runInContext(readFileSync(join(__dirname,"journal.js"),"utf8"),ctx,{filename:"journal.js"});
+  const rows=ctx.model.dailies=Array.from({length:101},(_,id)=>({id,starred:id%4===0,createdAt:Date.UTC(2025,4,1-id)}));
+  const pages=ctx.diarySlice(rows,0).count;
+  assert.equal(pages,9);
+  const all=Array.from({length:pages},(_,i)=>ctx.diarySlice(rows,i).rows).flat();
+  assert.deepEqual(all,rows);
+  assert.equal(ctx.diarySlice(rows,999).page,8);
+  assert.equal(ctx.diarySlice([],0).rows.length,0);
+  assert.equal(ctx.diaryPager([],ctx.diarySlice([],0)),"");
+  vm.runInContext("journalUI.dailyFilter='stars';journalUI.dailyPage=8",ctx);
+  assert.deepEqual(Array.from(ctx.diarySlice(ctx.filteredDays(),8).rows,r=>r.id),[96,100]);
+  ctx.resetDailyFilters();
+  assert.equal(vm.runInContext("journalUI.dailyPage",ctx),0);
+  assert.equal(ctx.filteredDays().length,101);
+});
+
+test("提醒和站点消息分批显示，加载数量互相独立，退出后清空",()=>{
+  const ctx=journalContext([]);
+  const rows=Array.from({length:21},(_,i)=>i);
+  const display=key=>ctx.inboxRows(key,rows,i=>"<b>"+i+"</b>");
+  assert.equal((display("done").match(/<b>/g)||[]).length,10);
+  assert.match(display("done"),/再看 10 条/);
+  vm.runInContext("inboxShown.done=20",ctx);
+  assert.match(display("done"),/再看 1 条/);
+  assert.match(display("site"),/再看 10 条/);
+  vm.runInContext("inboxShown.done=30",ctx);
+  assert.doesNotMatch(display("done"),/moreInbox/);
+  ctx.resetMailCenter();
+  assert.match(display("done"),/再看 10 条/);
+});
+
 // Exercise the same reminder builders as the browser, without starting timers or network calls.
 function journalContext(rows) {
   const day="2026-06-21",other={id:"b",name:"阿川"};

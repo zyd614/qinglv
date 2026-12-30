@@ -1,7 +1,7 @@
 "use strict";
 
 const journalUI = {
-  dailyDate: "", dailyMonth: "", dailyFilter: "all",
+  dailyDate: "", dailyMonth: "", dailyFilter: "all",dailyPage:0,
   mailMode: "all", mailSearch: "", wishMode: "all", wishCategory: "全部",
   draft: "", viewerId: null, newPage: true, mailBottom: false, calendarOpen: false,
 };
@@ -181,19 +181,47 @@ function filteredDays() {
     (dailyFilter==="all" || (dailyFilter==="stars" ? post.starred : (post.author===state.user.id)===(dailyFilter==="mine"))));
 }
 
+const diaryBatch=12;
+function diarySlice(items,requested) {
+  const count=Math.max(1,Math.ceil(items.length/diaryBatch));
+  const page=Math.max(0,Math.min(count-1,Math.trunc(requested)||0));
+  const start=page*diaryBatch;
+  return {count,page,rows:items.slice(start,start+diaryBatch)};
+}
+function diaryPager(items,{page,count},bottom=false) {
+  if (count<2) return "";
+  const step=(target,label,glyph)=>`<button type="button" data-cmd="diaryPage" data-value="${target}" ${target<0||target>=count?"disabled":""}>
+    ${target<page?icon(glyph):""}${label}${target>page?icon(glyph):""}</button>`;
+  const index=bottom?`<span>${page+1} / ${count}</span>`:`<select id="diaryJump" aria-label="按页首日期跳到日常">
+    ${Array.from({length:count},(_,i)=>`<option value="${i}" ${i===page?"selected":""}>${i+1} / ${count}　${dateKey(items[i*diaryBatch].createdAt).replaceAll("-",".")}</option>`).join("")}
+    </select>`;
+  return `<div class="diary-pages" role="group" aria-label="日常翻页">
+    ${step(page-1,"较新","chevron-left")}${index}${step(page+1,"更早","chevron-right")}
+  </div>`;
+}
+function turnDiaryPage(value) {
+  journalUI.dailyPage=Number(value);
+  renderBook();
+  const picker=$("diaryJump");
+  picker?.focus({preventScroll:true});
+  picker?.closest(".diary-pages").scrollIntoView({block:"start",behavior:"instant"});
+  enterPage(Array.from(document.querySelectorAll(".diary-main .day-row")).slice(0,3),4);
+}
 function datedTimeline(items) {
   let previous="";
   return items.map(item=>{
     const key=dateKey(item.createdAt);
     const date=key===previous ? "" : `<div class="day-stamp"><strong>${key.slice(8)}</strong><span>${+key.slice(5,7)} 月</span></div>`;
     previous=key;
-    return `<div class="day-row"><div class="rail">${date}</div>${postCard(item)}</div>`;
+    return `<div class="day-row" data-daily="${item.id}"><div class="rail">${date}</div>${postCard(item)}</div>`;
   }).join("");
 }
 
 function dailyPage() {
   const {dailyFilter,dailyDate}=journalUI;
   const items=filteredDays();
+  const slice=diarySlice(items,journalUI.dailyPage);
+  journalUI.dailyPage=slice.page;
   const allPhotos=photos();
   return `<header class="chapter">
     <div><h1>日常</h1><p>${state.dailies.length} 篇手记<span>·</span>${allPhotos.length} 张照片</p></div>
@@ -210,7 +238,9 @@ function dailyPage() {
         </div>
       </div>
       ${dailyDate?cmd("day",dailyDate.replaceAll("-","."),"x","soft clear-date",""):""}
-      ${datedTimeline(items) || emptyDiary(dailyDate||dailyFilter!=="all")}
+      ${diaryPager(items,slice)}
+      ${datedTimeline(slice.rows) || emptyDiary(dailyDate||dailyFilter!=="all")}
+      ${diaryPager(items,slice,true)}
     </div>
     <aside class="diary-side">${monthGrid()}
       ${allPhotos.length ? `<section class="little-album paper"><div class="paper-head"><h3>相册一角</h3>
@@ -221,7 +251,7 @@ function dailyPage() {
 }
 
 function resetDailyFilters() {
-  Object.assign(journalUI,{dailyDate:"",dailyMonth:"",dailyFilter:"all",calendarOpen:false});
+  Object.assign(journalUI,{dailyDate:"",dailyMonth:"",dailyFilter:"all",dailyPage:0,calendarOpen:false});
 }
 
 function conversation() {
@@ -319,6 +349,7 @@ function journalInput(event) {
   const field = event.target;
   if (field.id === "dailyFilter") {
     journalUI.dailyFilter = field.value;
+    journalUI.dailyPage = 0;
     renderBook();
   } else if (field.id === "mailSearch") {
     journalUI.mailSearch = field.value;
@@ -422,7 +453,9 @@ function handleJournalClick(button,event) {
       journalUI.dailyMonth = +value ? dateKey(new Date(year,month-1+Number(value),1)).slice(0,7) : "";
       break;
     }
+    case "diaryPage": turnDiaryPage(value); return true;
     case "day":
+      journalUI.dailyPage=0;
       journalUI.dailyDate = journalUI.dailyDate===value ? "" : value;
       journalUI.calendarOpen = false;
       break;
@@ -463,6 +496,7 @@ function handleJournalClick(button,event) {
 }
 
 document.addEventListener("change",event=>{
+  if (event.target.id==="diaryJump") turnDiaryPage(event.target.value);
   if (event.target.id==="wishCategory") {
     journalUI.wishCategory=event.target.value;
     renderBook();
