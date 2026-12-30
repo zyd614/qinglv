@@ -29,6 +29,8 @@ button.news-row {text-align:left;width:100%;}
 .album-more {display:flex;margin:20px auto;}
 .album-wall,.album-roll {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(6px,1vw,14px);}
 .album-tile {position:relative;isolation:isolate;overflow:hidden;align-self:stretch;min-height:0;aspect-ratio:1.14;width:100%;background:var(--tint);border-radius:3px;}
+.album-page .album-tile {scroll-margin-block:78px 96px;}
+.album-page .album-tile:focus-visible {outline:3px solid white;outline-offset:-6px;box-shadow:0 0 0 3px var(--accent);z-index:1;}
 .album-tile img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .56s cubic-bezier(.2,.62,.24,1);}
 .with-lead .album-tile:first-child {grid-area:span 2/span 2;aspect-ratio:auto;}
 .album-wall.few:has(>:only-child) {grid-template-columns:1fr;}
@@ -200,7 +202,9 @@ button.news-row {text-align:left;width:100%;}
   .album-bar {margin-bottom:14px;}
   .album-tools {gap:6px 13px;}
   .album-tools .link {font-size:13px;gap:3px;}
-  .album-bar #dailyFilter {font-size:13px;}
+  .album-bar #dailyFilter {font-size:13px;min-height:42px;}
+  .album-page :is(.album-foot,.album-tools) .link,.album-page :is(.book-back,.album-more) {min-height:42px;}
+  .album-foot {padding-top:9px;}
   .album-tabs {gap:17px;font-size:14px;}
   .album-tabs button {letter-spacing:0;}
   .album-day {display:block;}

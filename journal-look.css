@@ -360,6 +360,15 @@ body[data-font=auto] #journal .index-cover:is(.record,.play) h1 {font:400 clamp(
   #auth .wordmark.illustrated {margin:0 0 13px;}
   #auth .wordmark.illustrated img {width:148px;}
   #signed .wordmark.illustrated img {width:114px;}
+  #signed .top-inner .tools {gap:0;flex:none;}
+  #signed .tools :is(.icon,#me) {width:clamp(36px,20vw - 28px,42px);height:42px;}
+  #signed .tools:has(#staffPortal:not([hidden])) :is(.icon,#me) {width:clamp(36px,15vw - 19px,42px);}
+  #signed #home {min-width:0;min-height:42px;}
+  #signed #home span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+  #signed .journal[data-page=album] .crumb>a {min-height:42px;margin-block:-10px;}
+  #signed .home-grid :is(.prompt-bottom,.mood-shortcuts,.paper-head) .link {min-height:42px;}
+  #signed .home-grid .record-actions button {width:42px;height:42px;}
+  #signed .home-grid .mood-shortcuts {margin-top:6px;}
   #auth .cover-print {padding:7px 7px 0;transform:rotate(-.8deg);}
   #auth .cover-print:before {height:21px;top:-9px;}
   #auth .cover-scene {height:clamp(124px,22svh,200px);object-position:50% 61%;}
@@ -399,8 +408,7 @@ body[data-font=auto] #journal .index-cover:is(.record,.play) h1 {font:400 clamp(
 @media(max-width:365px) {
   #signed .wordmark img {width:27px;height:27px;}
   #signed .wordmark.illustrated img {width:100px;}
-  #signed .tools {gap:3px;}
-  #signed .tools .icon {width:31px;}
+  #signed .tools #me .avatar {width:34px;height:34px;}
 }
 @media(prefers-reduced-motion:no-preference) {
   #auth .cover-scene {animation:develop .82s cubic-bezier(.21,.6,.27,1) both;}

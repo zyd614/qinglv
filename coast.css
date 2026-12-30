@@ -101,7 +101,7 @@ body:is([data-scene=summer],[data-scene=spring]) #signed #welcome .journal-intro
   #signed #coverPhoto .hero-art {background-position:69% 50%;}
   #signed #welcome h1 {font-size:14px;}
   #signed #welcome #days {font-size:clamp(38px,10.5vw,46px);}
-  #signed #welcome #editDate {font-size:12px;min-height:34px;}
+  #signed #welcome #editDate {font-size:12px;min-height:42px;margin-block:-4px;}
   #signed #welcome .print-caption {top:14px;right:14px;}
   #signed #welcome .print-caption .link {font-size:12px;padding:0 12px;min-height:38px;}
   #signed .today-feature {gap:12px;margin-bottom:15px;padding:15px 0 19px;}
@@ -117,7 +117,7 @@ body:is([data-scene=summer],[data-scene=spring]) #signed #welcome .journal-intro
   #signed .today-feature .feature-copy b {font-size:16px;}
   #signed .today-feature.first-entry img {width:54px;}
   #signed #welcome .print-caption {top:10px;right:10px;}
-  #signed #welcome .print-caption .icon {width:31px;height:36px;}
+  #signed #welcome .print-caption .icon {width:36px;height:40px;}
   #signed #welcome .print-caption .link {padding-inline:8px;}
 }
 @media(prefers-reduced-motion:no-preference) {
