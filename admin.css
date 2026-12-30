@@ -91,6 +91,16 @@ body.backoffice {--bg:#f4f7fc;--ink:#152842;--title:var(--sans);--muted:#697992;
 .ops-box {padding:22px 24px;}
 .ops-heading {margin-bottom:17px;flex-wrap:wrap;}
 .ops-heading h2 {font-size:17px;font-weight:650;}
+.cloud-usage {margin-bottom:20px;}
+.cloud-usage h3 {font-size:14px;color:var(--muted);}
+.cloud-figures {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:20px 5%;}
+.cloud-usage .ops-detail {gap:12px;font-size:14px;padding:10px 0;}
+.cloud-usage .ops-detail b {text-align:right;font-weight:550;font-variant-numeric:tabular-nums;}
+#cloudReading .ops-detail:first-child {border-top:var(--border);}
+.cloud-usage p {font-size:13px;color:var(--muted);margin-top:10px;line-height:1.75;}
+.cloud-usage details {margin:16px 0 10px;padding:12px 0;border-block:var(--border);font-size:14px;}
+.cloud-usage summary {cursor:pointer;}
+.cloud-usage a,.cloud-usage summary {color:#245dbe;}
 .ops-tabs {gap:2px;background:#f1f5fa;border-radius:8px;padding:3px;}
 .ops-tabs button {font-size:12px;color:#536785;padding:4px 10px;border-radius:6px;}
 .ops-tabs [aria-pressed=true] {color:#255fd3;background:white;box-shadow:0 1px 4px #2a50851a;font-weight:600;}

@@ -226,6 +226,7 @@ function render(next) {
     resetCoupons();
     resetAlbum();
     if ($("mapScripts").dataset.ready) resetTravel();
+    if ($("scrapbookScripts").dataset.ready) resetScrapbook();
     if ($("gameScripts").dataset.ready) resetGames();
     resetCalendar();
     resetMoodPage();
@@ -292,7 +293,7 @@ async function refresh() {
         JSON.stringify(state.user)===JSON.stringify(result.user)) return syncMail(result);
     const paired = state && !state.space && result.space;
     render(result);
-    if (paired) toast("配对成功，欢迎来到你们的空间！");
+    if (paired) toast("配对成功");
   }
 }
 
@@ -313,11 +314,27 @@ async function busy(button, action) {
   } finally { button.disabled = false; }
 }
 
+function chooseInvitation(receive) {
+  $("sendMode").setAttribute("aria-pressed",String(!receive));
+  $("receiveMode").setAttribute("aria-pressed",String(receive));
+  $("sendPanel").hidden=receive;
+  $("joinForm").hidden=!receive;
+  const panel=receive?$("joinForm"):$("sendPanel");
+  if (motionEnabled()) panel.animate([
+    {opacity:0,transform:"perspective(800px) rotateX(-12deg) translateY(6px)"},
+    {opacity:1,transform:"none"}
+  ],{duration:290,easing:paperEase});
+  if (receive) $("partnerCode").focus({preventScroll:true});
+}
+$("sendMode").onclick=()=>chooseInvitation(false);
+$("receiveMode").onclick=()=>chooseInvitation(true);
 function renderPair() {
   $("firstName").textContent = state.user.name;
   const invite = state.invite;
   $("inviteBox").hidden = !invite;
-  $("createCode").className = invite ? "link" : "primary";
+  $("inviteIntro").hidden = !!invite;
+  $("checkPair").hidden = !invite;
+  $("createCode").className = invite ? "link" : "primary wide";
   $("createCode").textContent = invite ? "换一个邀请码" : "生成邀请码";
   $("myCode").textContent = invite?.code.match(/.{4}/g).join("-") || "";
   $("expires").textContent = invite ? `${time(invite.expires)} 前有效 · 仅可使用一次` : "";
@@ -354,7 +371,7 @@ $("joinForm").onsubmit = async event => {
   }
   if (!confirm("确认这是另一半亲自发来的邀请码吗？配对后，你们会共享一本手记。")) return;
   button.disabled = true;
-  try { await change("join", "POST", { code }); toast("配对成功，写下第一条日常吧。"); }
+  try { await change("join", "POST", { code }); toast("配对成功"); }
   catch (error) { $("joinError").textContent = error.message; }
   finally { button.disabled = false; }
 };

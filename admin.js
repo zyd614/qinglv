@@ -431,6 +431,13 @@ function onAdminClick(button,event) {
   if (op==="exit") return $("logoutButton").click();
   if (op==="return") return busy(button,async()=>{render(await api("state"));window.scrollTo(0,0);});
   if (op==="reload") return busy(button,async()=>{render(await api("admin/state"));toast("数据已更新。");});
+  if (op==="checkBuckets") return busy(button,async()=>{
+    const storage=state.storage;
+    const report=await api("admin/r2-usage");
+    if (!button.isConnected||state?.storage!==storage) return;
+    storage.r2=report;
+    $("cloudReading").innerHTML=cloudReading(storage);
+  });
   if (op==="prev"||op==="next") {office.index+=op==="next"?1:-1;renderList();window.scrollTo(0,0);return;}
   if (op==="range") {office.period=Number(key);renderPanel();return;}
   if (op==="export") return exportUsers();

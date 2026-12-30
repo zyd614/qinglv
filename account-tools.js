@@ -151,6 +151,42 @@ Object.assign(extraActions,{
   }
 });
 
+function cloudRow(title,value) {
+  return `<div class="ops-detail"><span>${title}</span><b>${value}</b></div>`;
+}
+function cloudReading(s) {
+  const r=s.r2;
+  const amount=b=>!b?"查询失败":(b.partial?"至少 ":"")+bytes(b.bytes);
+  return r?cloudRow("媒体桶",amount(r.media))+cloudRow("备份桶",amount(r.vault))+
+    (r.media&&r.vault?cloudRow("两桶合计",amount({bytes:r.media.bytes+r.vault.bytes,partial:r.media.partial||r.vault.partial})):"")+
+    `<p>查询于 ${officeDate(r.at)}（北京时间）${r.media?.partial||r.vault?.partial?"，文件较多，仅统计每桶前五批。":""}</p>`:
+    `<p>${s.objects?"点击「查询 R2」统计两个桶中的文件，包含媒体副本、待清理文件和整库备份。":"本站尚未连接两个 R2 存储桶。"}</p>`;
+}
+function cloudUsage(s) {
+  const row=cloudRow,reading=cloudReading(s);
+  const docs=(path,label)=>`<a href="https://developers.cloudflare.com/${path}/pricing/" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
+  return opsBox("Cloudflare 免费额度",`
+    <div class="cloud-figures">
+      <div><h3>本站当前存储</h3>${row("SQLite 数据库",bytes(s.bytes))}<div id="cloudReading" aria-live="polite">${reading}</div></div>
+      <div><h3>账号共享的免费额度</h3>
+        ${row("Durable Objects · SQLite","共 5 GB")}
+        ${row("R2 标准存储","每月 10 GB·月")}
+        <p>R2 按每天的存储峰值取月平均。账号下的其他项目也会占用额度。</p>
+      </div>
+    </div>
+    <details><summary>请求与读写额度</summary>
+      ${row("Workers 请求","每天 10 万次")}
+      ${row("Durable Objects 请求","每天 10 万次")}
+      ${row("Durable Objects 运行时长","每天 13,000 GB·秒")}
+      ${row("SQLite 读取 / 写入","每天 500 万 / 10 万行")}
+      ${row("R2 标准 A 类 / B 类操作","每月 100 万 / 1,000 万次")}
+      <p>查询存储最多使用 10 次 R2 A 类操作，服务运行期间成功结果缓存 15 分钟。</p>
+      <p>官方说明　${docs("workers/platform","Workers")}　${docs("durable-objects/platform","Durable Objects")}　${docs("r2","R2")}</p>
+    </details>
+    <p>这里列出免费档标准。请到 <a target="_blank" rel="noopener noreferrer" href="https://dash.cloudflare.com/">Cloudflare 控制台 ↗</a> 查看实际套餐和全账号用量。</p>`,
+    s.objects?opsBtn("checkBuckets","查询 R2","hard-drive","","ops-btn muted"):"","cloud-usage");
+}
+
 function storagePanel() {
   const s=state.storage,cloud=s.engine==="Cloudflare";
   const jobStatus=(key,title)=>{
@@ -174,7 +210,7 @@ function storagePanel() {
   const trash=s.recycle.map(r=>`<div class="ops-detail"><span>${recycledNames[r.kind]} · ${esc(r.space.slice(0,8))}
     <small>${officeDate(r.removed)} 移除 · ${officeDate(r.expires)} 到期</small></span>${opsBtn("restorePost","恢复","rotate-ccw",r.id,"ops-btn muted")}</div>`).join("");
   const backups=s.snapshots.map(r=>`<details class="backup-detail"><summary>${officeDate(r.at)} · ${esc(r.kind==="R2"?"R2 云备份":r.kind)}</summary><code>${esc(r.id)}</code></details>`).join("");
-  return `<div class="ops-split">${opsBox("文件存储",summary+
+  return `${cloud?cloudUsage(s):""}<div class="ops-split">${opsBox("文件存储",summary+
       (s.objects&&s.images.inline?opsBtn("migrateImages","迁移下一批旧照片","cloud-upload"):""),
       labelStatus(s.objects?"R2 双份存储":cloud?"R2 未连接":"本地 SQLite",cloud&&!s.objects?"red":"blue"))}
     ${opsBox("维护任务",jobs+`<p class="ops-hint">${cloud?"按北京时间每日 03:15 备份，失败后逐小时重试。恢复书签和独立云备份分开保存。":"服务器运行时每日备份至 backups 目录。请另存副本到安全位置。"}</p>`,

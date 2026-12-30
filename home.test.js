@@ -31,11 +31,33 @@ test("公开登录只加载首屏资源，地图、游戏、导出和管理员�
   assert.ok(scripts.includes("/app.js"));
   assert.ok(scripts.length<=8);
   assert.equal(first.match(/rel="stylesheet"/g).length,3);
-  for (const [id,file] of Object.entries({mapScripts:"travel",gameScripts:"arcade",reportScripts:"reports",adminScripts:"admin",exportScripts:"fflate"})) {
+  for (const [id,file] of Object.entries({mapScripts:"travel",gameScripts:"arcade",reportScripts:"reports",scrapbookScripts:"scrapbook",adminScripts:"admin",exportScripts:"fflate"})) {
     const content=html.split('<template id="'+id+'">')[1].split("</template>")[0];
     assert.ok(content.includes('/'+file+'.js'));
     assert.ok(!scripts.includes('/'+file+'.js'));
   }
+});
+
+test("纪念册按最早到最近翻页，保留完整打印顺序，往年同日按北京时间分组",()=>{
+  const ctx=journalContext([]);
+  ctx.window={addEventListener(){}};
+  vm.runInContext(readFileSync(join(__dirname,"scrapbook.js"),"utf8"),ctx);
+  const posts=Array.from({length:101},(_,id)=>({id,createdAt:Date.UTC(2024,2,1-id),image:id%2?"photo":""}));
+  const first=ctx.bookSelection(posts,{page:0});
+  assert.equal(first.items.length,101);
+  assert.equal(first.pages,13);
+  assert.equal(first.excerpt.length,8);
+  assert.equal(first.excerpt[0].id,100);
+  assert.equal(ctx.bookSelection(posts,{page:99}).excerpt.at(-1).id,0);
+  assert.equal(posts[0].id,0);
+  const photos=ctx.bookSelection(posts,{year:"2024",month:"02",onlyPhotos:true,page:10});
+  assert.equal(photos.items.length,15);
+  assert.equal(photos.page,1);
+  assert.equal(photos.items.at(-1).id,1);
+  assert.equal(ctx.bookSelection(posts,{year:"2000",page:4}).excerpt.length,0);
+  const days=ctx.memoryDays([...posts,{createdAt:Date.parse("2020-02-28T16:00:00Z")}],"2024-03-01");
+  assert.equal(days.has("03-01"),false);
+  assert.deepEqual(Array.from(days.get("02-29").keys()),["2024","2020"]);
 });
 
 // Exercise the same reminder builders as the browser, without starting timers or network calls.

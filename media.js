@@ -24,6 +24,36 @@ function checkSpace(store,space,bytes) {
   const {used,limit}=usage(store,space);
   if (used+bytes>limit) fail(413,"媒体共享额度不足，请联系站长调整额度。");
 }
+// A manual check only. Keep object keys and pagination cursors inside the Worker.
+function bucketMeter(store) {
+  let pending,last;
+  const cached=()=>last && Date.now()-last.at<15*60000 ? last : undefined;
+  async function measure(bucket) {
+    let cursor,bytes=0,count=0;
+    try {
+      for (let i=0;i<5;i++) {
+        const page=await bucket.list({limit:1000,cursor});
+        for (const item of page.objects) {
+          bytes+=item.size;
+          count++;
+        }
+        if (!page.truncated) return {bytes,count,partial:false};
+        if (!page.cursor||page.cursor===cursor) break;
+        cursor=page.cursor;
+      }
+      return {bytes,count,partial:true};
+    } catch {
+      return null;
+    }
+  }
+  async function scan() {
+    const [media,vault]=await Promise.all([measure(store.media),measure(store.vault)]);
+    const result={at:Date.now(),media,vault};
+    if (media&&vault) last=result;
+    return result;
+  }
+  return {cached,read:()=>cached()||(pending??=scan().finally(()=>{pending=null;}))};
+}
 function storageStats(store) {
   const images=store.one(`SELECT count(*) AS amount,coalesce(sum(${sizeSQL}),0) AS bytes,
     count(CASE WHEN image LIKE 'r2:%' THEN 1 END) AS objects,
@@ -178,4 +208,4 @@ async function cleanMedia(store) {
     for (const {ref} of expired) store.run("DELETE FROM media_cleanup WHERE ref=?",ref);
   }
 }
-module.exports={usage,storageStats,setQuota,checkSpace,unpack,readMedia,retire,stageMedia,acceptMedia,migrateImages,cleanMedia,forgetPhotos,DAY};
+module.exports={usage,storageStats,bucketMeter,setQuota,checkSpace,unpack,readMedia,retire,stageMedia,acceptMedia,migrateImages,cleanMedia,forgetPhotos,DAY};

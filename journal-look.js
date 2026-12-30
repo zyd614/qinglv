@@ -98,7 +98,7 @@ function directoryCover(group,agenda) {
     const day=next?.target||todayKey(),date=new Date(day);
     const ticket=next?.type==="meet";
     return `<div><span>生活　/　${next?"下一次约定":"今天"}</span><h1>${esc(next?.title||"下一次见面")}</h1>
-      <p>${next?esc(next.when+(next.time?" · "+next.time:"")):"一起选个日子吧"}</p>
+      <p>${next?esc(next.when+(next.time?" · "+next.time:"")):"还没有约定"}</p>
       <a data-page="calendar" data-day="${day}" href="${calendarUrl(day)}" class="primary">${icon("calendar-days")}看日历</a>
       ${ticket?doBtn("openDate","约会票","ticket","link",next.id):""}</div>
       <div class="index-date"><b>${+day.slice(5,7)} 月</b><strong>${day.slice(8)}</strong><small>星期${"日一二三四五六"[date.getUTCDay()]}</small></div>`;
@@ -115,17 +115,14 @@ function journalDirectory(group,featured,agenda) {
   if (group==="record") placed.add("recall");
   const other=Object.keys(pageInfo).filter(key=>pageInfo[key][2]===group&&!placed.has(key));
   if (other.length) sections.push({name:"其他",keys:other});
-  const playCopy={
-    kiss:"捎一句想念",gifts:"定个拆封日",coupons:"送一份承诺",redemptions:"回看已兑现",
-    quiz:"默契有几分",datebox:"抽个好点子",photo:"今天的两面",hundred:"一起打个勾",
-    memory:"找相同图案",sketch:"轮流来出题",gomoku:"连成五颗子"
-  };
   const link=key=>{
     const [name,glyph,,detail]=pageInfo[key];
-    return `<a class="index-line" data-page="${key}" href="${pagePath(key)}">${icon(glyph)}<div><b>${name}</b><p>${playCopy[key]||detail}</p></div>${icon("arrow-up-right")}</a>`;
+    return `<a class="index-line" data-page="${key}" href="${pagePath(key)}" title="${esc(detail)}">
+      ${icon(glyph)}<div><b>${esc(name)}</b>${key==="privacy"||key==="pairing"?`<p>${esc(detail)}</p>`:""}</div>
+      ${group==="play"?"":icon("chevron-right")}</a>`;
   };
   return `<section class="index-cover ${group}">${directoryCover(group,agenda)}</section>
-    ${group==="record"?goPage("recall","找回忆　·　搜地点、文字，或选一天","recall-link","search"):""}
+    ${group==="record"?goPage("recall","找回忆","recall-link","search"):""}
     <div class="index-groups">${sections.map(({name,keys})=>`<section><h2>${name}</h2>${keys.map(link).join("")}</section>`).join("")}</div>`;
 }
 

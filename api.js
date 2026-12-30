@@ -5,7 +5,7 @@ const { notifications } = require("./notifications");
 const { fail } = require("./database");
 const { togetherState, togetherAction, award, capturePhoto } = require("./together");
 const { gameRequest } = require("./games");
-const {stageMedia,acceptMedia,retire,unpack,readMedia,checkSpace}=require("./media");
+const {stageMedia,acceptMedia,retire,unpack,readMedia,checkSpace,bucketMeter}=require("./media");
 const {stashEntry,restore}=require("./recycling");
 const {privateStatus,personalExport,clearPersonal,closeAccount}=require("./privacy");
 const {liveUpdates,markRead}=require("./live");
@@ -98,7 +98,7 @@ function updateAppearance(store,user,body,uploaded) {
   }
   const font=body.font??old?.font??"auto",decor=body.decor??old?.decor??"auto";
   const visible=body.visible===undefined?old?.visible!==0:body.visible;
-  if (!["auto","sans","serif","kai"].includes(font)||!["auto","bloom","harbor","hills","none"].includes(decor)
+  if (!["auto","sans","serif","kai"].includes(font)||!["auto","bloom","harbor","hills","spring","summer","none"].includes(decor)
       ||typeof visible!=="boolean") fail(400,"请检查字体、插画和在线设置。");
   const image=uploaded===undefined?old?.image||"":uploaded;
   if (uploaded!==undefined) {
@@ -236,6 +236,7 @@ function writeSpace(store, mail, user, route, method, body,uploaded) {
 function createApi(store, config, sendMail, waitUntil) {
   const auth = accounts(store, config);
   const live=liveUpdates(store);
+  const meter=bucketMeter(store);
   const sync=memberSync();
   const mail = notifications(config, store, sendMail, waitUntil);
   const ops = operations(store,{mail,auth,text,imageValue,dateValue,storage:store.storage});
@@ -336,10 +337,20 @@ function createApi(store, config, sendMail, waitUntil) {
 
     if (user.admin || route.startsWith("/api/admin/")) {
       if (!user.admin && !user.tier) fail(403,"需要后台管理权限。");
+      if (method==="GET" && route==="/api/admin/r2-usage") {
+        if (!user.admin) fail(403,"仅站长可查询云端容量。");
+        if (store.storage.engine!=="Cloudflare"||!store.media||!store.vault) fail(409,"当前站点未连接两个 R2 存储桶。");
+        throttle("r2-usage",12);
+        const report=await meter.read();
+        recheck();
+        return json(res,200,report);
+      }
       if (!reading && !entering && !(method==="GET" && route==="/api/admin/state")) {
         await ops.adminAction(user,route,method,payload);
       }
-      return json(res,200,ops.adminState(user));
+      const dashboard=ops.adminState(user);
+      if (dashboard.storage) dashboard.storage.r2=meter.cached();
+      return json(res,200,dashboard);
     }
 
     if (route==="/api/distance" && method==="GET") return json(res,200,shareStatus(store,user,true));

@@ -254,6 +254,11 @@ Object.assign(extraActions,{
 function visiblePhotos() {
   if (tab==="messages") return state.messages.filter(m=>m.image).reverse();
   if (tab==="trips") return travelViewerPhotos();
+  if (tab==="book") return bookRange().items.filter(p=>p.image);
+  if (tab==="memories") {
+    const today=todayKey(),key=$("memoryChoice")?.value||today.slice(5);
+    return photos().filter(p=>stampDay(p.createdAt)<today&&stampDay(p.createdAt).slice(5)===key);
+  }
   if (tab==="review"||tab==="year") return photos().filter(p=>stampDay(p.createdAt).startsWith(reportPeriod()));
   return tab==="album"?albumItems(albumRoute().book):photos();
 }

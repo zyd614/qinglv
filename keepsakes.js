@@ -23,14 +23,6 @@ function milestonesPage() {
         ${reached?doBtn("print","保存纪念页","download","soft"):doBtn("letterDay","写给那天的我们","mail","soft",day)}</div>
     </div></div>`;
 }
-function bookPage() {
-  return `<div class="stack"><div class="paper-head no-print"><p class="sub">共 ${state.dailies.length} 篇 · 打印时选择「另存为 PDF」可保留图文。</p>
-    ${doBtn("print","导出纪念册","download","primary")}</div><div id="printView" class="stack">
-    <header class="recap-cover paper"><p>${state.space.since} — ${todayKey()}</p><h1>${nameOf(state.user.id)} 和 ${nameOf(partner().id)} 的纪念册</h1>
-    <p>在一起的第 ${daysTogether()} 天</p></header>
-    ${state.dailies.slice().reverse().map(r=>`<article class="paper stack book-leaf"><h3>${stampDay(r.createdAt)} · ${nameOf(r.author)}</h3>
-    ${r.image?`<img loading="lazy" src="${esc(r.image)}" alt="手记照片">`:""}<p>${esc(r.content)}</p></article>`).join("")||blank("写下第一篇日常，就能生成属于你们的纪念册。")}</div></div>`;
-}
 async function printPages() {
   const view=$("printView");
   view.classList.add("printing");
@@ -42,10 +34,7 @@ async function printPages() {
   } finally {view.classList.remove("printing");}
 }
 
-Object.assign(extraPages,{
-  book:bookPage,milestone:milestonesPage,memories:()=>`<div class="stack">${panel(dayLabel(todayKey())+" · 往年今日",
-  pastToday().map(r=>`<h3>${stampDay(r.createdAt).slice(0,4)} 年</h3>`+postCard(r)).join("")||
-  blank("往年这一天还没有日常，今天的记录会在未来重逢。","history"),action("post","写日常","plus"))}</div>`});
+extraPages.milestone=milestonesPage;
 Object.assign(extraActions,{
   yearJump:v=>{viewOptions.year=Math.min(9999,Math.max(1900,Number(viewOptions.year||todayKey().slice(0,4))+(+v)));renderBook();},
   step:v=>{

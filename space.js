@@ -1,9 +1,9 @@
 "use strict";
-const typefaces={auto:"默认",sans:"黑体",serif:"宋体",kai:"楷体"};
-const scenes={auto:"默认",bloom:"春日花桥",harbor:"海边灯塔",hills:"湖畔晚霞",none:"留白"};
-function sceneFor(user,decor=user.appearance?.decor) {
+const typefaces={auto:"手写搭配",sans:"黑体",serif:"宋体",kai:"楷体"};
+const scenes={auto:"默认",spring:"樱花海岸",summer:"海边列车",bloom:"春日花桥",harbor:"海边灯塔",hills:"湖畔晚霞",none:"留白"};
+function sceneFor(user,decor=user.appearance?.decor,theme=user.theme) {
   if (decor&&decor!=="auto") return decor;
-  return user.gender==="女"?"bloom":user.gender==="男"?"harbor":"hills";
+  return ["ocean","sage"].includes(theme)?"summer":"spring";
 }
 function applyLook(user) {
   document.body.dataset.font=user.appearance?.font||"auto";
@@ -15,7 +15,7 @@ function applyLook(user) {
 }
 function studioPreview(user) {
   return `<div class="studio-scene" data-texture="${user.background}" data-scene="${sceneFor(user)}" data-font="${user.appearance.font}" data-color="${user.theme}">
-    <div class="hero-art"></div><span>相遇</span><small>属于我们的每一天</small></div>`;
+    <div class="hero-art"></div><span>两个人的手记</span><small>今天 · ${todayKey().slice(5).replace("-"," / ")}</small></div>`;
 }
 function openStudio(initialDecor) {
   const u=state.user,look=u.appearance;
@@ -37,7 +37,7 @@ function openStudio(initialDecor) {
   const form=$("editor"),preview=form.querySelector(".studio-scene"),file=$("upload");
   let removed=false;
   const update=()=>{
-    preview.dataset.scene=sceneFor(u,form.elements.decor.value);
+    preview.dataset.scene=sceneFor(u,form.elements.decor.value,form.elements.theme.value);
     preview.dataset.font=form.elements.font.value;
     preview.dataset.color=form.elements.theme.value;
     preview.dataset.texture=form.elements.background.value;
@@ -57,12 +57,12 @@ function openStudio(initialDecor) {
 }
 function stylePage() {
   const me=state.user,look=me.appearance;
-  return `<div class="duo-grid">${panel("我的装扮",studioPreview(me)+
-    `<div class="look-labels">${[colors[me.theme],scenes[sceneFor(me)],typefaces[look.font]+"字体",look.image?"背景照片":textures[me.background]].map(name=>`<span>${name}</span>`).join("")}</div>`+
-    doBtn("theme","编辑装扮","palette","primary"))}
-    ${panel("插画集",`<p class="sub">点开预览，保存后只会改变你的首页。</p>
-      <div class="gallery-covers">${Object.keys(scenes).slice(1,4).map(key=>`<button type="button" data-do="scene" data-value="${key}" data-scene="${key}" aria-pressed="${sceneFor(me)===key}">
-      <span class="hero-art"></span><b>${scenes[key]}</b>${icon(sceneFor(me)===key?"circle-check":"circle")}</button>`).join("")}</div>`)}</div>`;
+  return `<div class="duo-grid wardrobe"><div>${studioPreview(me)}
+    <p class="sub">${colors[me.theme]}　·　${typefaces[look.font]}　·　${look.image?"背景照片":textures[me.background]}</p>
+    ${doBtn("theme","编辑装扮","palette","primary")}</div>
+    <section><h2>首页插画</h2><p class="sub">点开预览，保存后仅自己可见。</p>
+      <div class="gallery-covers">${Object.keys(scenes).slice(1,-1).map(key=>`<button type="button" data-do="scene" data-value="${key}" data-scene="${key}" aria-pressed="${sceneFor(me)===key}">
+      <span class="hero-art"></span><b>${scenes[key]}</b>${icon(sceneFor(me)===key?"circle-check":"circle")}</button>`).join("")}</div></section></div>`;
 }
 extraPages.theme=stylePage;
 extraActions.scene=decor=>openStudio(decor);
@@ -146,7 +146,7 @@ function todayFeature(item) {
   if (kiss) return `<a class="today-feature" href="${pagePath("kiss")}" data-page="kiss">
     ${avatar(partner())}${copy("想念往来",kiss.reply||kiss.message,"","回看")}</a>`;
   return `<button type="button" class="today-feature first-entry" data-action="post">
-    <img src="/camera.svg" alt="">${copy("第一篇日常","拍下今天，给以后的我们。","","去写")}</button>`;
+    <img src="/camera.svg" alt="">${copy("第一篇日常","今天拍了什么？","","去写")}</button>`;
 }
 function todayTogether(updates,agenda) {
   const next=agenda.find(item=>item.diff>=0&&!(updates[0]?.ticket&&item.id===updates[0].ticket)&&item.label!==updates[0]?.label);
@@ -154,10 +154,10 @@ function todayTogether(updates,agenda) {
   return `<section class="today-page" aria-label="今天">
     <div class="today-heading">
       <h2>今天 <time datetime="${today}">${today.slice(5).replace("-"," / ")}　周${week}</time></h2>
-      ${goPage("inbox",updates.length?"全部提醒 · "+updates.length:"消息与提醒","link","bell")}
+      ${goPage("inbox",updates.length?"全部提醒 · "+updates.length:"提醒","link","bell")}
     </div>
     ${todayFeature(updates[0])}
-    <div class="today-heading"><h2>常用入口</h2>${doBtn("editShortcuts","调整","sliders-horizontal","link")}</div>
+    <div class="today-heading"><h2>常用</h2>${doBtn("editShortcuts","调整","sliders-horizontal","link")}</div>
     <div class="today-topics">${homeShortcuts().map(key=>shortcutLink(key,next)).join("")}</div>
   </section>`;
 }

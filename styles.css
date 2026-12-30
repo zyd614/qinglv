@@ -1,13 +1,39 @@
+/* Self-hosted UI subsets. Text outside these ranges uses the device's fonts. */
+@font-face {
+  font-family:"Journal Login";
+  src:url("/journal-login.woff2") format("woff2");
+  font-weight:400 700;
+  font-display:swap;
+  unicode-range:U+3000-303F,U+4E00-9FFF,U+FF01-FF5E;
+}
+@font-face {
+  font-family:"Journal Sans";
+  src:url("/journal-sans.woff2") format("woff2");
+  font-weight:400 700;
+  font-display:swap;
+  unicode-range:U+3000-303F,U+4E00-9FFF,U+FF01-FF5E;
+}
+@font-face {
+  font-family:"Journal Brush";
+  src:url("/journal-brush.woff2") format("woff2");
+  font-weight:400;
+  font-display:swap;
+}
 * { box-sizing: border-box; }
 :root {
   color-scheme: light;
   --serif: "Noto Serif SC","Songti SC","STSong","SimSun",serif;
-  --sans: "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  --system-sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+  --sans:"Journal Sans",var(--system-sans);
+  --brush: "Journal Brush","Kaiti SC","STKaiti","KaiTi",var(--serif);
+  --page-size:clamp(20px,1.9vw,26px);
+  --section-size:clamp(17px,1.35vw,19px);
 }
+#auth {--sans:"Journal Login",var(--system-sans);--title:var(--sans);font-family:var(--sans);}
 body {
   --bg:#fcf8f6; --ink:#352d35; --copy:#594952; --muted:#826f78;
   --accent:#b74f59; --tint:#fae9e8; --line:#eddfdf; --wash:#fff4f1;
-  --radius:22px; --title:var(--serif); --landmark:0deg;
+  --radius:22px; --title:var(--sans); --landmark:0deg;
   margin:0; background-color:var(--bg); color:var(--ink); font:15px/1.65 var(--sans);
   min-height:100svh; -webkit-font-smoothing:antialiased;
 }
@@ -30,16 +56,16 @@ body[data-theme=sunset] {
   --bg:#fff8f0; --ink:#432e24; --copy:#6e4939; --muted:#87664f; --tint:#ffe5ca;
   --accent:#a45129; --line:#f3e1d2; --wash:#fff1de; --landmark:21deg;
 }
-body[data-gender="男"] { --radius:12px; --title:var(--sans); }
+body[data-gender="男"] { --radius:12px; }
 body[data-gender="女"] { --radius:25px; }
 body[data-background=lines] {background-image:repeating-linear-gradient(90deg,transparent 0 38px,color-mix(in srgb,var(--line) 45%,transparent) 39px,transparent 40px);}
 body[data-background=blush] {background-image:radial-gradient(ellipse at 14% 10%,var(--tint),transparent 52%),radial-gradient(ellipse at 95% 80%,var(--tint),transparent 55%);background-attachment:fixed;}
 [hidden] { display:none!important; }
 h1,h2,h3,p,fieldset,figure {margin:0;}
-h1,h2,h3 {font-family:var(--title); line-height:1.35; text-wrap:balance;}
-h1 {font-size:clamp(28px,3vw,42px);}
-h2 {font-size:24px;}
-h3 {font-size:18px;}
+h1,h2,h3 {font-family:var(--title);font-weight:560;line-height:1.45;text-wrap:balance;}
+h1 {font-size:var(--page-size);}
+h2 {font-size:var(--section-size);}
+h3 {font-size:16px;}
 button,input,select,textarea {font:inherit;color:inherit;}
 button,label[for],label:has(input[type=radio]) {cursor:pointer;}
 button {border:none;padding:0;background:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:background .15s,transform .15s,color .15s;}

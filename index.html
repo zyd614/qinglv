@@ -30,6 +30,7 @@
   </template>
   <link rel="stylesheet" href="/journal-look.css">
   <template id="chapterStyles">
+    <link rel="stylesheet" href="/coast.css">
     <link rel="stylesheet" href="/album.css">
     <link rel="stylesheet" href="/calendar.css">
     <link rel="stylesheet" href="/ledger.css">
@@ -80,6 +81,10 @@
     <script src="/cities.js"></script>
     <script src="/travel.js"></script>
     <script src="/postcards.js"></script>
+  </template>
+  <template id="scrapbookScripts">
+    <link rel="stylesheet" href="/scrapbook.css">
+    <script src="/scrapbook.js"></script>
   </template>
   <template id="reportScripts">
     <link rel="stylesheet" href="/reports.css">
@@ -166,33 +171,36 @@
     </div></header>
     <div id="bulletin" class="wrap" hidden></div>
     <main id="pair" class="wrap pair" hidden>
-      <h1><span id="firstName"></span>，邀请你的另一半</h1>
-      <p class="sub">两个人中，一人发送邀请码，另一人输入邀请码就好。</p>
-      <div class="pair-grid">
-        <section class="letter">
-          <div class="letter-top"><i data-lucide="mail"></i><span>给我最想分享日常的人</span></div>
-          <img class="cranes" alt="" loading="lazy" src="/cranes.svg">
+      <div class="invitation">
+        <div class="invitation-art">
+          <div class="invitation-stamp" aria-hidden="true"><i data-lucide="waves"></i><span>相 遇</span></div>
+          <h1>两个人的<br>海边手记</h1>
+        </div>
+        <div class="invitation-copy">
+          <p><span id="firstName"></span>，欢迎来到相遇。</p>
+          <div class="invitation-modes" role="group" aria-label="选择邀请方式">
+            <button id="sendMode" aria-pressed="true" aria-controls="sendPanel">邀请对方</button>
+            <button id="receiveMode" aria-pressed="false" aria-controls="joinForm">我有邀请码</button>
+          </div>
+        <section id="sendPanel">
+          <p id="inviteIntro">生成一次性邀请码，私下发给对方。对方登录后输入这串码，就能和你配对。</p>
           <div id="inviteBox" hidden>
             <strong class="invite-code" id="myCode"></strong>
             <p id="expires" class="sub"></p>
-            <button class="primary" id="copyCode"><i data-lucide="copy"></i>复制邀请码</button>
+            <button class="primary wide" id="copyCode"><i data-lucide="copy"></i>复制邀请码</button>
           </div>
           <button id="createCode" class="primary">生成邀请码</button>
+          <button class="link" id="checkPair" hidden><i data-lucide="refresh-cw"></i>检查配对</button>
         </section>
-        <section class="join card">
-          <div class="eyeline"><i data-lucide="ticket"></i> 收到邀请</div>
-          <h2>我有对方的邀请码</h2>
-          <form id="joinForm">
-            <label for="partnerCode">对方的邀请码</label>
-            <input id="partnerCode" name="code" placeholder="XXXX-XXXX-XXXX" maxlength="30" autocomplete="off" autocapitalize="characters" required>
-            <p class="sub">配对后，两人共享资料和手记。解绑需双方确认，请先向另一半核对邀请码。</p>
+          <form id="joinForm" hidden>
+            <input id="partnerCode" name="code" aria-label="对方的邀请码" placeholder="XXXX-XXXX-XXXX" maxlength="30" autocomplete="off" autocapitalize="characters" required>
+            <p class="sub">请先核对邀请码。配对后共享资料和手记，解绑需双方确认。</p>
             <p class="error" id="joinError" role="alert"></p>
             <button class="primary wide"><i data-lucide="heart"></i>建立双人空间</button>
           </form>
-        </section>
+        </div>
       </div>
-      <button class="soft" id="checkPair"><i data-lucide="refresh-cw"></i>刷新配对状态</button>
-      <button class="outline" id="unpairedPrivacy" type="button"><i data-lucide="shield-check"></i>我的数据与账号</button>
+      <button class="link" id="unpairedPrivacy" type="button"><i data-lucide="shield-check"></i>我的数据与账号</button>
     </main>
     <main id="journal" class="wrap journal" hidden>
       <section id="welcome" class="hero">
@@ -200,8 +208,8 @@
           <div id="coverPhoto"></div>
           <h1><span>在一起的第</span><strong id="days"></strong> 天</h1>
           <button id="editDate"><span id="since"></span><i data-lucide="pencil"></i></button>
-          <div id="couple"></div>
         </div>
+        <div id="couple"></div>
         <div id="heartActions"></div>
       </section>
       <section id="page"></section>

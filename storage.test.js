@@ -52,6 +52,37 @@ async function platform(t) {
   return {store,media,vault,a,b,c,session,admin,space:space.id,alice:aa.user.id,bob:bb.user.id};
 }
 
+test("仅站长可按需统计两个 R2 桶，合并并发查询、跟随游标、隐藏键名，并标注不完整的结果",async t=>{
+  const {a,store,media,vault,admin,alice}=await platform(t);
+  const path="admin/r2-usage";
+  await admin(path,null,409);
+  store.storage.engine="Cloudflare";
+  let calls=0;
+  media.list=async({cursor})=>{
+    calls++;
+    return {truncated:!cursor,cursor:"next",objects:[{key:"private",size:cursor?17:23}]};
+  };
+  vault.list=async()=>{throw new Error("private");};
+  await a(path,null,403);
+  store.run("INSERT INTO staff(user_id,tier) VALUES(?,'manager')",alice);
+  await a(path,null,403);
+  assert.equal((await admin("state")).storage.r2,undefined);
+  assert.equal(calls,0);
+  const incomplete=await admin(path);
+  assert.equal(incomplete.vault,null);
+  assert.deepEqual(incomplete.media,{bytes:40,count:2,partial:false});
+  assert.ok(!JSON.stringify(incomplete).includes("private"));
+  let pages=0;
+  vault.list=async()=>({objects:[{size:7}],truncated:true,cursor:String(++pages)});
+  const [first,second]=await Promise.all([admin(path),admin(path)]);
+  assert.deepEqual(first.vault,{bytes:35,count:5,partial:true});
+  assert.deepEqual(first,second);
+  assert.deepEqual(first,(await admin("state")).storage.r2);
+  assert.deepEqual(first,await admin(path));
+  assert.equal(pages,5);
+  assert.equal(calls,4);
+});
+
 test("百件事保留编号，双方独立标记，自定义项目不改变原进度和奖励",async t=>{
   const {store,a,b,c,session,space}=await platform(t);
   const list=require("./catalog").togetherCatalog.hundredGroups.flatMap(([,items])=>items.split("|"));
@@ -556,6 +587,10 @@ test("旧版装扮表升级后保留原设置并自动提供首页入口",t=>{
 test("装扮独立同步，背景照片仅本人可读，导出、清理和备份还原保留权限",async t=>{
   const {a,b,c,admin,store,alice,vault}=await platform(t);
   await a("appearance",{decor:"javascript:abc"},400,"PATCH");
+  for (const decor of ["spring","summer"]) {
+    assert.equal((await a("appearance",{decor},200,"PATCH")).user.appearance.decor,decor);
+    assert.equal((await b("state")).user.appearance.decor,"auto");
+  }
   await a("appearance",{font:"xxx"},400,"PATCH");
   const choices={theme:"ocean",background:"dots",font:"kai",decor:"bloom",image:picture,shortcuts:["wishes","companion","trips","album"]};
   const result=await a("appearance",choices,200,"PATCH");
