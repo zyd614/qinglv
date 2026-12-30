@@ -30,6 +30,13 @@ function albumItems(book) {
   return book?bookItems(book):filteredDays().filter(p=>p.image);
 }
 function albumPage() {
+  const saved=history.state?.gallery;
+  if (journalUI.newPage&&samePlanSpace(saved)) {
+    albumLimit=saved.limit;
+    journalUI.dailyFilter=saved.filter;
+    journalUI.dailyDate=saved.date;
+    journalUI.dailyMonth=saved.month;
+  }
   const {mode,book}=albumRoute(),all=photos(),books=rowsOf("photobook");
   const items=albumItems(book);
   const count=book?`${items.length} 张照片　·　${nameOf(book.author)} 创建`:
@@ -329,7 +336,7 @@ Object.assign(extraActions,{
 
 // Private message images stay in their own sequence without album comments.
 function visiblePhotos() {
-  if (tab==="messages") return state.messages.filter(m=>m.image).reverse();
+  if (tab==="messages") return filteredNotes().filter(m=>m.image);
   if (tab==="trips") return travelViewerPhotos();
   if (tab==="book") return bookRange().items.filter(p=>p.image);
   if (tab==="memories") {
@@ -339,8 +346,61 @@ function visiblePhotos() {
   if (tab==="review"||tab==="year") return photos().filter(p=>stampDay(p.createdAt).startsWith(reportPeriod()));
   return tab==="album"?albumItems(albumRoute().book):photos();
 }
+function restoreAlbumPosition() {
+  const saved=history.state?.gallery;
+  if (!samePlanSpace(saved)) return;
+  const tile=document.querySelector(`.album-tile[data-photo="${CSS.escape(saved.id)}"]`);
+  tile?.focus({preventScroll:true});
+  const top=tile&&saved.offset!=null?window.scrollY+tile.getBoundingClientRect().top-saved.offset:saved.top;
+  window.scrollTo({top,behavior:"instant"});
+}
+function openPhotoSource() {
+  const id=journalUI.viewerId;
+  const from=tab;
+  $("viewer").close();
+  if (from==="messages") return originalNote(id,true);
+  if (!state.dailies.some(row=>row.id===id)) return toast("这篇日常已不可用。");
+  if (from==="album") {
+    // Keep only navigation metadata in history. No caption, search query or image data.
+    const tile=document.querySelector(`.album-tile[data-photo="${CSS.escape(id)}"]`);
+    const owner={space:state.space.id,user:state.user.id,id};
+    const gallery={...owner,top:window.scrollY,offset:tile?.getBoundingClientRect().top,limit:albumLimit,
+      filter:journalUI.dailyFilter,date:journalUI.dailyDate,month:journalUI.dailyMonth};
+    history.replaceState({...history.state,gallery},"");
+    history.scrollRestoration="manual";
+    history.pushState({diarySource:owner},"",pagePath("dailies"));
+    history.scrollRestoration="auto";
+    navigate("dailies",true);
+    return;
+  }
+  locateDiary(id);
+  if (from!=="dailies") navigate("dailies");
+  else renderBook();
+  revealDiary(id);
+}
+function measureCaption() {
+  const copy=$("photoText");
+  if (!copy.clientHeight&&!copy.textContent) $("captionMore").hidden=true;
+  else if (copy.clientHeight&&!copy.classList.contains("reading"))
+    $("captionMore").hidden=copy.scrollHeight<=copy.clientHeight+1;
+}
+function expandCaption(open) {
+  const copy=$("photoText"),more=$("captionMore");
+  copy.classList.toggle("reading",open);
+  copy.tabIndex=open?0:-1;
+  copy.scrollTop=0;
+  more.textContent=open?"收起":"展开全文";
+  more.setAttribute("aria-expanded",String(open));
+  if (open) {
+    setPhotoThread(false);
+    if (motionEnabled()) copy.animate([{opacity:.5},{opacity:1}],{duration:180,easing:paperEase});
+  }
+}
 function setPhotoThread(open) {
-  if (open) focusOnPhoto(false);
+  if (open) {
+    expandCaption(false);
+    focusOnPhoto(false);
+  }
   $("photoThread").hidden=!open;
   $("discussPhoto").setAttribute("aria-expanded",String(open));
   if (open) {
@@ -356,7 +416,9 @@ function syncAlbumViewer() {
   $("photoBy").textContent=state.profiles[item.author].name;
   $("photoDate").textContent=`${dateKey(item.createdAt).replaceAll("-",".")}　${clockText(item.createdAt)}`;
   $("photoDate").dateTime=new Date(item.createdAt).toISOString();
-  $("photoText").textContent=item.content;
+  if ($("photoText").textContent!==item.content) $("photoText").textContent=item.content;
+  $("photoOriginal").hidden=!["messages","dailies","album","home"].includes(tab);
+  $("photoOriginal").querySelector("span").textContent=mail?"定位留言":"查看日常";
   $("previousPhoto").hidden=$("nextPhoto").hidden=list.length<2;
   $("photoNumber").hidden=list.length<2;
   $("photoStar").hidden=$("discussPhoto").hidden=mail;
@@ -430,12 +492,14 @@ function showPhoto(id,direction=0) {
   if ($("viewer").open) commentDrafts.set(journalUI.viewerId,$("photoComment").value);
   else setPhotoThread(false);
   journalUI.viewerId=id;
+  expandCaption(false);
   $("photoComment").value=commentDrafts.get(id)||"";
   $("commentStatus").textContent=$("photoStatus").textContent="";
   loadPhotoImage(item,direction);
   syncAlbumViewer();
   $("photoText").scrollTop=0;
   if (!$("viewer").open) $("viewer").showModal();
+  measureCaption();
 }
 function stepPhoto(delta) {
   const list=visiblePhotos(),index=list.findIndex(p=>p.id===journalUI.viewerId);
@@ -443,6 +507,10 @@ function stepPhoto(delta) {
 }
 function bindAlbumViewer() {
   const viewer=$("viewer"),stage=$("photoStage"),input=$("photoComment");
+  $("photoOriginal").onclick=openPhotoSource;
+  $("captionMore").onclick=()=>expandCaption(!$("photoText").classList.contains("reading"));
+  if (window.ResizeObserver) new ResizeObserver(measureCaption).observe($("photoText"));
+  else window.addEventListener("resize",measureCaption);
   $("discussPhoto").onclick=()=>setPhotoThread($("photoThread").hidden);
   $("hideThread").onclick=()=>{
     setPhotoThread(false);
@@ -509,6 +577,7 @@ function bindAlbumViewer() {
     ignoreTapUntil=0;
     focusOnPhoto(false);
     journalUI.viewerId=null;
+    expandCaption(false);
     commentDrafts.clear();
     setPhotoThread(false);
     input.value="";

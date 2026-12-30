@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#fcf8f6">
   <title>相遇 · 两个人的生活手记</title>
-  <link rel="icon" href="/mark.svg">
+  <link rel="icon" type="image/png" sizes="64x64" href="/cats-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/app-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -110,7 +110,7 @@
 <body>
   <main id="auth" class="auth-shell">
     <section class="cover">
-      <h1 class="wordmark"><img alt="" src="/mark.svg"><span>相遇</span></h1>
+      <h1 class="wordmark illustrated"><img alt="相遇" src="/xiangyu.webp"><span hidden>相遇</span></h1>
       <figure class="cover-print">
         <img class="cover-scene" src="/seawall.webp" fetchpriority="high" alt="海边并排停着两辆自行车，车筐里放着一束小雏菊">
         <figcaption class="cover-copy"><p>把照片、悄悄话和小小心愿，留在两个人的书里。</p></figcaption>
@@ -153,7 +153,7 @@
   <div id="signed" hidden>
     <img id="wallpaper" alt="" hidden>
     <header class="top"><div class="wrap top-inner">
-      <button class="wordmark" id="home"><img src="/mark.svg" alt=""><span>相遇</span></button>
+      <button class="wordmark illustrated" id="home"><img src="/xiangyu.webp" alt="相遇"><span hidden>相遇</span></button>
       <nav id="nav" aria-label="空间导航" hidden>
         <button data-tab="home"><i data-lucide="house"></i>首页</button>
         <button data-tab="record"><i data-lucide="book-open"></i>记录</button>
@@ -235,11 +235,15 @@
         </div>
       </div>
       <div class="photo-credit">
-        <p id="photoText"></p><p id="photoStatus" role="status"></p>
+        <p id="photoText" tabindex="-1"></p><p id="photoStatus" role="status"></p>
         <div class="photo-navigation">
-          <button class="icon" id="previousPhoto" aria-label="上一张"><i data-lucide="chevron-left"></i></button>
-          <span id="photoNumber" aria-live="polite"></span>
-          <button class="icon" id="nextPhoto" aria-label="下一张"><i data-lucide="chevron-right"></i></button>
+          <button id="captionMore" aria-expanded="false" aria-controls="photoText" hidden>展开全文</button>
+          <div class="photo-paging">
+            <button class="icon" id="previousPhoto" aria-label="上一张"><i data-lucide="chevron-left"></i></button>
+            <span id="photoNumber" aria-live="polite"></span>
+            <button class="icon" id="nextPhoto" aria-label="下一张"><i data-lucide="chevron-right"></i></button>
+          </div>
+          <button id="photoOriginal" hidden><span></span><i data-lucide="arrow-up-right"></i></button>
         </div>
       </div>
     </div>

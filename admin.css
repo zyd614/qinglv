@@ -32,7 +32,8 @@ body.backoffice {--bg:#f4f7fc;--ink:#152842;--title:var(--sans);--muted:#697992;
 .ops-shell {--rail:223px;--border:1px solid #e3e9f2;min-height:100svh;}
 .ops-rail {display:flex;flex-direction:column;position:fixed;inset:0 auto 0 0;background:#12233f;color:#f7faff;width:var(--rail);z-index:15;}
 .ops-brand {display:flex;align-items:center;gap:10px;min-height:76px;padding:0 22px;border-bottom:1px solid #ffffff13;}
-.ops-brand img {width:32px;}
+.ops-brand img {width:34px;height:34px;border-radius:10px;object-fit:contain;}
+.sample-signature {width:164px;max-width:100%;height:auto;}
 .ops-brand b {font:700 23px var(--serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .ops-brand span {flex:none;color:#bdcdf2;font-size:11px;font-weight:550;line-height:20px;padding:1px 7px;border-radius:6px;background:#ffffff10;}
 .ops-nav {padding:7px 13px 20px;overflow:auto;scrollbar-width:thin;scrollbar-color:#526581 transparent;flex:1;}

@@ -1,15 +1,16 @@
 "use strict";
-// Keep only the public connection-error page. Never cache logins, the app
+// Keep only the public connection-error page and its icon. Never cache logins, the app
 // shell, authenticated requests, journal content or personal media.
-const cacheKey="xiangyu-offline-v1";
+const cacheKey="xiangyu-offline-v2";
 self.addEventListener("install",event=>event.waitUntil((async()=>{
   const cache=await caches.open(cacheKey);
   // Static Assets can redirect /offline.html to /offline. A redirected
   // response cannot be returned directly for a navigation in manual mode.
-  const page=await fetch("/offline.html",{cache:"reload"});
+  const [page,icon]=await Promise.all(["/offline.html","/cats-icon.png"].map(url=>fetch(url,{cache:"reload"})));
   if (!page.ok) throw new Error("Offline page unavailable");
+  if (icon.ok&&icon.headers.get("Content-Type")?.startsWith("image/png")) await cache.put("/cats-icon.png",icon);
   await cache.put("/offline.html",new Response(await page.text(),{
-    headers:{"Content-Type":"text/html; charset=utf-8","Content-Security-Policy":"default-src 'none'; base-uri 'none'"}
+    headers:{"Content-Type":"text/html; charset=utf-8","Content-Security-Policy":"default-src 'none'; img-src 'self'; base-uri 'none'"}
   }));
   await self.skipWaiting();
 })()));
@@ -22,6 +23,10 @@ self.addEventListener("activate",event=>event.waitUntil((async()=>{
 self.addEventListener("fetch",event=>{
   const req=event.request;
   const url=new URL(req.url);
+  if (req.method==="GET"&&url.origin===self.location.origin&&url.pathname==="/cats-icon.png"&&!url.search) {
+    event.respondWith(fetch(req).catch(()=>caches.match("/cats-icon.png")));
+    return;
+  }
   if (req.method!=="GET" || req.mode!=="navigate" || url.origin!==self.location.origin || url.pathname.startsWith("/api/")) return;
   event.respondWith(fetch(req).catch(()=>caches.match("/offline.html")));
 });

@@ -68,7 +68,7 @@ function renderAdmin() {
   $("admin").innerHTML=`<div class="ops-shell ${office.mobile?"drawer-open":""}">
     <button data-ops="menu" class="ops-shade" aria-label="收起菜单"></button>
     <aside class="ops-rail">
-      <div class="ops-brand"><img src="/mark.svg" alt=""><b>${txt(state.settings?.title,"相遇")}</b><span>管理台</span></div>
+      <div class="ops-brand"><img src="${state.settings?.logo||"/cats-icon.png"}" alt=""><b>${txt(state.settings?.title,"相遇")}</b><span>管理台</span></div>
       <div class="ops-nav" role="navigation" aria-label="管理菜单">${nav}</div>
       <div class="ops-user"><i>${escapeText(Array.from(user.username)[0].toUpperCase())}</i>
         <div><b>${escapeText(user.username)}</b><small>${tiers[user.tier]}</small></div>
@@ -326,7 +326,8 @@ function opsAppearance() {
     <button class="ops-btn">保存外观</button></form>`;
   return `<div class="ops-split">${opsBox("品牌和主题",form)}
     ${opsBox("当前外观",`<div class="brand-sample">
-      <img class="sample-logo" src="${s.logo||"/mark.svg"}" alt=""><b>${txt(s.title)}</b>
+      ${!s.logo&&s.title==="相遇"?'<img class="sample-signature" src="/xiangyu.webp" alt="相遇">':
+        `<img class="sample-logo" src="${s.logo||"/cats-icon.png"}" alt=""><b>${txt(s.title)}</b>`}
       <p>${txt(s.tagline)}</p><img class="sample-cover" src="${s.cover||"/seawall.webp"}" alt=""></div>
       <p class="ops-hint">标志推荐使用正方形图片，登录背景推荐使用横图。新主题不会覆盖现有用户的选择。</p>`)}
   </div>`;

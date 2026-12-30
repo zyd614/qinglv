@@ -132,13 +132,18 @@ async function attachPicture(file) {
   }
   refreshMailExtras();
 }
-function originalNote(id) {
+function originalNote(id,keepFilter=false) {
   if (!findMessage(id)) return toast("原留言已不可用。");
-  clearMailFilter();
-  renderBook();
-  const node=document.querySelector(`[data-note="${id}"]`),pane=$("conversation");
+  const selector=`[data-note="${CSS.escape(id)}"]`;
+  if (!keepFilter||!document.querySelector(selector)) {
+    clearMailFilter();
+    renderBook();
+  }
+  const node=document.querySelector(selector),pane=$("conversation");
   if (!node) return;
-  pane.scrollTop+=node.getBoundingClientRect().top-pane.getBoundingClientRect().top-(pane.clientHeight-node.offsetHeight)/2;
+  pane.scrollTop+=node.getBoundingClientRect().top-pane.getBoundingClientRect().top-Math.max(8,(pane.clientHeight-node.offsetHeight)/2);
+  node.tabIndex=-1;
+  node.focus({preventScroll:true});
   node.classList.add("is-source");
   setTimeout(()=>node.classList.remove("is-source"),2200);
   checkReadSoon();
@@ -155,7 +160,7 @@ document.addEventListener("paste",e=>{
   if (file) {e.preventDefault();attachPicture(file);}
 });
 Object.assign(extraActions,{
-  originalNote,reactNote,setReaction,
+  originalNote:id=>originalNote(id),reactNote,setReaction,
   replyNote:id=>{
     if (mailDraft.sending) return;
     mailDraft.replyTo=id;

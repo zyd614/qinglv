@@ -37,6 +37,7 @@ function segments(key, values, selected, label) {
 
 function renderBook() {
   const arriving=journalUI.newPage;
+  if (arriving) expandedDailies.clear();
   const searchFocus=!arriving&&tab==="recall"&&recallFocus();
   const planMark=arriving?history.state?.position:planPosition();
   const homeOffset=!arriving&&tab==="home"&&window.scrollY;
@@ -50,6 +51,7 @@ function renderBook() {
   document.title=pageInfo[tab][0]+" · "+state.site.title;
   const agenda=upcoming(),updates=ourUpdates(agenda);
   $("page").innerHTML = renderSection(updates,agenda);
+  observeDailyText();
   afterSection(updates.length);
   if (agendaScroll&&agendaPane.dataset.scope===$("agendaBody")?.dataset.scope) $("agendaBody").scrollTop=agendaScroll;
   if (tab === "messages") {
@@ -64,6 +66,10 @@ function renderBook() {
   if (homeOffset) window.scrollTo({top:homeOffset,behavior:"instant"});
   restorePlanView(planMark);
   if (searchFocus) searchFocus();
+  // Measure anchors before the entrance transform shifts their bounding rectangles.
+  if (arriving&&tab==="album") restoreAlbumPosition();
+  if (arriving&&tab==="dailies"&&samePlanSpace(history.state?.diarySource))
+    revealDiary(history.state.diarySource.id);
   if (arriving) animateJournal(previous);
 }
 
@@ -89,11 +95,45 @@ function authorStamp(item) {
     <time>${dayTitle(dateKey(item.createdAt))} · ${clockText(item.createdAt)}</time></div>${recordActions(item)}</div>`;
 }
 
+const expandedDailies=new Set();
+let dailyTextObserver;
+function observeDailyText() {
+  dailyTextObserver?.disconnect();
+  const copies=document.querySelectorAll(".post .diary-text");
+  if (!copies.length) return;
+  const measure=copy=>{
+    if (!copy.isConnected||!copy.clientHeight) return;
+    const toggle=copy.nextElementSibling;
+    toggle.hidden=toggle.getAttribute("aria-expanded")!=="true"&&copy.scrollHeight<=copy.clientHeight+1;
+  };
+  if (window.ResizeObserver) {
+    dailyTextObserver??=new ResizeObserver(rows=>rows.forEach(row=>measure(row.target)));
+    copies.forEach(copy=>dailyTextObserver.observe(copy));
+  } else copies.forEach(measure);
+}
+function toggleDailyText(button,open) {
+  const copy=button.previousElementSibling;
+  if (open) expandedDailies.add(button.dataset.value);
+  else expandedDailies.delete(button.dataset.value);
+  button.setAttribute("aria-expanded",String(open));
+  button.querySelector("span").textContent=open?"收起":"展开全文";
+  copy.classList.toggle("folded",!open);
+  if (!open&&copy.getBoundingClientRect().top<0) copy.scrollIntoView({block:"center",behavior:"instant"});
+  if (open&&motionEnabled()) copy.animate([{opacity:.62},{opacity:1}],{duration:180,easing:paperEase});
+}
 function postCard(item, home = false) {
+  const open=expandedDailies.has(item.id);
+  const foldable=home||tab==="dailies";
+  const content=escapeText(item.content);
+  const body=!content?"":!foldable?`<p>${content}</p>`:
+    `<p class="diary-text ${open?"":"folded"}" id="entry-${item.id}">${content}</p>
+      <button type="button" class="read-daily" data-cmd="readDaily" data-value="${item.id}"
+        aria-expanded="${open}" aria-controls="entry-${item.id}" ${open?"":"hidden"}>
+        <span>${open?"收起":"展开全文"}</span>${icon("chevron-down")}</button>`;
   return `<article class="post paper ${home?"preview-post":""}">${authorStamp(item)}
     ${item.image ? home&&item.id===$("coverPhoto").dataset.photoId?
       '<button type="button" class="link diary-original" data-photo="'+item.id+'">查看原图</button>':imageButton(item) : ""}
-    ${item.content ? `<p>${escapeText(item.content)}</p>` : ""}</article>`;
+    ${body}</article>`;
 }
 
 function promptCard() {
@@ -189,6 +229,32 @@ function diarySlice(items,requested) {
   const start=page*diaryBatch;
   return {count,page,rows:items.slice(start,start+diaryBatch)};
 }
+function locateDiary(id) {
+  const post=state.dailies.find(item=>item.id===id);
+  if (!post) return false;
+  let index=filteredDays().indexOf(post);
+  if (index<0) {
+    resetDailyFilters();
+    index=state.dailies.indexOf(post);
+  }
+  journalUI.dailyPage=Math.floor(index/diaryBatch);
+  journalUI.calendarOpen=false;
+  return true;
+}
+function revealDiary(id) {
+  const row=document.querySelector(`.diary-main [data-daily="${CSS.escape(id)}"] .post`);
+  if (!row) return;
+  const copy=row.querySelector(".diary-text.folded");
+  if (copy&&copy.scrollHeight>copy.clientHeight+1) {
+    copy.nextElementSibling.hidden=false;
+    toggleDailyText(copy.nextElementSibling,true);
+  }
+  row.tabIndex=-1;
+  row.focus({preventScroll:true});
+  row.scrollIntoView({block:row.offsetHeight>innerHeight*.74?"start":"center",behavior:"instant"});
+  row.classList.add("is-source");
+  setTimeout(()=>row.classList.remove("is-source"),2200);
+}
 function diaryPager(items,{page,count},bottom=false) {
   if (count<2) return "";
   const step=(target,label,glyph)=>`<button type="button" data-cmd="diaryPage" data-value="${target}" ${target<0||target>=count?"disabled":""}>
@@ -210,15 +276,20 @@ function turnDiaryPage(value) {
 }
 function datedTimeline(items) {
   let previous="";
+  const source=history.state?.diarySource;
   return items.map(item=>{
     const key=dateKey(item.createdAt);
     const date=key===previous ? "" : `<div class="day-stamp"><strong>${key.slice(8)}</strong><span>${+key.slice(5,7)} 月</span></div>`;
     previous=key;
-    return `<div class="day-row" data-daily="${item.id}"><div class="rail">${date}</div>${postCard(item)}</div>`;
+    const back=samePlanSpace(source)&&source.id===item.id?
+      cmd("albumBack","返回相册","arrow-left","link diary-back"):"";
+    return `<div class="day-row" data-daily="${item.id}"><div class="rail">${date}</div>
+      <div class="day-body">${back}${postCard(item)}</div></div>`;
   }).join("");
 }
 
 function dailyPage() {
+  if (journalUI.newPage&&samePlanSpace(history.state?.diarySource)) locateDiary(history.state.diarySource.id);
   const {dailyFilter,dailyDate}=journalUI;
   const items=filteredDays();
   const slice=diarySlice(items,journalUI.dailyPage);
@@ -255,19 +326,23 @@ function resetDailyFilters() {
   Object.assign(journalUI,{dailyDate:"",dailyMonth:"",dailyFilter:"all",dailyPage:0,calendarOpen:false});
 }
 
-function conversation() {
+function filteredNotes() {
   const {mailMode, mailSearch} = journalUI;
   const term = mailSearch.trim().toLocaleLowerCase();
-  const sources=new Map(state.messages.map(n=>[n.id,n]));
-  const items = state.messages.filter(note => {
+  return state.messages.filter(note => {
     if (mailMode === "stars" && !note.starred) return false;
     if (mailMode === "answers" && !note.question) return false;
     if (mailMode === "pictures" && !note.image) return false;
     return !term || [noteSummary(note), note.question, state.profiles[note.author].name]
       .some(value => value?.toLocaleLowerCase().includes(term));
   }).reverse();
+}
+function conversation() {
+  const {mailMode,mailSearch}=journalUI;
+  const sources=new Map(state.messages.map(n=>[n.id,n]));
+  const items=filteredNotes();
   if (!items.length) {
-    const filtered = mailMode !== "all" || term;
+    const filtered = mailMode !== "all" || mailSearch.trim();
     return `<div class="empty"><img src="/letters.svg" alt="">
       <h3>${filtered?"没有找到这类留言":"写下第一封信"}</h3>
       <p>${filtered?"换个关键词，或者回到所有留言。":"今天的好消息、突然的想念，都可以写在这里。"}</p>
@@ -449,6 +524,8 @@ function handleJournalClick(button,event) {
   if (!command) return false;
   event.preventDefault();
   switch(command) {
+    case "readDaily": toggleDailyText(button,button.getAttribute("aria-expanded")!=="true"); return true;
+    case "albumBack": history.back(); return true;
     case "month": {
       const [year,month] = (journalUI.dailyMonth || localToday().slice(0,7)).split("-").map(Number);
       journalUI.dailyMonth = +value ? dateKey(new Date(year,month-1+Number(value),1)).slice(0,7) : "";

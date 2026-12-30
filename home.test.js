@@ -111,6 +111,44 @@ test("时间线分页不改变原始顺序，收藏筛选和解除筛选后从�
   assert.equal(ctx.filteredDays().length,101);
 });
 
+test("照片定位日常时保留适用的筛选，跨页定位，已移除记录不改动列表",()=>{
+  const ctx=journalContext([]);
+  ctx.document={addEventListener(){}};
+  vm.runInContext(readFileSync(join(__dirname,"journal.js"),"utf8"),ctx);
+  ctx.model.dailies=Array.from({length:64},(_,id)=>({id,starred:id%2===0,createdAt:Date.now()}));
+  vm.runInContext("journalUI.dailyFilter='stars';journalUI.calendarOpen=true",ctx);
+  const position=()=>Array.from(vm.runInContext("[journalUI.dailyFilter,journalUI.dailyPage,journalUI.calendarOpen]",ctx));
+  assert.equal(ctx.locateDiary(52),true);
+  assert.deepEqual(position(),["stars",2,false]);
+  assert.equal(ctx.locateDiary(99),false);
+  assert.deepEqual(position(),["stars",2,false]);
+  assert.equal(ctx.locateDiary(51),true);
+  assert.deepEqual(position(),["all",4,false]);
+});
+
+test("信箱大图按当前搜索和星标结果翻页，始终与日常照片分开",()=>{
+  const ctx=journalContext([]);
+  ctx.document={addEventListener(){}};
+  ctx.noteSummary=n=>n.content;
+  for (const file of ["journal.js","album.js"])
+    vm.runInContext(readFileSync(join(__dirname,file),"utf8"),ctx,{filename:file});
+  ctx.model.dailies=[{id:"other",image:"daily"}];
+  ctx.model.messages=[
+    {id:4,image:"d",content:"海边",starred:true,author:"a"},
+    {id:3,image:"c",content:"公园",starred:true,author:"b"},
+    {id:2,content:"海边",starred:true,author:"b"},
+    {id:1,image:"a",content:"海边",author:"a"}
+  ];
+  const ids=()=>Array.from(ctx.visiblePhotos(),post=>post.id);
+  vm.runInContext("tab='messages';journalUI.mailSearch=' 海边 '",ctx);
+  assert.deepEqual(ids(),[1,4]);
+  vm.runInContext("journalUI.mailMode='stars'",ctx);
+  assert.deepEqual(ids(),[4]);
+  vm.runInContext("journalUI.mailSearch='阿川'",ctx);
+  assert.deepEqual(ids(),[3]);
+  assert.deepEqual(ctx.model.messages.map(row=>row.id),[4,3,2,1]);
+});
+
 test("提醒和站点消息分批显示，加载数量互相独立，退出后清空",()=>{
   const ctx=journalContext([]);
   const rows=Array.from({length:21},(_,i)=>i);

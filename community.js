@@ -3,10 +3,15 @@
 function applyBrand(site) {
   if (!site) return;
   document.title = state?.space ? pageInfo[tab][0]+" · "+site.title : site.title + " · 两个人的生活手记";
+  const illustrated=!site.logo&&site.title==="相遇";
   for (const mark of document.querySelectorAll(".wordmark")) {
-    mark.querySelector("span").textContent=site.title;
-    const src=site.logo || "/mark.svg";
-    if (mark.querySelector("img").getAttribute("src")!==src) mark.querySelector("img").src=src;
+    const title=mark.querySelector("span"),image=mark.querySelector("img");
+    mark.classList.toggle("illustrated",illustrated);
+    title.hidden=illustrated;
+    title.textContent=site.title;
+    image.alt=illustrated?site.title:"";
+    const src=site.logo||(illustrated?"/xiangyu.webp":"/cats-icon.png");
+    if (image.getAttribute("src")!==src) image.src=src;
   }
   const cover=document.querySelector(".cover-scene");
   if (site.cover) {

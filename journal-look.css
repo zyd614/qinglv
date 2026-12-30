@@ -21,7 +21,9 @@ body[data-theme=sunset]:not(.backoffice) {--bg:#faf6ef;--ink:#38302a;--copy:#5a4
 #auth .cover {background:none;overflow:visible;padding:0;min-width:0;min-height:0;}
 #auth .wordmark {font:400 30px/1.3 var(--brush);gap:10px;margin:0 0 30px;}
 #auth .wordmark span {max-width:100%;letter-spacing:.12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-#auth .wordmark img {object-fit:contain;}
+#auth .wordmark img {object-fit:contain;width:1.22em;height:1.22em;}
+#auth .wordmark.illustrated {margin-bottom:22px;}
+#auth .wordmark.illustrated img {width:188px;height:auto;aspect-ratio:640/251;}
 #auth {--bg:#fffaf6;--accent:#b83e4e;--tint:#fbe3de;--muted:#705d61;--ink:#35262a;}
 body:has(#auth:not([hidden])) {background-color:#fffaf6;}
 .cover-print {
@@ -60,7 +62,9 @@ body:not(.backoffice) #signed .tools .icon {color:var(--copy);}
 body:not(.backoffice) #signed .tools .icon:hover {background:var(--tint);color:var(--accent);}
 #signed .top-inner {gap:15px;}
 #signed .wordmark {font:400 24px/1.3 var(--brush);letter-spacing:.035em;}
-#signed .wordmark img {width:32px;}
+#signed .wordmark img {width:32px;height:32px;object-fit:contain;}
+#signed .wordmark.illustrated img {width:126px;height:auto;aspect-ratio:640/251;}
+.wordmark:not(.illustrated) img[src="/cats-icon.png"] {border-radius:30%;}
 #signed #nav button {color:var(--muted);box-shadow:none;background:transparent;border-radius:0;font-weight:500;position:relative;}
 #signed #nav button:hover,#signed #nav [aria-current] {color:var(--accent);}
 #signed #nav [aria-current] {font-weight:650;}
@@ -351,6 +355,9 @@ body[data-font=auto] #journal .index-cover:is(.record,.play) h1 {font:400 clamp(
 @media(max-width:760px) {
   #auth {display:block;width:min(92%,500px);padding:22px 0 40px;}
   #auth .wordmark {margin:0 0 14px;font-size:24px;}
+  #auth .wordmark.illustrated {margin:0 0 13px;}
+  #auth .wordmark.illustrated img {width:148px;}
+  #signed .wordmark.illustrated img {width:114px;}
   #auth .cover-print {padding:7px 7px 0;transform:rotate(-.8deg);}
   #auth .cover-print:before {height:21px;top:-9px;}
   #auth .cover-scene {height:clamp(124px,22svh,200px);object-position:50% 61%;}
@@ -388,7 +395,8 @@ body[data-font=auto] #journal .index-cover:is(.record,.play) h1 {font:400 clamp(
   #signed .index-line {gap:10px;min-height:68px;}
 }
 @media(max-width:365px) {
-  #signed .wordmark img {width:26px;}
+  #signed .wordmark img {width:27px;height:27px;}
+  #signed .wordmark.illustrated img {width:100px;}
   #signed .tools {gap:3px;}
   #signed .tools .icon {width:31px;}
 }

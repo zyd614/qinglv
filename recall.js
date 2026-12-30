@@ -166,11 +166,9 @@ async function openRecall(key) {
   const post=state.dailies.find(p=>p.id===id);
   const day=dateKey(post.createdAt);
   Object.assign(journalUI,{dailyDate:day,dailyMonth:day.slice(0,7)});
-  journalUI.dailyPage=Math.floor(filteredDays().indexOf(post)/diaryBatch);
+  locateDiary(id);
   navigate("dailies");
-  const target=document.querySelector(`.diary-main [data-daily="${CSS.escape(id)}"]`);
-  target?.scrollIntoView({block:"center",behavior:"instant"});
-  if (target) enterPage([target],5);
+  revealDiary(id);
 }
 function pickRecall(id) {
   const post=state.dailies.find(p=>p.id===id);

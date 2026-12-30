@@ -90,7 +90,8 @@ const assets = new Map([
   ["/lucide.js", ["node_modules/lucide/dist/umd/lucide.min.js", "text/javascript"]],
   ["/landscape.svg", ["landscape.svg", "image/svg+xml"]],
   ["/cranes.svg", ["cranes.svg", "image/svg+xml"]],
-  ["/mark.svg", ["mark.svg", "image/svg+xml"]],
+  ["/xiangyu.webp", ["xiangyu.webp", "image/webp"]],
+  ["/cats-icon.png", ["cats-icon.png", "image/png"]],
 ]);
 
 const pages=new Map(Object.keys(togetherCatalog.pages).map(key=>[pagePath(key),togetherCatalog.pages[key][0]]));
