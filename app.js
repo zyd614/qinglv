@@ -154,6 +154,7 @@ async function api(route, method = "GET", body = {}, reset = false) {
 }
 
 function signOut() {
+  photoRatios.clear();
   clearDailyDraft();
   resetAlbum();
   resetRecall();
@@ -224,6 +225,8 @@ function avatar(person) {
 function render(next) {
   syncDailyDraft(next);
   if (!next.space||state?.space?.id!==next.space.id||state?.user.id!==next.user.id) {
+    photoRatios.clear();
+    $("page").replaceChildren();
     clearPostOffice();
     resetQuiz();
     resetDateBox();

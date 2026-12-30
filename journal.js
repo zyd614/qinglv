@@ -50,7 +50,7 @@ function renderBook() {
   $("journal").dataset.page = tab;
   document.title=pageInfo[tab][0]+" · "+state.site.title;
   const agenda=upcoming(),updates=ourUpdates(agenda);
-  $("page").innerHTML = renderSection(updates,agenda);
+  renderJournalContent(renderSection(updates,agenda),arriving);
   observeDailyText();
   afterSection(updates.length);
   if (agendaScroll&&agendaPane.dataset.scope===$("agendaBody")?.dataset.scope) $("agendaBody").scrollTop=agendaScroll;
@@ -83,9 +83,91 @@ function recordActions(item) {
   </div>`;
 }
 
+// Only remember measured proportions in this document, never the image bytes.
+const photoRatios=new Map();
+function rememberPhotoRatio(id,width,height) {
+  if (!id||!(width>0&&height>0)||!Number.isFinite(width/height)) return;
+  if (photoRatios.size>=512&&!photoRatios.has(id)) photoRatios.delete(photoRatios.keys().next().value);
+  photoRatios.set(id,Math.min(2.4,Math.max(.65,width/height)));
+}
+function renderJournalContent(html,arriving,page=$("page")) {
+  if (!["dailies","home","album","messages","memories"].includes(tab)) {
+    page.innerHTML=html;
+    return;
+  }
+  // A star toggle, comment or longer album page should keep already decoded photos.
+  const existing=new Map();
+  if (!arriving) for (const photo of page.querySelectorAll("img[data-journal-photo]")) {
+    existing.set(photo.dataset.journalPhoto,photo);
+  }
+  const template=document.createElement("template"),reused=[];
+  template.innerHTML=html;
+  for (const fresh of template.content.querySelectorAll("img[data-journal-photo]")) {
+    const old=existing.get(fresh.dataset.journalPhoto);
+    if (old&&old.getAttribute("src")===fresh.getAttribute("src")) {
+      old.alt=fresh.alt;
+      if (old.dataset.loaded==="failed") markPhotoFailed(fresh.parentElement);
+      // Keep live images out of the template's separate document to avoid new requests.
+      const slot=document.createComment("");
+      fresh.replaceWith(slot);
+      reused.push([slot,old]);
+      existing.delete(old.dataset.journalPhoto);
+    } else if (fresh.parentElement.classList.contains("snapshot")) {
+      const ratio=photoRatios.get(fresh.parentElement.dataset.photo);
+      if (ratio) fresh.style.aspectRatio=String(ratio);
+    }
+  }
+  page.replaceChildren(template.content);
+  for (const [slot,photo] of reused) slot.replaceWith(photo);
+}
+function journalPhoto(item,style) {
+  const loading=style==="cover-shot"?'loading="eager" fetchpriority="high"':'loading="lazy"';
+  return `<img data-journal-photo="${style}-${item.id}" ${loading} decoding="async"
+    alt="${escapeText(item.content.slice(0,60)||"日常照片")}" src="${escapeText(item.image)}">
+    <span class="photo-wait" aria-hidden="true">${icon("image")}<span>重试</span></span>`;
+}
+document.addEventListener("load",event=>{
+  const photo=event.target;
+  if (!photo.matches?.("img[data-journal-photo]")) return;
+  photo.dataset.loaded="true";
+  const button=photo.closest("[data-photo]");
+  if (!button) return;
+  rememberPhotoRatio(button.dataset.photo,photo.naturalWidth,photo.naturalHeight);
+  if (button.dataset.photoLabel) {
+    button.setAttribute("aria-label",button.dataset.photoLabel);
+    delete button.dataset.photoLabel;
+  }
+},true);
+function markPhotoFailed(button) {
+  button.dataset.photoLabel??=button.getAttribute("aria-label");
+  button.setAttribute("aria-label","重新加载照片");
+}
+document.addEventListener("error",event=>{
+  const photo=event.target;
+  if (!photo.matches?.("img[data-journal-photo]")) return;
+  const button=photo.closest("[data-photo]");
+  if (!button) return;
+  markPhotoFailed(button);
+  photo.dataset.loaded="failed";
+},true);
+function retryJournalPhoto(button) {
+  const photo=button.querySelector('img[data-loaded="failed"]');
+  if (!photo) return false;
+  delete photo.dataset.loaded;
+  photo.loading="eager";
+  photo.src=photo.getAttribute("src");
+  // The home date stamp may be waiting for the same image as the cover.
+  if (button.classList?.contains("cover-shot")) {
+    const thumb=document.querySelector(".today-feature img[data-journal-photo]");
+    if (thumb?.src===photo.src&&!thumb.naturalWidth) thumb.src=photo.src;
+  }
+  return true;
+}
 function imageButton(item, style = "snapshot") {
+  const managed=["cover-shot","mail-picture","tile"].includes(style)||
+    (style==="snapshot"&&["home","dailies","memories"].includes(tab));
   return `<button type="button" data-photo="${item.id}" class="${style}" aria-label="查看${escapeText(state.profiles[item.author].name)}的照片">
-    <img loading="lazy" alt="${escapeText(item.content.slice(0,60) || "日常照片")}" src="${escapeText(item.image)}">
+    ${managed?journalPhoto(item,style):`<img loading="lazy" alt="${escapeText(item.content.slice(0,60) || "日常照片")}" src="${escapeText(item.image)}">`}
   </button>`;
 }
 
@@ -429,7 +511,7 @@ function journalInput(event) {
     renderBook();
   } else if (field.id === "mailSearch") {
     journalUI.mailSearch = field.value;
-    $("conversation").innerHTML = conversation();
+    renderJournalContent(conversation(),false,$("conversation"));
     $("conversation").scrollTop = $("conversation").scrollHeight;
     checkReadSoon();
     icons();
@@ -520,7 +602,10 @@ function handleJournalClick(button,event) {
     });
     return true;
   }
-  if (photo) { showPhoto(photo); return true; }
+  if (photo) {
+    if (!retryJournalPhoto(button)) showPhoto(photo);
+    return true;
+  }
   if (!command) return false;
   event.preventDefault();
   switch(command) {

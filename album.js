@@ -100,7 +100,7 @@ function albumGrid(items,mode,book) {
   function tile(p) {
     const count=counts.get(p.id);
     return `<button class="album-tile" data-photo="${p.id}" aria-label="查看${nameOf(p.author)}的照片，${dateKey(p.createdAt)}${count?`，${count} 条评论`:""}">
-      <img loading="lazy" alt="${esc(p.content.slice(0,60)||"日常照片")}" src="${esc(p.image)}">
+      ${journalPhoto(p,"album-tile")}
       ${book?.cover===p.id?'<span class="book-mark">封面</span>':""}
       <span class="tile-info"><span>${nameOf(p.author)}</span><time>${dateKey(p.createdAt).slice(5).replace("-",".")}</time>
         ${p.starred?icon("star"):""}${count?icon("message-circle")+count:""}</span>
@@ -471,6 +471,7 @@ function loadPhotoImage(item,direction) {
   },220);
   img.onload=()=>{
     clearTimeout(loadingPhoto);
+    rememberPhotoRatio(item.id,img.naturalWidth,img.naturalHeight);
     status.hidden=true;
     img.hidden=false;
     // Use only the displayed photo for the soft background. No extra fetch or persisted copy.

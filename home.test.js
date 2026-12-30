@@ -111,6 +111,50 @@ test("时间线分页不改变原始顺序，收藏筛选和解除筛选后从�
   assert.equal(ctx.filteredDays().length,101);
 });
 
+test("照片只记住有限的显示比例，封面优先加载，列表照片按需加载",()=>{
+  const ctx=journalContext([]);
+  ctx.document={addEventListener(){}};
+  vm.runInContext(readFileSync(join(__dirname,"journal.js"),"utf8"),ctx);
+  const ratios=vm.runInContext("photoRatios",ctx);
+  ctx.rememberPhotoRatio("empty",0,400);
+  ctx.rememberPhotoRatio("bad",NaN,100);
+  assert.equal(ratios.size,0);
+  ctx.rememberPhotoRatio("first",1200,800);
+  ctx.rememberPhotoRatio("tall",100,900);
+  ctx.rememberPhotoRatio("wide",900,100);
+  assert.equal(ratios.get("first"),1.5);
+  assert.equal(ratios.get("tall"),.65);
+  assert.equal(ratios.get("wide"),2.4);
+  for (let i=0;i<510;i++) ctx.rememberPhotoRatio("p"+i,400,400);
+  assert.equal(ratios.size,512);
+  assert.equal(ratios.has("first"),false);
+  const item={id:"p",image:"/api/photos/p",content:"海风"};
+  assert.match(ctx.journalPhoto(item,"cover-shot"),/loading="eager" fetchpriority="high"/);
+  assert.match(ctx.journalPhoto(item,"album-tile"),/loading="lazy"/);
+});
+
+test("列表照片失败可原位重试，成功后恢复原来的无障碍标签",()=>{
+  const ctx=journalContext([]),handlers={};
+  ctx.document={addEventListener:(name,handler)=>handlers[name]=handler};
+  vm.runInContext(readFileSync(join(__dirname,"journal.js"),"utf8"),ctx);
+  const button={dataset:{photo:"p"},"aria-label":"查看晚晚的照片",
+    getAttribute:key=>button[key],setAttribute:(key,value)=>button[key]=value,
+    querySelector:()=>photo.dataset.loaded==="failed"?photo:null};
+  const photo={dataset:{},matches:()=>true,closest:()=>button,getAttribute:()=>"/api/photos/p"};
+  const event={target:photo};
+  handlers.error(event);
+  assert.equal(button["aria-label"],"重新加载照片");
+  assert.equal(ctx.retryJournalPhoto(button),true);
+  assert.equal(photo.src,"/api/photos/p");
+  assert.equal(ctx.retryJournalPhoto(button),false);
+  handlers.error(event);
+  ctx.retryJournalPhoto(button);
+  handlers.load(event);
+  assert.equal(photo.dataset.loaded,"true");
+  assert.equal(button["aria-label"],"查看晚晚的照片");
+  assert.equal(button.dataset.photoLabel,undefined);
+});
+
 test("照片定位日常时保留适用的筛选，跨页定位，已移除记录不改动列表",()=>{
   const ctx=journalContext([]);
   ctx.document={addEventListener(){}};

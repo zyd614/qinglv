@@ -162,7 +162,7 @@ function todayFeature(item) {
   const copy=(hint,title,detail,cta)=>`<span class="feature-copy"><small>${esc(hint)}</small>
     <b>${esc(title)}</b>${detail?`<small>${esc(detail)}</small>`:""}</span>
     <span class="feature-go">${esc(cta)} ${icon("chevron-right")}</span>`;
-  const stamp=day=>`<time class="day-stamp-mini" datetime="${day}">${+day.slice(5,7)} 月<strong>${day.slice(8)}</strong></time>`;
+  const stamp=(day,photo="")=>`<time class="day-stamp-mini" datetime="${day}">${+day.slice(5,7)} 月<strong>${day.slice(8)}</strong>${photo}</time>`;
   if (item) {
     const [page,glyph]=pageInfo[item.key];
     const mark=item.day?stamp(item.day):`<span class="focus-icon">${icon(glyph)}</span>`;
@@ -171,7 +171,7 @@ function todayFeature(item) {
   const last=state.dailies[0];
   if (last) {
     const day=dateKey(last.createdAt);
-    const mark=last.image?`<img src="${esc(last.image)}" alt="">`:stamp(day);
+    const mark=stamp(day,last.image?`<img data-journal-photo="recent-${last.id}" decoding="async" src="${esc(last.image)}" alt="">`:"");
     return `<button type="button" class="today-feature" data-do="recentDay" data-value="${day}">
       ${mark}${copy("最近的日常 · "+state.profiles[last.author].name,last.content||"这一天的照片","","回看")}</button>`;
   }

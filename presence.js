@@ -79,7 +79,7 @@ function syncMail(next) {
   const previous=pane.scrollTop;
   state=next;
   version++;
-  pane.innerHTML=conversation();
+  renderJournalContent(conversation(),false,pane);
   refreshMailExtras();
   $("mailTotal").textContent=state.messages.length;
   const other=partner();
