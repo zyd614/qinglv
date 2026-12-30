@@ -169,8 +169,9 @@ if (window.visualViewport) {
     const field=document.activeElement;
     const inModal=field?.closest("#modal[open]");
     const inChat=field?.closest("#noteForm");
+    const inComment=field?.closest("#commentForm");
     const keyboard=innerWidth<=760&&Math.abs(viewport.scale-1)<.02&&innerHeight-viewport.height>90&&
-      (inModal||inChat)&&field.matches("textarea,input:not([type=button],[type=checkbox],[type=radio],[type=file],[type=range])");
+      (inModal||inChat||inComment)&&field.matches("textarea,input:not([type=button],[type=checkbox],[type=radio],[type=file],[type=range])");
     if (!keyboard) {
       if (root.hasAttribute("data-keyboard")) {
         root.removeAttribute("data-keyboard");
@@ -181,7 +182,7 @@ if (window.visualViewport) {
     }
     const pane=inChat&&document.getElementById("conversation");
     const atBottom=pane&&pane.scrollHeight-pane.clientHeight-pane.scrollTop<48;
-    root.dataset.keyboard=inModal?"editor":"mail";
+    root.dataset.keyboard=inModal?"editor":inComment?"comment":"mail";
     root.style.setProperty("--visible-height",Math.floor(viewport.height)+"px");
     root.style.setProperty("--keyboard-bottom",Math.max(0,Math.ceil(innerHeight-viewport.height-viewport.offsetTop))+"px");
     if (inModal) {

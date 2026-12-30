@@ -340,6 +340,7 @@ function visiblePhotos() {
   return tab==="album"?albumItems(albumRoute().book):photos();
 }
 function setPhotoThread(open) {
+  if (open) focusOnPhoto(false);
   $("photoThread").hidden=!open;
   $("discussPhoto").setAttribute("aria-expanded",String(open));
   if (open) {
@@ -352,9 +353,12 @@ function syncAlbumViewer() {
   if (index===-1) return $("viewer").close();
   const item=list[index],mail=tab==="messages";
   $("photoNumber").textContent=`${index+1} / ${list.length}`;
-  $("photoBy").textContent=`${state.profiles[item.author].name}　·　${dateKey(item.createdAt).replaceAll("-",".")}　${clockText(item.createdAt)}`;
+  $("photoBy").textContent=state.profiles[item.author].name;
+  $("photoDate").textContent=`${dateKey(item.createdAt).replaceAll("-",".")}　${clockText(item.createdAt)}`;
+  $("photoDate").dateTime=new Date(item.createdAt).toISOString();
   $("photoText").textContent=item.content;
   $("previousPhoto").hidden=$("nextPhoto").hidden=list.length<2;
+  $("photoNumber").hidden=list.length<2;
   $("photoStar").hidden=$("discussPhoto").hidden=mail;
   if (mail) return;
   const star=$("photoStar");
@@ -373,6 +377,53 @@ function syncAlbumViewer() {
   icons();
 }
 const commentDrafts=new Map();
+function focusOnPhoto(focus) {
+  $("viewer").classList.toggle("photo-only",focus);
+  $("focusPhoto").setAttribute("aria-pressed",String(focus));
+}
+let loadingPhoto,photoFeedback;
+function clearPhotoImage() {
+  clearTimeout(loadingPhoto);
+  clearTimeout(photoFeedback);
+  const img=$("fullPhoto");
+  img.onload=img.onerror=null;
+  img.removeAttribute("src");
+  img.alt="";
+  $("photoLoad").hidden=true;
+  $("photoStatus").textContent="";
+  $("photoTint").getContext("2d")?.clearRect(0,0,8,8);
+}
+function loadPhotoImage(item,direction) {
+  // A fresh element keeps a late response from replacing the selected picture.
+  clearPhotoImage();
+  const img=new Image(),status=$("photoLoad"),label=status.querySelector("span");
+  img.id="fullPhoto";
+  img.draggable=false;
+  img.hidden=true;
+  img.alt=tab==="messages"?"信箱图片":item.content||"日常照片";
+  $("fullPhoto").replaceWith(img);
+  $("retryPhoto").hidden=true;
+  loadingPhoto=setTimeout(()=>{
+    label.textContent="正在加载照片…";
+    status.hidden=false;
+  },220);
+  img.onload=()=>{
+    clearTimeout(loadingPhoto);
+    status.hidden=true;
+    img.hidden=false;
+    // Use only the displayed photo for the soft background. No extra fetch or persisted copy.
+    $("photoTint").getContext("2d")?.drawImage(img,0,0,8,8);
+    if (motionEnabled()) img.animate([{opacity:.32,transform:`translateX(${direction*18}px)`},{opacity:1,transform:"none"}],
+      {duration:250,easing:paperEase});
+  };
+  img.onerror=()=>{
+    clearTimeout(loadingPhoto);
+    focusOnPhoto(false);
+    label.textContent="照片未能加载";
+    status.hidden=$("retryPhoto").hidden=false;
+  };
+  img.src=item.image;
+}
 function showPhoto(id,direction=0) {
   const item=visiblePhotos().find(p=>p.id===id);
   if (!item) return;
@@ -381,15 +432,9 @@ function showPhoto(id,direction=0) {
   journalUI.viewerId=id;
   $("photoComment").value=commentDrafts.get(id)||"";
   $("commentStatus").textContent=$("photoStatus").textContent="";
-  const img=$("fullPhoto");
-  img.alt=tab==="messages"?"信箱图片":item.content||"日常照片";
-  img.onload=()=>{
-    if (motionEnabled()) img.animate([{opacity:.2,transform:`translateX(${direction*24}px) scale(.99)`},{opacity:1,transform:"none"}],
-      {duration:290,easing:paperEase});
-  };
-  img.onerror=()=>{ $("photoStatus").textContent="图片加载失败，请稍后再试。"; };
-  img.src=item.image;
+  loadPhotoImage(item,direction);
   syncAlbumViewer();
+  $("photoText").scrollTop=0;
   if (!$("viewer").open) $("viewer").showModal();
 }
 function stepPhoto(delta) {
@@ -406,7 +451,13 @@ function bindAlbumViewer() {
   $("photoStar").onclick=()=>busy($("photoStar"),async ()=>{
     const id=journalUI.viewerId,starred=$("photoStar").getAttribute("aria-pressed")!=="true";
     await change("star","PATCH",{id,starred});
-    if (viewer.open&&journalUI.viewerId===id) $("photoStatus").textContent=starred?"已收藏，仅自己可见。":"已取消收藏。";
+    if (viewer.open&&journalUI.viewerId===id) {
+      const status=$("photoStatus");
+      const message=starred?"已收藏，仅自己可见。":"已取消收藏。";
+      status.textContent=message;
+      clearTimeout(photoFeedback);
+      photoFeedback=setTimeout(()=>{if (status.textContent===message) status.textContent="";},2400);
+    }
   });
   $("commentForm").onsubmit=event=>{
     event.preventDefault();
@@ -423,27 +474,48 @@ function bindAlbumViewer() {
       }
     });
   };
-  let start=null;
+  let start=null,ignoreTapUntil=0;
+  $("retryPhoto").onclick=()=>{
+    const item=visiblePhotos().find(p=>p.id===journalUI.viewerId);
+    if (!item) return viewer.close();
+    $("focusPhoto").focus({preventScroll:true});
+    loadPhotoImage(item,0);
+  };
+  $("focusPhoto").onclick=e=>{
+    if (e.detail&&performance.now()<ignoreTapUntil) return;
+    if (!$("photoThread").hidden) return setPhotoThread(false);
+    if (!$("fullPhoto").hidden||viewer.classList.contains("photo-only"))
+      focusOnPhoto(!viewer.classList.contains("photo-only"));
+  };
+  viewer.oncancel=e=>{
+    if (!viewer.classList.contains("photo-only")) return;
+    e.preventDefault();
+    focusOnPhoto(false);
+  };
   stage.onpointerdown=e=>{
-    start=e.isPrimary&&e.pointerType==="touch"&&!e.target.closest("button")?{x:e.clientX,y:e.clientY}:null;
+    start=e.isPrimary&&e.pointerType==="touch"&&e.target.closest("#focusPhoto")?{x:e.clientX,y:e.clientY}:null;
   };
   stage.onpointercancel=()=>{start=null;};
   stage.onpointerup=e=>{
     if (!start) return;
     const x=e.clientX-start.x,y=e.clientY-start.y;
     start=null;
+    if (Math.hypot(x,y)>10) ignoreTapUntil=performance.now()+350;
     if (Math.abs(x)>48&&Math.abs(x)>Math.abs(y)*1.5) stepPhoto(x<0?1:-1);
   };
   viewer.onclose=()=>{
     if (viewer.open) return;
     start=null;
+    ignoreTapUntil=0;
+    focusOnPhoto(false);
     journalUI.viewerId=null;
     commentDrafts.clear();
     setPhotoThread(false);
     input.value="";
-    $("fullPhoto").removeAttribute("src");
-    $("fullPhoto").alt="";
-    $("photoText").textContent=$("photoBy").textContent="";
+    clearPhotoImage();
+    $("photoDate").removeAttribute("datetime");
+    $("photoDate").textContent=$("photoText").textContent=$("photoBy").textContent="";
+    $("commentStatus").textContent=$("photoStatus").textContent="";
     $("photoComments").replaceChildren();
     delete $("photoComments").dataset.key;
   };

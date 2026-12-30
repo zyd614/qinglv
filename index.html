@@ -220,18 +220,28 @@
 
   <dialog id="viewer" aria-label="查看照片">
     <div class="lightbox">
+      <canvas id="photoTint" width="8" height="8" aria-hidden="true"></canvas>
       <header>
-        <span id="photoNumber" aria-live="polite"></span>
+        <div class="photo-info"><span id="photoBy"></span><time id="photoDate"></time></div>
         <button class="icon" id="photoStar" aria-label="收藏照片"><i data-lucide="star"></i></button>
         <button id="discussPhoto" aria-controls="photoThread" aria-expanded="false"><i data-lucide="message-circle"></i>评论 <span id="commentCount"></span></button>
         <button id="exitPhoto" class="icon" aria-label="关闭照片" autofocus><i data-lucide="x"></i></button>
       </header>
       <div id="photoStage">
-        <img id="fullPhoto" alt="日常照片" draggable="false">
-        <button class="icon" id="previousPhoto" aria-label="上一张"><i data-lucide="chevron-left"></i></button>
-        <button class="icon" id="nextPhoto" aria-label="下一张"><i data-lucide="chevron-right"></i></button>
+        <button id="focusPhoto" aria-label="只看照片" aria-describedby="photoText" aria-pressed="false"><img id="fullPhoto" alt="日常照片" draggable="false"></button>
+        <div id="photoLoad" role="status" hidden>
+          <span></span>
+          <button id="retryPhoto" hidden><i data-lucide="rotate-ccw"></i>重新加载</button>
+        </div>
       </div>
-      <div class="photo-credit"><span id="photoBy"></span><p id="photoText"></p><p id="photoStatus" role="status"></p></div>
+      <div class="photo-credit">
+        <p id="photoText"></p><p id="photoStatus" role="status"></p>
+        <div class="photo-navigation">
+          <button class="icon" id="previousPhoto" aria-label="上一张"><i data-lucide="chevron-left"></i></button>
+          <span id="photoNumber" aria-live="polite"></span>
+          <button class="icon" id="nextPhoto" aria-label="下一张"><i data-lucide="chevron-right"></i></button>
+        </div>
+      </div>
     </div>
     <aside id="photoThread" hidden>
       <header><h2>照片评论</h2><button class="icon" id="hideThread" aria-label="收起评论"><i data-lucide="x"></i></button></header>
