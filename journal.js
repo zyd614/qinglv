@@ -196,8 +196,8 @@ function dailyPage() {
   const items=filteredDays();
   const allPhotos=photos();
   return `<header class="chapter">
-    <div><h1>我们的日常</h1><p>${state.dailies.length} 篇手记<span>·</span>${allPhotos.length} 张照片</p></div>
-    <img src="/camera.svg" alt="">${action("post","写日常","plus")}
+    <div><h1>日常</h1><p>${state.dailies.length} 篇手记<span>·</span>${allPhotos.length} 张照片</p></div>
+    ${action("post","写日常","feather")}
   </header>
   <div class="diary-grid">
     <div class="diary-main">
@@ -252,12 +252,15 @@ function conversation() {
     return `${divider}<article class="note ${mine?"mine":""}" data-note="${note.id}" ${!mine&&note.seen===0?"data-unread":""}>
       ${avatar(sender)}<div class="message-body">
         <div class="byline"><b>${escapeText(sender.name)}</b><time>${clockText(note.createdAt)}</time>
-        ${mine&&note.seen!=null?`<small class="receipt ${note.seen?"seen":""}">${note.seen?"已读":"已发送"}</small>`:""}</div>
+        ${mine&&note.seen!=null?`<small class="receipt ${note.seen?"seen":""}">${note.seen?"已读":"已发送"}</small>`:""}
+        <button class="note-menu" type="button" aria-controls="tools-${note.id}" aria-expanded="false"
+          aria-label="留言操作${note.starred?"，已收藏":""}" title="留言操作">${note.starred?icon("star"):""}${icon("ellipsis")}</button></div>
+        <div id="tools-${note.id}" class="note-options" role="group" aria-label="留言操作" hidden></div>
         <div class="bubble">${note.question ? `<div class="question-copy">${icon("messages-square")}${escapeText(note.question)}</div>` : ""}
           ${note.replyTo?quotePreview(sources.get(note.replyTo)):""}
           ${note.image?imageButton(note,"mail-picture"):""}
           ${note.voice?voiceButton(note):note.content?`<p>${escapeText(note.content)}</p>`:""}</div>
-        <div class="note-tools">${reactionBadges(note)}${recordActions(note)}</div>
+        ${note.reactions?.length?`<div class="note-tools">${reactionBadges(note)}</div>`:""}
       </div></article>`;
   }).join("");
 }

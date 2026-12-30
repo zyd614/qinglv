@@ -1,12 +1,25 @@
-#conversation .message-body{max-width:min(82%,510px)}
-#conversation .note{margin-bottom:15px}
+#conversation .message-body{max-width:min(calc(100% - 48px),510px)}
+#conversation .note{margin-bottom:19px}
+#conversation .byline{gap:7px;min-height:24px;margin-bottom:4px}
+#conversation .byline time,#conversation .receipt{flex:none}
+#conversation .note-menu{min-width:38px;height:36px;flex:none;gap:4px;margin:-6px 0;border-radius:10px}
+#conversation .note-menu svg{width:17px;height:17px}
+#conversation .note-menu svg:first-child:not(:last-child){width:12px;color:#b67a23;fill:#ffd576}
+#conversation .note-menu:hover,#conversation .note-menu[aria-expanded=true]{color:var(--accent);background:var(--tint)}
+#conversation .note-options{margin:2px 0 8px;max-width:100%}
+@media(prefers-reduced-motion:no-preference){
+  #conversation .note-options:not([hidden]){animation:reveal-note-options .16s ease-out}
+  @keyframes reveal-note-options{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+}
+#conversation .note-options .record-actions{margin:0;flex-direction:row;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px}
+#conversation .note-options .record-actions button{width:46px;height:43px;border-radius:9px}
+#conversation .bubble{line-height:1.7;border:0;box-shadow:0 1px 3px #31222908}
+#conversation .mine .bubble{background:color-mix(in srgb,var(--tint) 80%,white)}
 #conversation .note-tools,#conversation .reaction-list,.react-people>div,#mailExtras>div{
   display:flex;align-items:center;gap:6px;max-width:100%
 }
 #conversation .note-tools{margin-top:4px;flex-wrap:wrap}
 #conversation .mine .note-tools{flex-direction:row-reverse}
-#conversation .record-actions{margin:0;flex-direction:row;gap:2px}
-#conversation .record-actions button{height:29px;width:30px;color:var(--muted)}
 #conversation .record-actions button:hover{background:white;color:var(--accent)}
 #conversation .record-actions svg{width:16px;height:16px}
 #conversation .reaction{background:white;border:1px solid var(--line);padding:2px 9px;border-radius:16px;font-size:14px;min-height:29px}
@@ -46,13 +59,18 @@
 }
 @media(max-width:600px){
   #conversation .note-tools{gap:4px}
-  #conversation .record-actions button{height:30px;width:31px}
   #conversation .reaction-list{gap:3px}
   #conversation .reaction{padding:2px 6px}
   .mail-picture{width:200px}
-  .mailbox:has(#mailExtras>div){min-height:460px}
   #noteForm .row-buttons .quick{gap:3px}
   #noteForm .primary{padding-inline:12px}
+}
+@media(max-width:760px) and (max-height:600px){
+  body:has(#noteForm:focus-within) #toast{top:8px;bottom:auto;font-size:13px;padding:8px 12px;pointer-events:none}
+  #signed:has(#noteForm:focus-within) :is(.top,.crumb,.mail-filters){display:none}
+  #signed .journal[data-page=messages] .mailbox:has(#noteForm:focus-within){height:100dvh;min-height:0}
+  #signed .mailbox:has(#noteForm:focus-within) .mail-header{padding-block:6px}
+  #signed .mailbox:has(#noteForm:focus-within) #mailExtras{max-height:19dvh;overflow:auto}
 }
 @media(max-width:370px){
   .mail-filters .segments button{padding-inline:8px}

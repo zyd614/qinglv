@@ -4,6 +4,45 @@
 const mailDraft={photo:null,replyTo:null,sending:false};
 const noteSummary=n=>n.image?"[图片] "+n.content:n.content;
 const findMessage=id=>state.messages.find(m=>m.id===id);
+// Keep the action buttons out of long conversations until a message is selected.
+function closeNoteMenu(restoreFocus=false) {
+  const open=document.querySelector('#conversation .note-menu[aria-expanded=true]');
+  if (!open) return;
+  open.setAttribute("aria-expanded","false");
+  const panel=$(open.getAttribute("aria-controls"));
+  panel.hidden=true;
+  panel.replaceChildren();
+  if (restoreFocus) open.focus({preventScroll:true});
+}
+document.addEventListener("click",event=>{
+  if (tab!=="messages") return;
+  const button=event.target.closest("#conversation .note-menu");
+  const opening=button?.getAttribute("aria-expanded")==="false";
+  closeNoteMenu();
+  if (!opening) return;
+  const note=findMessage(button.closest("[data-note]").dataset.note);
+  if (!note) return;
+  const panel=$(button.getAttribute("aria-controls"));
+  panel.innerHTML=recordActions(note);
+  panel.hidden=false;
+  button.setAttribute("aria-expanded","true");
+  icons();
+  panel.scrollIntoView({block:"nearest",behavior:"instant"});
+});
+document.addEventListener("keydown",event=>{
+  if (event.key==="Escape"&&tab==="messages") closeNoteMenu(true);
+});
+// Keep the quoted message in the conversation pane when the keyboard reduces its height.
+function alignQuotedNote() {
+  const pane=$("conversation");
+  if (!pane||!mailDraft.replyTo||!$("noteForm")?.contains(document.activeElement)) return;
+  const note=pane.querySelector(`[data-note="${CSS.escape(mailDraft.replyTo)}"]`);
+  if (!note) return;
+  const area=pane.getBoundingClientRect(),target=note.getBoundingClientRect();
+  if (target.bottom>area.bottom) pane.scrollTop+=target.bottom-area.bottom+8;
+  else if (target.top<area.top&&target.height<area.height) pane.scrollTop+=target.top-area.top-8;
+}
+window.addEventListener("resize",alignQuotedNote);
 function quotePreview(source) {
   if (!source) return `<small class="mail-quote unavailable">原留言已不可用</small>`;
   return `<button type="button" class="mail-quote" data-do="originalNote" data-value="${source.id}" aria-label="跳到原留言">
@@ -122,6 +161,7 @@ Object.assign(extraActions,{
     mailDraft.replyTo=id;
     refreshMailExtras();
     $("noteForm").elements.content.focus();
+    requestAnimationFrame(alignQuotedNote);
   },
   clearReply:()=>{if (!mailDraft.sending) {mailDraft.replyTo=null;refreshMailExtras();}},
   choosePicture:()=>{if (!mailDraft.sending) $("mailPhoto").click();},

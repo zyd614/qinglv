@@ -99,8 +99,7 @@ body[data-gender="女"] .journal :is(.primary,.soft,.outline) {border-radius:26p
 .occasion small svg {width:14px;}
 
 /* Daily timeline and album */
-.chapter {display:flex;align-items:center;gap:26px;position:relative;min-height:126px;margin:-6px 0 19px;}
-.chapter img {width:196px;max-height:119px;}
+.chapter {display:flex;align-items:center;gap:26px;position:relative;margin:12px 0 22px;}
 .chapter h1 {font-size:clamp(29px,3.25vw,40px);}
 .chapter p,.mail-illustration p {color:var(--muted);margin-top:7px;font-size:14px;}
 .chapter p span {margin:0 9px;}
@@ -111,7 +110,18 @@ body[data-gender="女"] .journal :is(.primary,.soft,.outline) {border-radius:26p
 .switches .mobile-calendar {display:none;}
 .clear-date {margin-bottom:16px;font-size:13px;}
 .day-row {display:grid;grid-template-columns:63px minmax(0,1fr);gap:16px;}
-.day-row+.day-row {padding-top:21px;}
+.day-row+.day-row {padding-top:26px;}
+.diary-main .day-row .post {background:none;padding:0;border:0;border-radius:0;}
+.diary-main .day-row:not(:last-child) .post {padding-bottom:26px;border-bottom:1px solid var(--line);}
+.diary-main .day-row .post>p {margin:13px 0 0;line-height:1.9;overflow-wrap:anywhere;text-wrap:pretty;}
+.diary-main .snapshot {margin-top:14px;border-radius:10px;background:transparent;}
+.diary-main .snapshot img {max-height:min(70svh,680px);}
+.diary-main .meta strong {font-weight:520;}
+.diary-main .switches {border-bottom:1px solid var(--line);margin:0 0 21px;padding:0;}
+.diary-main .switches .segments {gap:20px;}
+#signed .journal .diary-main .switches .segments button {padding:12px 0;background:none;border-radius:0;border-bottom:2px solid transparent;}
+#signed .journal .diary-main .switches .segments button[aria-pressed=true] {border-color:var(--accent);}
+.diary-main .switches #dailyFilter {background:transparent;border:0;padding-inline:2px;}
 .rail {isolation:isolate;position:relative;text-align:center;}
 .day-row:not(:last-child) .rail:before {content:"";position:absolute;z-index:-1;left:50%;width:1px;background:var(--line);top:12px;bottom:-35px;}
 .day-stamp {display:flex;flex-direction:column;align-items:center;border:1px solid var(--line);
@@ -274,8 +284,7 @@ progress::-moz-progress-bar {background:var(--accent);border-radius:10px;}
   .calendar.opened {display:block;margin-bottom:16px;}
   .switches .mobile-calendar {display:inline-flex;}
   .calendar .dates button {width:36px;height:36px;}
-  .chapter {min-height:95px;margin:0 0 14px;gap:10px;}
-  .chapter img {width:28%;}
+  .chapter {margin:12px 0 10px;gap:10px;}
   .chapter .primary {font-size:13px;padding:9px 12px;min-width:auto;gap:5px;}
   .chapter h1 {font-size:clamp(22px,6vw,29px);}
   .chapter p {font-size:12px;}
@@ -287,7 +296,7 @@ progress::-moz-progress-bar {background:var(--accent);border-radius:10px;}
   .switches .quick {gap:2px;}
   .journal select {padding:8px 5px;font-size:13px;}
   .day-row {display:block;}
-  .day-row+.day-row {padding-top:15px;}
+  .day-row+.day-row {padding-top:23px;}
   .day-stamp {display:none;}
   .mailgrid {display:block;}
   .mail-sidebar {display:none;}
@@ -326,7 +335,6 @@ progress::-moz-progress-bar {background:var(--accent);border-radius:10px;}
 }
 @media(max-width:390px) {
   .switches .segments svg {display:none;}
-  .chapter img {width:23%;}
   #remaining {display:none;}
   .journal .paper-head h2 {font-size:18px;}
   .chapter .primary {padding-inline:9px;}

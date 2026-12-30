@@ -4,7 +4,7 @@ button.news-row {text-align:left;width:100%;}
 .album-head,.album-bar,.album-foot {justify-content:space-between;}
 .album-head {margin:8px 0 22px;gap:18px;}
 .album-head>div:first-child {flex:1 1 200px;min-width:0;}
-.album-head h1 {letter-spacing:.055em;font-weight:600;overflow-wrap:anywhere;}
+.album-head h1 {letter-spacing:.025em;font-weight:560;overflow-wrap:anywhere;}
 .album-head p,.book-note,.album-empty p {margin-top:6px;color:var(--muted);font-size:14px;}
 .book-note {white-space:pre-wrap;margin-bottom:14px;}
 .book-back {margin:4px 0 8px;}
@@ -126,7 +126,6 @@ button.news-row {text-align:left;width:100%;}
 }
 @media(max-width:700px) {
   .album-head {gap:12px;margin-bottom:10px;}
-  .album-head h1 {font-size:30px;}
   .album-actions {gap:8px;}
   .album-actions button {min-height:39px;padding:8px 13px;font-size:13px;}
   .album-actions svg {width:16px;}
@@ -161,11 +160,21 @@ button.news-row {text-align:left;width:100%;}
   #commentForm {padding:10px;}
 }
 @media(max-width:470px) {
-  .album-head>div:first-child {flex-basis:100%;}
+  .album-head>div:first-child {flex:1 1 auto;}
+  .album-head:has([data-do=albumCreate])>div:first-child {flex-basis:103px;}
+  .album-head:has([data-do=albumCreate]) {gap:6px;}
+  .album-head:has([data-do=albumCreate]) p {font-size:12px;line-height:1.65;}
+  .album-head:has([data-do=albumCreate]) .album-actions {gap:6px;}
+  #signed .album-actions [data-do=albumCreate] {background:none;border:0;color:var(--accent);padding:8px 5px;}
+  .album-actions [data-do=albumCreate] svg {display:none;}
+  .album-actions [data-do=albumUpload] {padding:9px 11px;gap:5px;}
   .album-wall,.album-wall.few:has(>:nth-child(3):last-child) {grid-template-columns:repeat(2,minmax(0,1fr));}
   .with-lead .album-tile:first-child,.album-wall.few:has(>:nth-child(3):last-child) .album-tile:first-child {grid-area:auto/span 2;aspect-ratio:1.63;}
   .album-shelf {grid-template-columns:1fr 1fr;gap:24px 15px;}
   .album-book b {font-size:17px;}
   .book-print img {padding:5px;}
   .album-book>span:last-child {font-size:12px;}
+}
+@media(max-width:370px) {
+  .album-head:has([data-do=albumCreate]) [data-do=albumUpload] svg {display:none;}
 }
