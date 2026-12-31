@@ -18,6 +18,8 @@ function annualChapters(year) {
     const picked=records.find(r=>r.id===notes?.entry);
     const photos=records.filter(r=>r.image);
     if (picked?.image) photos.unshift(...photos.splice(photos.indexOf(picked),1));
+    const selected=notes?.picks?.map(id=>photos.find(p=>p.id===id)).filter(Boolean);
+    const prints=selected?.length?selected:photos.slice(0,3);
     const moment=picked?.content?picked:records.find(r=>r.content);
     const events=[
       ...rowsOf("meet").filter(r=>r.status==="done"&&r.slot.day.startsWith(period)).map(r=>"赴约 · "+r.title),
@@ -30,16 +32,16 @@ function annualChapters(year) {
     const chores=rowsOf("housework").filter(r=>r.day.startsWith(period)).length;
     if (chores) events.push("照料小屋 "+chores+" 次");
     if (!records.length&&!letters&&!events.length&&!notes?.note) continue;
-    chapters.push({month,records,letters,photos,moment,events,note:notes?.note});
+    chapters.push({month,records,letters,photos,prints,moment,events,note:notes?.note});
   }
   return chapters;
 }
-function annualPhoto(photos,fallback) {
-  return `<div class="folio-art ${photos.length>1?"mosaic":""}">${photos.length?photos.slice(0,3).map(p=>imageButton(p,"tile")).join(""):`<img src="/${fallback}.svg" alt="风景插画">`}</div>`;
+function annualPhoto(photos,month) {
+  return `<div class="folio-art ${photos.length>1?"mosaic":""}">${photos.length?photos.slice(0,3).map(p=>imageButton(p,"tile")).join(""):`<div class="season-print" aria-hidden="true" data-scene="${seasonKey(month)}"></div>`}</div>`;
 }
 function annualPage(year,m) {
   const entry=m.moment;
-  return `<article class="folio chapter">${annualPhoto(m.photos,m.month<=6?"bloom":"harbor")}
+  return `<article class="folio chapter">${annualPhoto(m.prints,m.month)}
     <div class="folio-type"><small>相遇　/　${year} · ${pad(m.month)}</small><h2>${m.month} 月的我们</h2>
       <b>${m.records.length} 篇日常　${m.letters} 条留言　${m.photos.length} 张照片</b>
       ${m.note?`<p class="pencil">${esc(m.note)}</p>`:""}
@@ -60,29 +62,40 @@ function annualEnding(year) {
 function yearbookPage() {
   const year=bookYear(),book=bookRecord("edition"),chapters=annualChapters(year);
   const photos=chapters.flatMap(m=>m.photos);
-  const cover=photos.find(p=>p.id===book?.cover)||photos[0];
+  const cover=photos.find(p=>p.id===book?.cover)||chapters.find(m=>m.prints.length)?.prints[0];
   const style=book?.style||(state.user.theme==="ocean"?"sea":"linen");
   const hasNotes=rowsOf("epilogue").some(r=>r.year===year&&r.note);
   const splash=`<article class="folio front">
-    <div class="folio-frame">${annualPhoto(cover?[cover]:[],"landscape")}<span>${Object.keys(state.profiles).map(nameOf).join("　&　")}</span></div>
+    <div class="folio-frame">${annualPhoto(cover?[cover]:[],Number(todayKey().slice(5,7)))}<span>${Object.keys(state.profiles).map(nameOf).join("　&　")}</span></div>
     <div class="folio-type"><small>相 遇　 /　年 度 回 忆 册</small><strong>${year}</strong><h2>${esc(book?.title||"我们这一年")}</h2>
     <p>${chapters.length?`${chapters.length} 个月留下了记录，珍藏了 ${photos.length} 张照片。`:"这一年还没有日常。可以先写一段卷末寄语。"}</p>
     <div class="quick no-print">${chapters.length?doBtn("leaf","开始翻阅","book-open","primary",chapters[0].month):goPage("dailies","写一篇日常","soft","pen-line")}
       ${doBtn("editEdition","编辑封面","pencil","link")}</div></div></article>`;
   const pages=[{id:0,title:"封面",html:splash},...chapters.map(m=>({id:m.month,title:m.month+" 月",html:annualPage(year,m)})),{id:13,title:"卷末寄语",html:annualEnding(year)}];
   const at=Math.max(0,pages.findIndex(p=>p.id===bookLeaf));
+  const years=[...new Set([year,+todayKey().slice(0,4),...state.dailies.map(p=>+stampDay(p.createdAt).slice(0,4)),
+    ...state.together.rows.filter(r=>["edition","chapter","epilogue"].includes(r.kind)).map(r=>r.year)])].sort((a,b)=>b-a);
   return `<div class="annual-book stack" data-binding="${style}">
     <header class="pair-heading no-print"><h1>年度回忆册</h1><div class="book-tools">
-    <div class="quick">${doBtn("albumYear","上一年","chevron-left","icon",-1)}<b>${year} 年</b>${doBtn("albumYear","下一年","chevron-right","icon",1)}</div>
+    <div class="quick">${doBtn("albumYear","上一年","chevron-left","icon",-1)}<select id="bookYearPick" aria-label="回忆册年份">${years.map(y=>`<option value="${y}" ${y===year?"selected":""}>${y} 年</option>`).join("")}</select>${doBtn("albumYear","下一年","chevron-right","icon",1)}</div>
     ${chapters.length||hasNotes||book?doBtn("print","保存整本","download","outline"):""}</div></header>
     <div class="book-index no-print">${pages.map((p,i)=>doBtn("leaf",p.title,"",at===i?"current":"",p.id)).join("")}</div>
     <div id="printView" class="yearbook" tabindex="0" aria-label="年度回忆册，可用左右方向键翻页">${pages.map((p,i)=>`<section data-leaf="${p.id}" class="${i===at?"current":""}">${p.html}</section>`).join("")}</div>
     <div class="folio-tools no-print">${at?doBtn("leaf","上一页","arrow-left","link",pages[at-1].id):"<span></span>"}
     <small aria-live="polite">${pages[at].title}　${at+1} / ${pages.length}</small>${at<pages.length-1?doBtn("leaf","下一页","arrow-right","link",pages[at+1].id):doBtn("leaf","回封面","book","link",0)}</div>
-    <p class="sub no-print">每月精选至多三张照片和一篇日常。左右滑动翻页，保存时选择「另存为 PDF」。封面和旁注两人都能编辑。</p>
+    <section class="chapter-calendar no-print"><div class="paper-head"><h2>十二个月</h2>
+      <small>${chapters.length} 个月有记录</small></div>
+      <div class="chapter-grid">${Array.from({length:12},(_,i)=>{
+        const n=i+1,m=chapters.find(row=>row.month===n),pic=m?.prints[0];
+        return `<button data-do="${m?"leaf":"editChapter"}" data-value="${n}" aria-pressed="${pages[at].id===n}">
+          ${pic?`<img src="${esc(pic.image)}" loading="lazy" alt="">`:m?`<span class="season-print" data-scene="${seasonKey(n)}"></span>`:icon("plus")}
+          <b>${n} 月</b><small>${m?m.note?"有旁注":m.photos.length?m.photos.length+" 张照片":m.records.length?m.records.length+" 篇日常":"已收录":"写旁注"}</small></button>`;
+      }).join("")}</div></section>
+    <p class="sub no-print">左右滑动翻页。每月可选三张照片和一篇日常，空白月份也能写旁注。保存时选择「另存为 PDF」。</p>
     </div>`;
 }
 function mountYearbook() {
+  $("bookYearPick").onchange=e=>extraActions.albumYear(+e.target.value-bookYear());
   const view=$("printView");
   const idx=document.querySelector(".book-index"),active=idx.querySelector(".current");
   idx.scrollLeft=active.offsetLeft-idx.clientWidth/2+active.clientWidth/2;
@@ -121,22 +134,51 @@ function editYearbook(kind,month) {
   const year=bookYear(),current=bookRecord(kind,month),rev=current?.rev||0;
   const cover=kind==="edition",note=kind==="epilogue";
   const entries=bookEntries(year,month);
+  const photos=entries.filter(r=>r.image);
+  const picks=current?.picks?.slice()||[];
   const fields=cover?inputBox("title","书名","text",current?.title||"我们这一年","required maxlength=18")+
       selectBox("style","书衣",Object.entries(bindingNames),document.querySelector(".annual-book").dataset.binding)+
       diaryChooser("cover",entries.filter(r=>r.image),current?.cover):
     `<label>${note?"给这一年的我们":"这一页的旁注"}<textarea name="note" rows="4" maxlength="${note?180:80}">${esc(current?.note||"")}</textarea></label>
-      ${note?'<p class="sub">对方也能读到，只有你可以修改。清空文字并保存可移除寄语。</p>':diaryChooser("entry",entries,current?.entry)}`;
-  openEditor(`${year} 年 · ${cover?"编辑封面":note?"卷末寄语":month+" 月精选"}`,fields,"保存",data=>saveTogether(kind,{...data,year,month,rev}));
+      ${note?'<p class="sub">对方也能读到，只有你可以修改。清空文字并保存可移除寄语。</p>':(photos.length?`<section class="year-picks"><h3>本月照片</h3>${selectionGrid(photos)}</section>`:"")+diaryChooser("entry",entries,current?.entry)}`;
+  openEditor(`${year} 年 · ${cover?"编辑封面":note?"卷末寄语":month+" 月精选"}`,fields,"保存",data=>{
+    delete data.picked;
+    return saveTogether(kind,{...data,year,month,rev,...(kind==="chapter"&&photos.length?{picks}:{})});
+  });
   $("modal").dataset.kind="collection";
+  const grid=document.querySelector(".year-picks .album-picker");
+  if (grid) {
+    const draw=()=>{
+      for (const input of grid.querySelectorAll("input")) {
+        const pos=picks.indexOf(input.value);
+        input.checked=pos>=0;
+        input.disabled=pos<0&&picks.length>=3;
+        input.closest("label").querySelector("span").textContent=pos<0?"":String(pos+1);
+      }
+      $("pickCount").textContent=picks.length?"已选 "+picks.length+" / 3 张，按点击顺序排版。取消全部可恢复自动挑选。":"自动挑选，点击照片可指定顺序，最多三张。";
+    };
+    grid.onchange=e=>{
+      const id=e.target.value;
+      if (e.target.checked) picks.push(id);
+      else picks.splice(picks.indexOf(id),1);
+      draw();
+    };
+    draw();
+  }
 }
 Object.assign(extraActions,{
   editEdition:()=>editYearbook("edition"),
   editChapter:m=>editYearbook("chapter",Number(m)),
   yearNote:()=>editYearbook("epilogue"),
   leaf:n=>{
+    const below=document.activeElement?.closest(".chapter-grid,.folio-tools");
     const back=Number(n)<bookLeaf;
     bookLeaf=Number(n);
     renderBook();
+    if (below) {
+      $("printView").scrollIntoView({block:"start",behavior:motionEnabled()?"smooth":"instant"});
+      $("printView").focus({preventScroll:true});
+    }
     $("printView").classList.add(back?"turned-back":"turned");
   },
   albumYear:n=>{bookLeaf=0;extraActions.yearJump(n);}

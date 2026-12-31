@@ -37,7 +37,8 @@ function personalExport(store,user) {
     for (const row of shared.rows) {
       if (row.kind!=="chapter"&&row.kind!=="edition") continue;
       const contribution={kind:row.kind,year:row.year,month:row.month};
-      const keys=row.kind==="chapter"?["note","entry"]:["title","cover","style"];
+      if (row.picks) row.picks=row.picks.filter(id=>ownPhotos.has(id));
+      const keys=row.kind==="chapter"?["note","entry","picks"]:["title","cover","style"];
       for (const key of keys) {
         // Earlier shared revisions have no attribution. Do not guess who wrote them.
         const writer=row.writers?row.writers[key]:row.rev===1?row.author:null;

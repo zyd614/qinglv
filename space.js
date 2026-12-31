@@ -1,7 +1,15 @@
 "use strict";
 const typefaces={auto:"手写搭配",sans:"黑体",serif:"宋体",kai:"楷体"};
-const scenes={auto:"默认",spring:"樱花海岸",summer:"海边列车",bloom:"春日花桥",harbor:"海边灯塔",hills:"湖畔晚霞",none:"留白"};
+const scenes={auto:"默认",spring:"樱花海岸",summer:"海边列车",bloom:"春日花桥",harbor:"海边灯塔",hills:"湖畔晚霞",catSpring:"樱花来信",catSummer:"盛夏码头",catAutumn:"枫叶列车",catWinter:"初雪灯塔",seasons:"四季轮换",none:"留白"};
+const seasonLooks={
+  catSpring:["rose","auto","paper"],catSummer:["ocean","sans","lines"],
+  catAutumn:["sunset","serif","blush"],catWinter:["lilac","kai","paper"]
+};
+function seasonKey(month) {
+  return ["catWinter","catSpring","catSummer","catAutumn"][Math.floor((month%12)/3)];
+}
 function sceneFor(user,decor=user.appearance?.decor,theme=user.theme) {
+  if (decor==="seasons") return seasonKey(+(state?.prompt?.day||stampDay(Date.now())).slice(5,7));
   if (decor&&decor!=="auto") return decor;
   return ["ocean","sage"].includes(theme)?"summer":"spring";
 }
@@ -22,7 +30,7 @@ function studioPreview(user) {
 }
 function studioOptions(name,title,values,selected) {
   const sample=key=>{
-    if (name==="decor") return key==="auto"?icon("images"):`<i class="hero-art" data-scene="${key}"></i>`;
+    if (name==="decor") return key==="auto"?icon("images"):`<i class="hero-art" data-scene="${key==="seasons"?sceneFor(state.user,key):key}"></i>`;
     if (name==="font") return `<b data-font="${key}" aria-hidden="true">相遇</b>`;
     if (name==="background") return `<i data-texture="${key}"></i>`;
     return `<i class="swatch ${key}"></i>`;
@@ -32,24 +40,27 @@ function studioOptions(name,title,values,selected) {
       <input type="radio" class="visually-hidden" name="${name}" value="${key}" ${key===selected?"checked":""}>
       <span>${sample(key)}${label}</span></label>`).join("")}</fieldset>`;
 }
-function openStudio(initialDecor) {
+function openStudio(initialDecor,preset=false) {
   const u=state.user,look=u.appearance;
+  const set=preset&&seasonLooks[initialDecor];
   const panes=[
-    ["theme","配色",colors,u.theme],
+    ["theme","配色",colors,set?.[0]||u.theme],
     ["decor","封面",scenes,initialDecor||look.decor],
-    ["font","字体",typefaces,look.font],
-    ["background","背景",textures,u.background]
+    ["font","字体",typefaces,set?.[1]||look.font],
+    ["background","背景",textures,set?.[2]||u.background]
   ];
   const wallpaper=`<div class="wall-row">${upload}<label class="link" for="upload">${icon("image-plus")}背景照片</label>
       <img id="wallThumb" alt="我的背景预览" hidden>
       <button id="removeWall" class="link" type="button">移除</button></div>`;
   openEditor("空间装扮",`${studioPreview(u)}
+    <div class="look-check"><small id="lookDescription" aria-live="polite"></small>
+      <button id="compareLook" type="button" class="link" aria-pressed="false">${icon("eye")}对比原装扮</button></div>
     <div class="studio-switch" role="group" aria-label="选择装扮项目">
       ${panes.map(([key,title])=>`<button type="button" aria-controls="studio-${key}">${title}</button>`).join("")}
     </div>
     <div class="studio-panes">${panes.map(([key,title,options,value])=>`<section id="studio-${key}" hidden>
       ${studioOptions(key,title,options,value)}
-      ${key==="background"?wallpaper:key==="decor"?'<p class="sub">默认优先展示相册近照。</p>':""}
+      ${key==="background"?wallpaper:key==="decor"?'<p class="sub">默认展示相册近照。四季轮换按北京时间在 3、6、9、12 月换图。</p>':""}
       </section>`).join("")}</div>`,
     "保存装扮",async data=>{
       data.image=(await prepareImage(data.image,1500)) || (removed?"":undefined);
@@ -68,15 +79,20 @@ function openStudio(initialDecor) {
     $("fields").scrollTop=0;
   }
   for (const control of controls) control.onclick=()=>selectPanel(control.getAttribute("aria-controls"));
-  selectPanel(initialDecor?"studio-decor":"studio-theme");
+  selectPanel(initialDecor&&!set?"studio-decor":"studio-theme");
   let removed=false;
-  const update=()=>{
-    preview.dataset.scene=sceneFor(u,form.elements.decor.value,form.elements.theme.value);
+  const update=(compare=false)=>{
+    const value=name=>compare?(name==="font"||name==="decor"?look[name]:u[name]):form.elements[name].value;
+    $("compareLook").setAttribute("aria-pressed",String(compare));
+    $("save").textContent=compare?"应用试选装扮":"保存装扮";
+    $("compareLook").lastChild.textContent=compare?"返回预览":"对比原装扮";
+    $("lookDescription").textContent=(compare?"原装扮 · ":"")+colors[value("theme")]+" · "+typefaces[value("font")]+" · "+scenes[value("decor")];
+    preview.dataset.scene=sceneFor(u,value("decor"),value("theme"));
     const image=preview.querySelector("img");
-    if (image) image.hidden=form.elements.decor.value!=="auto";
-    preview.dataset.font=form.elements.font.value;
-    preview.dataset.color=form.elements.theme.value;
-    preview.dataset.texture=form.elements.background.value;
+    if (image) image.hidden=value("decor")!=="auto";
+    preview.dataset.font=value("font");
+    preview.dataset.color=value("theme");
+    preview.dataset.texture=value("background");
     const src=previewURL||(!removed&&look.image);
     $("wallThumb").hidden=$("removeWall").hidden=!src;
     if (src) $("wallThumb").src=src;
@@ -87,20 +103,32 @@ function openStudio(initialDecor) {
     update();
   };
   $("removeWall").onclick=()=>{removed=true;file.value="";file.onchange();};
-  for (const option of form.querySelectorAll("[type=radio]")) option.onchange=update;
+  for (const option of form.querySelectorAll("[type=radio]")) option.onchange=()=>update();
+  $("compareLook").onclick=()=>update($("compareLook").getAttribute("aria-pressed")!=="true");
   update();
   $("fields").scrollTop=0;
 }
 function stylePage() {
   const me=state.user,look=me.appearance;
-  return `<div class="duo-grid wardrobe"><div>${studioPreview(me)}
+  const applied=Object.keys(seasonLooks).find(key=>{
+    const [theme,font,background]=seasonLooks[key];
+    return look.decor===key&&me.theme===theme&&look.font===font&&me.background===background;
+  });
+  return `<div class="wardrobe"><section class="current-look">${studioPreview(me)}
+    <div><h2>现在的装扮</h2>
     <p class="sub">${colors[me.theme]}　·　${typefaces[look.font]}　·　${look.image?"背景照片":textures[me.background]}</p>
-    ${doBtn("theme","编辑装扮","palette","primary")}</div>
-    <section><h2>首页插画</h2><p class="sub">点开预览，保存后仅自己可见。</p>
-      <div class="gallery-covers">${Object.keys(scenes).slice(1,-1).map(key=>`<button type="button" data-do="scene" data-value="${key}" data-scene="${key}" aria-pressed="${sceneFor(me)===key}">
-      <span class="hero-art"></span><b>${scenes[key]}</b>${icon(sceneFor(me)===key?"circle-check":"circle")}</button>`).join("")}</div></section></div>`;
+    ${doBtn("theme","自由搭配","palette","primary")}</div></section>
+    <section class="season-rail"><div class="paper-head"><h2>两只猫的四季</h2>${doBtn("scene",look.decor==="seasons"?"已开启轮换":"随季节换图","calendar-days","link","seasons")}</div>
+    <div>${Object.entries(seasonLooks).map(([key,[theme,font]])=>`<button type="button" data-do="seasonLook" data-value="${key}"
+      data-scene="${key}" aria-pressed="${applied===key}"><i class="hero-art"></i>
+      <b>${scenes[key]}${applied===key?icon("circle-check"):""}</b>
+      <small>${colors[theme]} · ${typefaces[font]}</small></button>`).join("")}</div></section>
+    <section class="single-cover"><h2>只换封面</h2><p class="sub">保留配色和字体。默认封面优先展示相册近照。</p>
+      <div class="gallery-covers">${Object.keys(scenes).map(key=>`<button type="button" data-do="scene" data-value="${key}" data-scene="${key==="seasons"?sceneFor(me,key):key}" aria-pressed="${look.decor===key}">
+      <span class="hero-art">${key==="auto"?icon("images"):""}</span><b>${scenes[key]}</b>${icon(look.decor===key?"circle-check":"circle")}</button>`).join("")}</div></section></div>`;
 }
 extraPages.theme=stylePage;
+extraActions.seasonLook=decor=>openStudio(decor,true);
 extraActions.scene=decor=>openStudio(decor);
 function homeShortcuts() {
   const keys=state.user.appearance.shortcuts;

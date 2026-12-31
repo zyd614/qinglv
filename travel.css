@@ -196,3 +196,31 @@ body[data-theme=ocean] #atlas {--sea:#afd2e2;--ticket:#fbfdff;}
   .feature-ticket time {font-size:11px;}
   .route-bar {gap:2px;}
 }
+
+#tripFeature>.town-picture {width:100%;aspect-ratio:1.55;border-radius:7px;}
+.route-diary,.journey-start {margin-top:26px;}
+.route-diary .paper-head {flex-wrap:wrap;}
+.stop-strip,.trip-starters {display:flex;gap:12px;overflow-x:auto;padding:14px 0;scroll-snap-type:x proximity;scrollbar-width:thin;position:relative;}
+.stop-strip button {min-width:min(205px,71%);max-width:min(280px,85%);padding:14px 18px;display:grid;justify-content:start;
+  grid-template-columns:minmax(0,1fr);gap:5px;text-align:left;scroll-snap-align:center;border:1px solid var(--line);border-radius:10px;background:var(--ticket);}
+.stop-strip :is(small,span),.trip-starters small {color:var(--muted);font-size:13px;}
+.stop-strip b {font-size:16px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.stop-strip button[aria-pressed=true] {border-color:var(--accent);background:var(--wash);color:var(--accent);}
+.stop-strip button[aria-pressed=true] small {color:inherit;}
+#atlas .journey-head .quick {flex-wrap:wrap;}
+.route-period {display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap;font-size:14px;margin-bottom:14px;}
+.journey-start {border-top:1px solid var(--line);padding-top:23px;}
+.journey-start p {font-size:14px;color:var(--muted);margin:6px 0 12px;}
+.trip-starters button {display:grid;gap:7px;min-width:112px;flex:0 0 min(30vw,160px);scroll-snap-align:start;}
+.trip-starters img {width:100%;aspect-ratio:1.16;object-fit:cover;border-radius:8px;}
+@media(max-width:740px){
+  #tripFeature>.town-picture {grid-row:1/4;height:100%;aspect-ratio:1.1;}
+  #signed #atlas .journey-head .quick {width:100%;justify-content:space-between;gap:6px;}
+  #signed #atlas .journey-head .quick button {padding-inline:8px;}
+  #signed #atlas .journey-head .quick .link {padding-inline:0;}
+  .stop-strip button {min-width:min(162px,70%);padding:12px;}
+  #signed .route-diary h2 {font-size:17px;}
+}
+@media(max-width:380px){
+  #atlas .journey-head button svg {display:none;}
+}

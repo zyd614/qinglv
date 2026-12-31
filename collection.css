@@ -171,3 +171,24 @@
   #signed .recall-kinds button {font-size:13px;}
   .recall-type,#signed .recall-type .link {font-size:12px;}
 }
+
+.folio-art .season-print {width:100%;height:100%;min-height:inherit;print-color-adjust:exact;}
+.annual-book .yearbook {scroll-margin-top:86px;}
+.annual-book .book-tools {flex-wrap:wrap;}
+#signed .annual-book #bookYearPick {background:transparent;border:0;color:var(--ink);font-weight:550;padding:5px 0;}
+.chapter-calendar {padding-top:18px;border-top:1px solid var(--line);}
+.chapter-grid {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:17px 14px;margin-top:16px;}
+.chapter-grid button {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px 3px;text-align:left;min-width:0;}
+.chapter-grid :is(.season-print,img,svg) {width:100%;height:auto;aspect-ratio:1.6;grid-column:1/-1;border-radius:9px;object-fit:cover;}
+.chapter-grid svg {padding:21% 0;background:var(--wash);color:var(--accent);}
+.chapter-grid button[aria-pressed=true] :is(img,span),.chapter-grid button:hover :first-child {outline:2px solid var(--accent);outline-offset:2px;}
+.chapter-grid b {font-size:14px;font-weight:540;}
+.chapter-grid small {font-size:12px;color:var(--muted);}
+.year-picks {margin:16px 0;}
+.year-picks h3 {font-weight:550;font-size:15px;margin-bottom:10px;}
+.year-picks label:has(input:disabled) {opacity:.48;}
+@media(max-width:720px) {
+  .chapter-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:13px 10px;}
+  .chapter-grid button {grid-template-columns:1fr;gap:3px;}
+  .annual-book .book-tools {width:100%;justify-content:space-between;gap:6px;}
+}

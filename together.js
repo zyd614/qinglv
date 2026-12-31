@@ -76,7 +76,10 @@ function togetherState(store,data) {
   for (const row of rows) {
     if (row.kind==="focus") row.status=companion.phase(row,now);
     if (row.kind==="edition"&&!albumPhotos.has(row.cover)) row.cover="";
-    if (row.kind==="chapter"&&!diaryIds.has(row.entry)) row.entry="";
+    if (row.kind==="chapter") {
+      if (!diaryIds.has(row.entry)) row.entry="";
+      if (row.picks) row.picks=row.picks.filter(id=>albumPhotos.has(id));
+    }
     if (row.kind==="littlenote"&&!albumPhotos.has(row.photo)) row.photo="";
     if (row.kind==="trip") {
       // Older trips stored just the cover. Hide moderated photos without changing the stored itinerary.
@@ -209,10 +212,12 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
     requireValue(b.rev===rev,"另一端刚刚修改过，请重新载入后再编辑。",409);
     if (kind==="chapter"||kind==="edition") {
       // Selecting a photo must not transfer authorship of the existing margin note.
-      const keys=kind==="chapter"?["note","entry"]:["title","cover","style"];
+      if (kind==="chapter"&&before.picks&&!fields.picks) fields.picks=before.picks;
+      const keys=kind==="chapter"?["note","entry","picks"]:["title","cover","style"];
       fields.writers={};
       for (const key of keys) {
-        fields.writers[key]=fields[key]!==before[key]?me:
+        const changed=key==="picks"?JSON.stringify(fields.picks)!==JSON.stringify(before.picks):fields[key]!==before[key];
+        fields.writers[key]=changed?me:
           before.writers?.[key]??(rev===1?row.author:null);
       }
     }
@@ -273,7 +278,19 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
         const diary=one("SELECT created_at,image<>'' AS photo FROM entries WHERE space_id=? AND id=? AND kind='dailies'",space,key);
         requireValue(diary&&chinaDay(diary.created_at).startsWith(period)&&(chapter||diary.photo),"请重新选择这一时段的日常。");
       }
-      if (chapter) revise(period,{year,month,entry:key,note:text(b.note,80,true)});
+      if (chapter) {
+        const fields={year,month,entry:key,note:text(b.note,80,true)};
+        if (b.picks!==undefined) {
+          requireValue(Array.isArray(b.picks)&&b.picks.length<=3,"每月最多挑三张照片。");
+          fields.picks=b.picks.map(id=>text(id,48));
+          requireValue(new Set(fields.picks).size===fields.picks.length,"请勿重复选择照片。");
+          for (const id of fields.picks) {
+            const entry=one("SELECT created_at FROM entries WHERE id=? AND space_id=? AND kind='dailies' AND image<>''",id,space);
+            requireValue(entry&&chinaDay(entry.created_at).startsWith(period),"请重新选择这个月的照片。");
+          }
+        }
+        revise(period,fields);
+      }
       else revise(period,{year,title:text(b.title,18),cover:key,style:choice(b.style,["linen","sea","tea"])});
       break;
     }

@@ -292,3 +292,63 @@ body:has(dialog[open]) #partnerAlert,body:has(#noteForm:focus-within) #partnerAl
   .miss-history h2 {margin-bottom:6px;}
   .kiss-line {gap:10px;}
 }
+
+/* Original four-panel artwork. Crop within each individual print. */
+[data-scene^=cat] {--sx:0%;--sy:0%;}
+:is([data-scene=catSummer],[data-scene=catWinter]) {--sx:100%;}
+:is([data-scene=catAutumn],[data-scene=catWinter]) {--sy:100%;}
+:is([data-scene^=cat]>.hero-art,.hero-art[data-scene^=cat],body[data-scene^=cat] :is(#welcome,.portrait-view) .hero-art,.season-print) {
+  isolation:isolate;container-type:size;overflow:hidden;background:none;
+}
+.season-print,.season-rail i,.gallery-covers .hero-art,.studio-options i.hero-art {position:relative;}
+#signed #coverPhoto .hero-art {position:relative;}
+.studio-scene[data-scene^=cat]>.hero-art {inset-inline-start:18%;mask-image:linear-gradient(90deg,transparent,#000 43%);}
+:is([data-scene^=cat]>.hero-art,.hero-art[data-scene^=cat],body[data-scene^=cat] :is(#welcome,.portrait-view) .hero-art,.season-print)::before {
+  content:"";position:absolute;top:50%;left:68%;width:max(100%,150cqh);aspect-ratio:1.5;translate:-68% -50%;pointer-events:none;
+  background:url("/season-cats.webp") var(--sx) var(--sy)/202% 202% no-repeat;
+}
+body[data-scene^=cat] #signed #welcome .journal-intro {color:var(--ink);}
+body[data-scene^=cat] #signed #welcome .journal-intro:before {background:linear-gradient(135deg,#fffaf3e8,transparent 53%);}
+body[data-scene^=cat] #signed #welcome #editDate {text-shadow:none;}
+#signed .wardrobe {display:grid;gap:34px;}
+.current-look {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:center;gap:6%;background:var(--wash);border-radius:16px;overflow:hidden;}
+.current-look>div+div {padding:16px 22px 16px 0;}
+.current-look .studio-scene {min-height:clamp(180px,21vw,280px);}
+.current-look .primary {width:auto;}
+.current-look .studio-scene .hero-art {inset-inline-start:22%;}
+.season-rail>div+div {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:16px;}
+.season-rail button {display:block;text-align:left;min-width:0;}
+.season-rail i {display:block;width:100%;aspect-ratio:1.5;border-radius:12px;margin-bottom:10px;}
+.season-rail b {display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:550;}
+.season-rail small {font-size:13px;color:var(--muted);}
+.season-rail :is(button:hover,button[aria-pressed=true]) i {outline:2px solid var(--accent);outline-offset:3px;}
+.season-rail button[aria-pressed=true] b {color:var(--accent);}
+.look-check {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px;}
+.look-check .link {flex:none;font-size:13px;min-height:35px;}
+.look-check small {font-size:13px;color:var(--muted);}
+.look-check button[aria-pressed=true] {text-decoration:underline;}
+.wardrobe .gallery-covers {grid-template-columns:repeat(3,minmax(0,1fr));gap:0 30px;}
+.wardrobe .gallery-covers .hero-art {background-color:var(--wash);}
+.wardrobe [data-scene=none]>.hero-art {background:white;border:1px solid var(--line);}
+@media(max-width:850px) {
+  .season-rail>div+div,.wardrobe .gallery-covers {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .wardrobe .gallery-covers {gap:0 15px;}
+  .wardrobe .gallery-covers button {gap:8px;font-size:13px;}
+  .wardrobe .gallery-covers svg {width:16px;margin-right:0;}
+}
+@media(max-width:610px) {
+  #signed .wardrobe {gap:27px;}
+  .current-look {grid-template-columns:1fr;gap:0;}
+  .current-look>div+div {padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px;}
+  .current-look .studio-scene {border-radius:13px 13px 0 0;min-height:143px;}
+  #signed .current-look h2 {font-size:15px;}
+  #signed .current-look .sub {margin:0;font-size:12px;}
+  .current-look .primary {grid-area:1/2/3/3;padding-inline:12px;}
+  .season-rail>div+div {gap:18px 14px;}
+  .wardrobe .gallery-covers button {display:grid;grid-template-columns:minmax(0,1fr) 17px;text-align:left;gap:6px;}
+  .wardrobe .gallery-covers .hero-art {width:100%;grid-column:1/-1;}
+}
+
+.wardrobe .gallery-covers [data-scene=auto]>.hero-art {display:grid;place-items:center;}
+.wardrobe .gallery-covers [data-scene=auto] svg {margin:0;}
+.wardrobe .season-rail .link {font-size:13px;}

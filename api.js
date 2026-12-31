@@ -99,7 +99,7 @@ function updateAppearance(store,user,body,uploaded) {
   }
   const font=body.font??old?.font??"auto",decor=body.decor??old?.decor??"auto";
   const visible=body.visible===undefined?old?.visible!==0:body.visible;
-  if (!["auto","sans","serif","kai"].includes(font)||!["auto","bloom","harbor","hills","spring","summer","none"].includes(decor)
+  if (!["auto","sans","serif","kai"].includes(font)||!["auto","bloom","harbor","hills","spring","summer","catSpring","catSummer","catAutumn","catWinter","seasons","none"].includes(decor)
       ||typeof visible!=="boolean") fail(400,"请检查字体、插画和在线设置。");
   const image=uploaded===undefined?old?.image||"":uploaded;
   if (uploaded!==undefined) {

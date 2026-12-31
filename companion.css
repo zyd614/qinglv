@@ -5,11 +5,12 @@
 .companion {--paper:color-mix(in srgb,var(--bg) 18%,white);--inset:clamp(18px,2.15vw,29px);
   position:relative;--zenith:#192956;padding-bottom:36px;overflow-wrap:anywhere;}
 .pair-heading,.pair-spread header,.pair-nights article div {justify-content:space-between;}
-.pair-heading {position:absolute;z-index:2;top:0;left:0;width:100%;color:#fff9ed;gap:18px;
+.pair-heading {flex-wrap:wrap;gap:12px;margin-bottom:20px;}
+.companion .pair-heading {position:absolute;z-index:2;top:0;left:0;width:100%;color:#fff9ed;gap:18px;
   padding:max(14px,env(safe-area-inset-top)) 5% 14px;background:linear-gradient(#0716349c,transparent);}
-#signed .pair-heading h1 {font:500 17px/1.5 var(--title);color:inherit;margin-right:auto;padding-left:18px;border-left:1px solid #fff5;}
+#signed .companion .pair-heading h1 {font:500 17px/1.5 var(--title);color:inherit;margin-right:auto;padding-left:18px;border-left:1px solid #fff5;}
 .pair-heading>div {gap:20px;}
-#signed .pair-heading .link,#signed .pair-heading .outline {color:inherit;background:transparent;border-color:#ffffff75;}
+#signed .companion .pair-heading .link,#signed .companion .pair-heading .outline {color:inherit;background:transparent;border-color:#ffffff75;}
 #companionSky {position:relative;isolation:isolate;overflow:hidden;min-height:100vh;min-height:100dvh;color:#fff9ef;
   display:flex;align-items:center;background:#0f2251;}
 #companionSky .town-picture {position:absolute;inset:0 -18% 0 0;z-index:-3;background:#162954;}
@@ -136,8 +137,8 @@
   .sky-person,.sky-actions {justify-content:center;}
   #signed .sky-diary .link {font-size:13px;gap:5px;}
   .sky-diary {bottom:max(14px,env(safe-area-inset-bottom));}
-  .pair-heading {gap:10px;padding-inline:4%;}
-  #signed .pair-heading h1 {font-size:15px;padding-left:10px;}
+  .companion .pair-heading {gap:10px;padding-inline:4%;}
+  #signed .companion .pair-heading h1 {font-size:15px;padding-left:10px;}
   .sky-copy>p {font-size:13px;}
   .sky-actions {margin-top:17px;gap:12px;}
   .sky-actions button {min-height:41px;}
@@ -156,7 +157,7 @@
 @media(max-width:430px) {
   .pair-heading>div {gap:12px;}
   .pair-heading>div :is(a,button) {font-size:13px;gap:5px;}
-  .pair-heading>div a svg {display:none;}
+  .companion .pair-heading>div a svg {display:none;}
   .pair-heading .outline {padding-inline:8px;}
   .sky-copy {padding-inline:19px;}
   .sky-person {gap:6px;}
@@ -187,12 +188,12 @@
   .pair-totals {gap:2px 6px;}
 }
 @media(max-width:600px) {
-  .pair-heading>div a {font-size:0!important;width:32px;gap:0;}
-  .pair-heading>div a svg {display:block;}
-  #signed .pair-heading .outline {padding-inline:8px;font-size:13px;}
+  .companion .pair-heading>div a {font-size:0!important;width:32px;gap:0;}
+  .companion .pair-heading>div a svg {display:block;}
+  #signed .companion .pair-heading .outline {padding-inline:8px;font-size:13px;}
 }
 @media(max-width:360px) {
-  .pair-heading>div a {display:none;}
+  .companion .pair-heading>div a {display:none;}
 }
 @media (max-height:540px) and (orientation:landscape) {
   .sky-copy {padding-block:80px 95px;}

@@ -2383,3 +2383,41 @@ test("只有拆开后的信和礼物可从两人的回忆中搜索",async t=>{
     assert.equal(findMemories(await member("state"),"风铃","gift")[0].id,gift.id);
   }
 });
+
+test("月精选按手选顺序保存照片，拒绝跨空间和跨月，更新文字不改变选图",async t=>{
+  const {a,b,c,session}=await platform(t),d=session();
+  await d("register",{username:"anotheralbum",password},201);
+  await c("join",{code:(await d("invites",{})).invite.code});
+  const photo=async user=>(await user("dailies",{image:picture,content:"一张照片"},201)).dailies[0].id;
+  const mine=await photo(a),other=await photo(b),foreign=await photo(c);
+  const plain=(await a("dailies",{content:"只有文字"},201)).dailies[0].id;
+  const [year,month]=(await a("state")).prompt.day.split("-").map(Number);
+  const path="together/chapter",draft={year,month,note:"回家",entry:"",rev:0};
+  for(const picks of [[foreign],[mine,mine],[plain],[mine,other,mine,other],"bad"])
+    await a(path,{...draft,picks},400);
+  await a(path,{...draft,picks:[mine],month:month%12+1},400);
+  const selected=[other,mine];
+  await a(path,{...draft,picks:selected});
+  const updated=await b(path,{...draft,rev:1,note:"下次再来"});
+  assert.deepEqual(updated.together.rows.find(r=>r.kind==="chapter").picks,selected);
+  const pack=await a("privacy/export",{password});
+  assert.deepEqual(pack.activities.find(r=>r.kind==="chapter").picks,[mine]);
+  assert.ok(!JSON.stringify(pack).includes(other));
+  await b(path,{...draft,rev:1,picks:[]},409);
+  const last=await b(path,{...draft,rev:2,picks:[]});
+  assert.deepEqual(last.together.rows.find(r=>r.kind==="chapter").picks,[]);
+});
+
+test("四季双猫装扮按个人保存，切换封面不改动对方的主题",async t=>{
+  const {a,b}=await platform(t);
+  const original=(await b("state")).user;
+  for(const decor of ["catSpring","catSummer","catAutumn","catWinter","seasons"]) {
+    const me=await a("appearance",{decor,theme:"ocean"},200,"PATCH");
+    assert.equal(me.user.appearance.decor,decor);
+    assert.equal((await a("state")).user.appearance.decor,decor);
+  }
+  const other=(await b("state")).user;
+  assert.equal(other.appearance.decor,original.appearance.decor);
+  assert.equal(other.theme,original.theme);
+  await a("appearance",{decor:"catInvalid"},400,"PATCH");
+});

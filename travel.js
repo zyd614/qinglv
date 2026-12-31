@@ -6,7 +6,7 @@ function resetTravel() {
   cancelAnimationFrame(routeFrame);
   atlasObserver?.disconnect();
   paintRoute=null;
-  Object.assign(atlas,{year:"",city:"",focus:"",mode:"notes",speed:1,elapsed:0,playing:false,view:null,roll:"",itinerary:""});
+  Object.assign(atlas,{year:"",start:"",end:"",city:"",focus:"",mode:"notes",speed:1,elapsed:0,playing:false,view:null,roll:"",itinerary:""});
 }
 resetTravel();
 const tripWishes=()=>state.wishes.filter(w=>w.category==="旅行"&&!w.completed);
@@ -25,7 +25,7 @@ function tripCollection() {
   const all=rowsOf("trip").sort((a,b)=>b.day.localeCompare(a.day)||b.created-a.created);
   const years=[...new Set(all.map(t=>t.day.slice(0,4)))];
   if (!years.includes(atlas.year)) atlas.year="";
-  const trips=all.filter(t=>t.day.startsWith(atlas.year));
+  const trips=all.filter(t=>t.day.startsWith(atlas.year)&&(!atlas.start||t.day>=atlas.start)&&(!atlas.end||t.day<=atlas.end));
   const cities=new Map();
   for (const t of trips) {
     const name=cityName(t.title);
@@ -41,7 +41,7 @@ function tripCollection() {
     atlas.elapsed=0;
     atlas.playing=false;
   }
-  return {years,trips,cities,visible:cities.get(atlas.city)||trips};
+  return {all,years,trips,cities,visible:cities.get(atlas.city)||trips};
 }
 function tripStamp(city,items,index) {
   return `<button type="button" class="city-stamp ink-${index%4}" data-do="city" data-value="${esc(city)}"
@@ -100,7 +100,7 @@ function travelGallery(visible,index) {
 }
 function saveTravelBook() {
   const items=tripRoll(tripCollection().visible);
-  const title=Array.from([atlas.year,atlas.city,"旅行相册"].filter(Boolean).join(" · ")).slice(0,60).join("");
+  const title=Array.from([atlas.start?atlas.start+" 至 "+atlas.end:atlas.year,atlas.city,"旅行相册"].filter(Boolean).join(" · ")).slice(0,60).join("");
   albumEditor("存成共同相册",inputBox("title","相册名","text",title)+
     `<p class="sub">选中的照片会存成独立相册。以后编辑足迹不会改变这本相册。</p>${selectionGrid(items)}`,
     "创建相册",async ({title})=>{
@@ -119,7 +119,8 @@ function saveTravelBook() {
   countSelected();
 }
 function tripFeature(t,number,total,index) {
-  if (!t) return `<div class="feature-print sketch-view"></div>
+  if (!t&&atlas.start) return `${townPicture("trips")}<h2>这段时间没有足迹</h2><p>试试其他日期，或清除筛选。</p>`;
+  if (!t) return `${townPicture("trips")}
       <h2>第一站，去哪儿了？</h2><p>写下到访日期和城市，把那一天的照片贴在地图旁边。</p>`;
   return `${tripPrint(t,index,"feature-print")}
     <div class="feature-ticket"><span>第 ${String(number).padStart(2,"0")} / ${String(total).padStart(2,"0")} 站</span>
@@ -143,8 +144,24 @@ function atlasTools(editor=false) {
     <button type="button" data-map="in" title="放大" aria-label="放大">${icon("plus")}</button></div>
     <canvas id="${editor?"tripPicker":"atlasMap"}" aria-label="${editor?"点选城市附近的大致位置":"旅行足迹地图，按日期连接标记"}" tabindex="0"></canvas>`;
 }
+function routeDiary(trips) {
+  if (!trips.length) return "";
+  const expenses=Object.groupBy(rowsOf("expense").filter(r=>r.tripId),r=>r.tripId);
+  const stamps=trips.slice().reverse();
+  const costs=stamps.reduce((n,t)=>n+totalAmount(expenses[t.id]||[]),0);
+  const photos=tripRoll(trips).length;
+  return `<section class="route-diary"><div class="paper-head"><h2>沿途各站</h2>
+    <small>${photos} 张照片${costs?" · 关联开销 "+yuan(costs):""}</small></div>
+    <div class="stop-strip" id="stopStrip">${stamps.map((t,i)=>{
+      const sum=totalAmount(expenses[t.id]||[]);
+      return `<button type="button" data-do="jumpStop" data-value="${t.id}" aria-pressed="${t.id===atlas.focus}">
+        <small>${String(i+1).padStart(2,"0")}　${t.day.replaceAll("-",".")}</small>
+        <b>${esc(t.title)}</b><span>${travelPhotos(t).length} 张照片${sum?" · "+yuan(sum):""}</span></button>`;
+    }).join("")}</div>
+    ${photos&&!atlas.city?doBtn("saveTravelBook","把这段旅程存为相册","book-plus","link"):""}</section>`;
+}
 function tripPage() {
-  const {years,trips,cities,visible}=tripCollection();
+  const {all,years,trips,cities,visible}=tripCollection();
   const unmarked=trips.filter(t=>!tripPoint(t)).length,wishes=tripWishes(),index=travelIndex();
   const active=trips.find(t=>t.id===atlas.focus);
   const tabs=[["notes","沿途手记"],["photos","旅行相册"],["stamps","城市印章"]];
@@ -156,8 +173,10 @@ function tripPage() {
       <p>${cities.size} 座城市　·　${trips.length} 次到访　·　直线约 <b id="airDistance">–</b> km</p></div>
       <div class="quick"><select id="atlasYear" aria-label="按年份查看"><option value="">全部年份</option>
         ${years.map(y=>`<option value="${y}" ${atlas.year===y?"selected":""}>${y} 年</option>`).join("")}</select>
+      ${all.length?doBtn("travelRange","按日期","calendar-days","link"):""}
       ${addBtn("trip","点亮城市")}</div>
     </header>
+    ${atlas.start?`<div class="route-period"><b>${atlas.start} 至 ${atlas.end}</b>${doBtn("allStops","清除日期","x","link")}</div>`:""}
     <div class="atlas-cover">
       <section class="atlas-map" aria-label="地图与足迹">
         <div class="atlas-caption">${icon("route")}<b id="routeCaption" aria-live="polite"></b></div>
@@ -169,30 +188,34 @@ function tripPage() {
       <aside id="tripFeature">${tripFeature(active,trips.length-trips.indexOf(active),trips.length,index)}</aside>
       ${routeControls(trips.length)}
     </div>
+    ${routeDiary(trips)}
     ${unmarked?`<p class="atlas-hint">${unmarked} 站没有地图标记，回放时会展示手记，路线在此处断开。</p>`:""}
     ${trips.length?`<div class="journey-nav"><div class="album-tabs" role="group" aria-label="旅行视图">
       ${tabs.map(([key,label])=>`<button data-do="tripMode" data-value="${key}" aria-pressed="${atlas.mode===key}">${label}</button>`).join("")}</div>
       <select id="atlasCity" aria-label="按城市筛选"><option value="">全部城市</option>
         ${[...cities.keys()].map(city=>`<option value="${esc(city)}" ${city===atlas.city?"selected":""}>${esc(city)}</option>`).join("")}</select></div>
       <div id="tripCollection">${collection}</div>`:
-      `<div class="journey-blank">${icon("map-pin")}<p>第一条足迹会在这里留下城市印章。记下两站后，就可以回放路线了。</p></div>`}
+      all.length?`<div class="journey-blank">这段时间没有足迹。${doBtn("allStops","查看全部","rotate-ccw","link")}</div>`:
+      `<div class="journey-start"><div><h2>从一张照片出发</h2><p>选一张旅行照片，把拍下它的那天写进足迹。</p></div>
+      ${photos().length?`<div class="trip-starters">${photos().slice(0,6).map(p=>`<button type="button" data-do="tripFromPhoto" data-value="${p.id}">
+        <img src="${esc(p.image)}" loading="lazy" alt="${esc(p.content.slice(0,35)||"旅行照片")}"><small>${stampDay(p.createdAt)}</small></button>`).join("")}</div>`:goPage("album","打开相册","outline","images")}</div>`}
     ${wishes.length?`<section class="travel-wishes"><div class="paper-head"><h2>想一起去</h2>${goPage("wishes","心愿单","link","arrow-up-right")}</div>
       <div>${wishes.map(w=>doBtn("tripWish",w.content,"flag","soft",w.id)).join("")}</div><p class="sub">点选一项旅行心愿，在记录到访时一起勾选。</p></section>`:""}
   </div>`;
 }
 extraPages.trips=tripPage;
 
-function editTrip(t=null,wish=null) {
+function editTrip(t=null,wish=null,photo=null) {
   const wishes=tripWishes();
   const manual=Array.isArray(t?.pin);
   let pin=manual?t.pin:null;
   const mode=manual?"manual":t?.pin||"auto";
-  const available=photos(),chosen=travelPhotos(t).slice();
+  const available=photos(),chosen=photo?[photo.id]:travelPhotos(t).slice();
   const books=rowsOf("photobook").filter(b=>b.photos.length);
   openEditor(t?"编辑旅行足迹":"点亮一座城市",`
     ${inputBox("title","城市或地点","text",t?.title||atlas.city,"required maxlength=60 list=tripCities autocomplete=off placeholder=例如，杭州")}
     <datalist id="tripCities">${[...travelCities.keys()].map(n=>`<option value="${esc(n)}"></option>`).join("")}</datalist>
-    <div class="trip-settings">${inputBox("day","到访日期","date",t?.day||todayKey(),`required min="1900-01-01" max="${todayKey()}"`)}
+    <div class="trip-settings">${inputBox("day","到访日期","date",t?.day||(photo?stampDay(photo.createdAt):todayKey()),`required min="1900-01-01" max="${todayKey()}"`)}
     ${selectBox("mode","地图标记",[["auto","按城市匹配"],["manual","在地图上选点"],["none","只记文字和照片"]],mode)}</div>
     <div class="atlas-map picker-map" id="pointEditor" hidden>${atlasTools(true)}</div>
     <p class="sub" id="pinSummary" role="status"></p>
@@ -285,6 +308,28 @@ function showTripOnMap(id) {
 }
 Object.assign(extraActions,{
   trip:()=>editTrip(),
+  tripFromPhoto:id=>{
+    const photo=travelIndex().get(id);
+    if (!photo) return toast("这张照片已经不可用。");
+    editTrip(null,null,photo);
+  },
+  jumpStop:id=>{
+    atlas.city="";
+    showTripOnMap(id);
+  },
+  allStops:()=>{resetTravel();renderBook();},
+  travelRange:()=>{
+    const {all}=tripCollection();
+    const bounds=`required min="1900-01-01" max="${todayKey()}"`;
+    openEditor("选择一段旅程",inputBox("start","从哪天出发","date",atlas.start||all.at(-1)?.day,bounds)+
+      inputBox("end","到哪天结束","date",atlas.end||all[0]?.day,bounds)+
+      '<p class="sub">只回放这段时间内的足迹，同时筛选相册、印章和关联开销。</p>',"展开路线",({start,end})=>{
+        if (start>end) throw new Error("结束日期不能早于出发日期。");
+        resetTravel();
+        Object.assign(atlas,{start,end});
+        renderBook();
+      });
+  },
   editTrip:id=>editTrip(tripById(id)),
   tripWish:id=>editTrip(null,tripWishes().find(w=>w.id===id)),
   city:name=>focusCity(atlas.city===name?"":name),
@@ -305,6 +350,7 @@ function mountTravel() {
   cancelAnimationFrame(routeFrame);
   paintRoute=null;
   if (tab!=="trips") return resetTravel();
+  if (atlas.start) $("atlasYear").insertAdjacentHTML("afterbegin",'<option value="range" selected disabled>选定日期</option>');
   $("atlasYear").onchange=event=>{
     resetTravel();
     atlas.year=event.target.value;
@@ -333,6 +379,12 @@ function mountRoutePlayer(steps) {
   function syncControls() {
     const step=steps[at];
     $("routeCaption").textContent=step?`${step.title}${tripPoint(step)?"":" · 未标记"}`:"我们的路线";
+    const strip=$("stopStrip");
+    if (strip) for (const button of strip.children) {
+      const selected=button.dataset.value===step?.id;
+      button.setAttribute("aria-pressed",String(selected));
+      if (selected) strip.scrollLeft=button.offsetLeft-(strip.clientWidth-button.offsetWidth)/2;
+    }
     if (!play) return;
     seek.value=String(at);
     seek.setAttribute("aria-valuetext",`第 ${at+1} 站，${step.title}`);
@@ -475,7 +527,7 @@ async function drawTravelMap(box,trips,onPick,initial,hasPin=false) {
     $("airDistance").textContent=total.toLocaleString("zh-CN");
     const msg=$("atlasMessage");
     msg.hidden=!!stops.length;
-    msg.textContent=trips.length?"编辑足迹即可补上标记":"点亮第一座城市，开始绘制路线";
+    msg.textContent=trips.length?"编辑足迹即可补上标记":atlas.start?"暂无到访记录":"点亮第一座城市，开始绘制路线";
   }
   function draw() {
     const w=canvas.clientWidth,h=canvas.clientHeight;
@@ -486,7 +538,8 @@ async function drawTravelMap(box,trips,onPick,initial,hasPin=false) {
     ctx.scale(scale,scale);
     if (!view) {
       const margin=onPick?24:Math.min(74,w*.2);
-      const unit=Math.min((w-2*margin)/Math.max(extent.dx,10),(h-2*margin)/Math.max(extent.dy,7));
+      const regional=!onPick&&stops.length>1&&(extent.dx>.05||extent.dy>.05);
+      const unit=Math.min((w-2*margin)/Math.max(extent.dx,regional?1.6:10),(h-2*margin)/Math.max(extent.dy,regional?1.1:7));
       view={lon:extent.lon,lat:extent.lat,unit:Math.max(.5,unit),width:w};
     }
     view.unit=Math.min(130,Math.max(w/360,view.unit));

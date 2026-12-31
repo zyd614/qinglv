@@ -1,4 +1,8 @@
 "use strict";
+const ledgerSearch={query:"",payer:"all"};
+function clearLedgerSearch() {
+  Object.assign(ledgerSearch,{query:"",payer:"all"});
+}
 const expenseKinds=["饮食","交通","居家","娱乐","旅行","其他"];
 const billIcons=["utensils","tram-front","house","ticket","luggage","shopping-bag"];
 const totalAmount=list=>list.reduce((n,r)=>n+r.amount,0);
@@ -68,7 +72,10 @@ function billLimit(label,value,limit) {
 }
 function billOverview(entries,month) {
   const b=ledgerBudget(month),total=totalAmount(entries),trip=totalAmount(entries.filter(isTripExpense));
-  return `<section class="bill-slip">${billHero(Number(month.slice(-2))+" 月共同支出",total)}
+  const last=shiftLedgerMonth(month,-1),previous=last?ledgerMonths(last):[];
+  const change=total-totalAmount(previous);
+  const comparison=previous.length&&entries.length?"比上月"+(change?(change>0?"多 ":"少 ")+yuan(Math.abs(change)):"持平"):"";
+  return `<section class="bill-slip">${billHero(Number(month.slice(-2))+" 月共同支出",total,comparison)}
     <div class="bill-limits">${billLimit("月度预算",total,b?.amount)}${billLimit("其中旅行",trip,b?.trip)}</div>
     <footer>${doBtn("billDetails",`查看 ${entries.length} 笔明细`,"list","link")}
     ${doBtn("budget",b?"调整预算":"设置预算","sliders-horizontal","link")}</footer></section>`;
@@ -143,25 +150,67 @@ function billRow(r,trips) {
       ${r.otherShare?doBtn("markBill",r.settled?"撤销结清":"标记已结清",r.settled?"undo-2":"check","link",r.id):""}
       ${billControls(r,"expense")}</div></div></details>`;
 }
+function billMatches(entries,route,trips,search=ledgerSearch) {
+  const words=search.query.trim().toLowerCase().normalize("NFKC").split(/\s+/).filter(Boolean);
+  return entries.filter(r=>{
+    if (route.pending&&(!r.otherShare||r.settled)) return false;
+    if (route.category&&route.category!==r.category) return false;
+    if (search.payer!=="all"&&paidByMe(r)!==(search.payer==="me")) return false;
+    const haystack=[r.title,r.note,r.category,r.day,trips.get(r.tripId)?.title].join(" ").toLowerCase().normalize("NFKC");
+    return words.every(word=>haystack.includes(word));
+  }).sort((a,b)=>b.day.localeCompare(a.day));
+}
+function ledgerCsv(list,trips) {
+  // Always quote cells. Keep spreadsheet software from interpreting titles or notes as formulas.
+  const field=value=>{
+    const s=String(value??"");
+    const safe=/^[\s\u0000-\u001f]*[=+@\-＝＋＠－]/u.test(s)?"'"+s:s;
+    return '"'+safe.replaceAll('"','""')+'"';
+  };
+  const data=[["日期","用途","分类","金额（元）","付款人","付款人承担（元）","另一方承担（元）","结算状态","旅行足迹","备注"]];
+  for (const r of list) {
+    const share=r.otherShare||0;
+    data.push([r.day,r.title,r.category,(r.amount/100).toFixed(2),(paidByMe(r)?state.user:partner()).name,
+      ((r.amount-share)/100).toFixed(2),(share/100).toFixed(2),share?(r.settled?"已结清":"待结算"):"独自承担",
+      trips.get(r.tripId)?.title||"",r.note]);
+  }
+  return "\uFEFF"+data.map(row=>row.map(field).join(",")).join("\r\n");
+}
+function billResults(filtered,trips) {
+  const groups=Object.groupBy(filtered,r=>r.day);
+  const travel=ledgerRoute().view==="travel";
+  if (!filtered.length) return blank("没有符合这些条件的支出。可以更换关键词或清空筛选。","search");
+  return `<div class="bill-matches"><span role="status">${filtered.length} 笔　合计 <b>${yuan(totalAmount(filtered))}</b></span>
+    ${doBtn("billExport","导出 CSV","download","link")}</div>
+    ${Object.entries(groups).map(([day,items])=>`<div class="bill-day"><time datetime="${day}">${day===todayKey()?"今天 · ":""}${travel?day:day.slice(5).replace("-"," / ")}</time>
+      <span>合计 ${yuan(totalAmount(items))}</span></div>${items.map(r=>billRow(r,trips)).join("")}`).join("")}`;
+}
 function billList(entries,route,trips) {
   const {category,view,pending}=route;
-  const filtered=entries.filter(r=>pending?r.otherShare&&!r.settled:!category||r.category===category).sort((a,b)=>b.day.localeCompare(a.day));
-  const groups=Object.groupBy(filtered,r=>r.day);
+  const filtered=billMatches(entries,route,trips);
   const title=view==="travel"?"旅行明细":view==="split"?"分摊明细":"每日开销";
-  return `<section id="billList"><header><h2>${title}</h2>${pending?doBtn("billDetails","待结算 · "+filtered.length+" 笔","x","link"):
-    category?doBtn("billFilter",category+" · "+yuan(totalAmount(filtered)),"x","link"):
-    (view==="split"?`<small>含独自承担 · ${filtered.length} 笔</small>`:doBtn("expense","记一笔","plus","link"))}</header>
-    ${Object.entries(groups).map(([day,items])=>`<div class="bill-day"><time datetime="${day}">${day===todayKey()?"今天 · ":""}${view==="travel"?day:day.slice(5).replace("-"," / ")}</time>
-      <span>合计 ${yuan(totalAmount(items))}</span></div>${items.map(r=>billRow(r,trips)).join("")}`).join("")||
-      blank(pending?"本月的分摊都结清了。":category?"暂无这类开销，点分类名可查看全部。":view==="travel"?"在记账时关联一处足迹，或选择旅行分类。":"这个月还没记账。一起吃的第一顿饭花了多少？","notebook-pen")}
+  return `<section id="billList"><header><h2>${title}</h2>${pending?doBtn("billDetails","待结算","x","link"):
+    category?doBtn("billFilter",category,"x","link"):
+    doBtn("expense","记一笔","plus","link")}</header>
+    ${entries.length?`<div class="bill-find">
+      <label>${icon("search")}<input type="search" autocomplete="off" id="billSearch" placeholder="用途、备注、地点或日期" aria-label="搜索明细" maxlength="80" value="${esc(ledgerSearch.query)}"></label>
+      <select id="billWho" aria-label="按付款人筛选">${[["all","全部付款人"],["me","我付款"],["other","对方付款"]].map(([value,title])=>
+        `<option value="${value}" ${ledgerSearch.payer===value?"selected":""}>${title}</option>`).join("")}</select>
+      ${doBtn("billReset","清空","","link")}</div>
+      <div id="billResults">${billResults(filtered,trips)}</div>`:
+      blank(view==="travel"?"选择关联足迹后，这里的开销会按旅程汇总。":"这个月还没有记录，记下第一笔开销吧。","notebook-pen")}
     </section>`;
 }
-function ledgerPage() {
+function ledgerData() {
   const route=ledgerRoute(),{month,view,category,trip}=route;
   const trips=ledgerTrips(),lookup=new Map(trips.map(t=>[t.id,t]));
   const travel=view==="travel";
   const entries=travel?rowsOf("expense").filter(r=>isTripExpense(r)&&(!trip||(trip==="loose"?!lookup.has(r.tripId):r.tripId===trip))):
     ledgerMonths(month);
+  return {entries,route,lookup,trips,travel};
+}
+function ledgerPage() {
+  const {entries,route,lookup,trips,travel}=ledgerData(),{month,view,category}=route;
   return `<section class="ledger">${ledgerHeading()}${ledgerToolbar(route,trips)}
     <div id="ledgerSpread">${view==="month"?billOverview(entries,month):billBalance(entries,travel)}
     <aside>${billCategories(entries,category)}${travel?"":ledgerTrend(month)}
@@ -203,6 +252,17 @@ function goalsPage() {
 }
 function mountLedger() {
   const picker=$("billPicker"),trip=$("billTrip");
+  const search=$("billSearch"),who=$("billWho");
+  if (search) {
+    const {entries,route,lookup}=ledgerData();
+    const refreshList=()=>{
+      ledgerSearch.query=search.value;
+      ledgerSearch.payer=who.value;
+      $("billResults").innerHTML=billResults(billMatches(entries,route,lookup),lookup);
+      icons();
+    };
+    search.oninput=who.onchange=refreshList;
+  }
   if (picker) picker.onchange=()=>{if (validLedgerMonth(picker.value)) showLedger({month:picker.value});};
   if (trip) trip.onchange=()=>showLedger({trip:trip.value});
   if (!motionEnabled()) return;
@@ -239,6 +299,7 @@ function editExpense(id) {
     ${inputBox("note","备注（可选）","text",old?.note||"","maxlength=180")}
     ${old?.settled?'<p class="sub">更改付款人、总金额或承担金额后，需重新确认结清。</p>':""}</div>`,async data=>{
     await saveTogether("expense",{...data,...(old?{id,rev:old.rev||0}:{})});
+    clearLedgerSearch();
     const keepTravel=travel&&isTripExpense(data);
     const dest={month:data.day.slice(0,7),view:keepTravel?"travel":travel?"month":view,
       trip:keepTravel&&route.trip?data.tripId||"loose":"",category:data.category===category?category:""};
@@ -262,6 +323,18 @@ function editExpense(id) {
 Object.assign(extraPages,{ledger:ledgerPage,goals:goalsPage});
 Object.assign(extraActions,{
   expense:editExpense,
+  billReset:()=>{clearLedgerSearch();showLedger({},true);},
+  billExport:()=>{
+    const {entries,route,lookup}=ledgerData();
+    const list=billMatches(entries,route,lookup);
+    if (!list.length) return toast("当前没有可导出的明细。");
+    const url=URL.createObjectURL(new Blob([ledgerCsv(list,lookup)],{type:"text/csv;charset=utf-8"}));
+    const a=document.createElement("a");
+    a.href=url;
+    a.download=`相遇-${route.view==="travel"?"旅行账单":route.month}-${list.length}笔.csv`;
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+  },
   billView:view=>showLedger({view,trip:""}),
   billDetails:()=>showLedger({},true),
   billPending:()=>showLedger({pending:true},true),

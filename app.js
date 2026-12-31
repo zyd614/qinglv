@@ -249,6 +249,7 @@ function render(next) {
     resetCompanion();
     resetCottage();
     resetCollection();
+    clearLedgerSearch();
     resetWishFilters();
     resetDailyFilters();
     coverSelection=coverKey="";

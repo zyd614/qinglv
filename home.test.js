@@ -367,3 +367,19 @@ test("月报沿用月精选，年报沿用封面，下架照片后回退到可�
   assert.equal(empty.days.size,0);
   assert.deepEqual(Array.from(empty.periods),["2025"]);
 });
+
+test("账本搜索可组合付款人和地点，导出保留分摊精度并保护公式单元格",()=>{
+  const ctx=journalContext([]);
+  vm.runInContext(readFileSync(join(__dirname,"ledger.js"),"utf8"),ctx);
+  const entries=[
+    {day:"2027-01-02",title:"=1+1",note:"他写的，咖啡",category:"饮食",author:"a",payer:"partner",amount:4101,otherShare:2050,tripId:"s"},
+    {day:"2027-01-03",title:"咖啡",category:"饮食",author:"a",amount:3200,tripId:"s"}
+  ];
+  const trips=new Map([["s",{title:"上海"}]]);
+  const match=ctx.billMatches(entries,{category:"饮食"},trips,{query:"上海  咖啡",payer:"other"});
+  assert.equal(match.length,1);
+  const csv=ctx.ledgerCsv(match,trips);
+  assert.ok(csv.includes('"\'=1+1"'));
+  assert.ok(csv.includes('"41.01","阿川","20.51","20.50","待结算","上海"'));
+  assert.equal(ctx.billMatches(entries,{pending:true},trips,{query:"",payer:"me"}).length,0);
+});
