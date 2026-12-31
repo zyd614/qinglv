@@ -432,6 +432,19 @@ function onAdminClick(button,event) {
   if (op==="exit") return $("logoutButton").click();
   if (op==="return") return busy(button,async()=>{render(await api("state"));window.scrollTo(0,0);});
   if (op==="reload") return busy(button,async()=>{render(await api("admin/state"));toast("数据已更新。");});
+  if (op==="verifyArchive") return busy(button,async()=>{
+    const output=$("archiveResult");
+    output.textContent="正在从备份桶读取快照…";
+    try {
+      const result=await api("admin/verify-archive","POST");
+      if (output.isConnected) {
+        output.textContent=`${officeDate(result.at)} 快照通过校验 · ${bytes(result.bytes)}。校验时间 ${officeDate(result.checked)}。`;
+        output.dataset.ok="true";
+      }
+    } catch (error) {
+      if (output.isConnected) {output.textContent=error.message;output.dataset.ok="false";}
+    }
+  });
   if (op==="checkBuckets") return busy(button,async()=>{
     const storage=state.storage;
     const report=await api("admin/r2-usage");

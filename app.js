@@ -226,6 +226,7 @@ function render(next) {
   syncDailyDraft(next);
   if (!next.space||state?.space?.id!==next.space.id||state?.user.id!==next.user.id) {
     photoRatios.clear();
+    resetInteractions();
     $("page").replaceChildren();
     clearPostOffice();
     resetQuiz();

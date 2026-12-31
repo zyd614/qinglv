@@ -16,7 +16,7 @@ const nameOf=id=>esc(state.profiles[id]?.name);
 const isMe=row=>row.author===state.user.id;
 const byline=row=>`${nameOf(row.author)} · ${time(row.created)}`;
 const saveTogether=(kind,body)=>change("together/"+kind,"POST",body);
-const hasLiveDraft=()=>!!document.querySelector("#drawing, #roomDraft, #guessInput, #printView.printing, #littleSearch:focus");
+const hasLiveDraft=()=>!!document.querySelector("#drawing, #roomDraft, #guessInput, #printView.printing, #littleSearch:focus, #songQuery:focus, #trackQuery:focus");
 function currentPage() {
   const path=location.pathname.replace(/\/index\.html$/,"/").replace(/\/?$/,"/");
   return Object.keys(pageInfo).find(key=>pagePath(key)===path)||"home";
@@ -26,6 +26,7 @@ function routeTo(target,historyMove=false) {
   if (target!==tab) routeRecall(target,historyMove);
   if (target!==tab&&(target==="letters"||tab==="letters")) resetPostView();
   if (target!==tab&&tab==="quiz") resetQuiz();
+  if (target!==tab&&tab==="kiss") Object.assign(kissView,{filter:"all",limit:8,target:""});
   if (target!==tab&&tab==="calendar") resetCalendar();
   if (target!==tab&&tab==="moods") resetMoodPage();
   if (target!==tab&&tab==="companion") resetCompanion();
@@ -213,7 +214,7 @@ function renderSection(updates,agenda) {
   if (group==="gameScripts"||group==="reportScripts"||group==="scrapbookScripts"||tab==="songs") return crumb+extraPages[tab]();
   if (tab==="album") return (albumRoute().book?"":crumb)+albumPage();
   if (tab==="trips") return crumb+tripPage();
-  if (["calendar","events","milestone","distance","profile","pairing","coupons","redemptions","install","ledger","goals","companion","room","yearbook","awards","moods","hundred","photo"].includes(tab)) return crumb+extraPages[tab]();
+  if (["quiz","kiss","calendar","events","milestone","distance","profile","pairing","coupons","redemptions","install","ledger","goals","companion","room","yearbook","awards","moods","hundred","photo"].includes(tab)) return crumb+extraPages[tab]();
   if (tab==="dailies") return crumb+dailyPage();
   if (tab==="wishes") return crumb+wishPage();
   if (tab==="future") return crumb+futurePage();
@@ -249,6 +250,7 @@ function afterSection(count) {
   if (tab==="distance") showDistance();
   if ($("gameScripts").dataset.ready&&arcadeKinds.includes(tab)) mountGame();
   if (tab==="room" || tab==="play") $("page").dataset.period=roomTime().period;
+  updateInteractions();
   $("community").toggleAttribute("data-duo",count>0);
   $("community").title=count?`${count} 条双人提醒`:"消息与空间管理";
 }
@@ -339,9 +341,10 @@ function inboxPage(updates) {
         ${lines||blank(empty,key==="done"?"mail-open":"check-check")}
       </section>
       <aside class="stack">
+        ${interactionList()}
         ${panel("站点消息",inboxRows("site",notices,([title,body])=>lineItem(esc(title),esc(body)))+
           `<div class="quick">${serviceButton("feedback","意见反馈","message-square")}${action("mail","邮箱提醒","mail","link")}</div>`)}
-        ${partnerNews([...updates,...groups[2][2].slice(0,3)])}
+        ${interactionFeed().length?"":partnerNews([...updates,...groups[2][2].slice(0,3)])}
       </aside>
     </div></section>`;
 }

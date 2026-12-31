@@ -26,16 +26,16 @@ class Bucket extends Map {
     for (const key of keys) super.delete(key);
   }
 }
-async function platform(t) {
+async function platform(t,config={}) {
   const store=openStore(":memory:");
   t.after(store.close);
   const media=store.media=new Bucket(),vault=store.vault=new Bucket();
   store.maintenance=maintenance(store);
-  const api=createApi(store,{ADMIN_PASSWORD:password});
+  const api=createApi(store,{ADMIN_PASSWORD:password,...config});
   function session() {
     let cookie="";
-    return async(route,body,status=200,method=body?"POST":"GET")=>{
-      const res=await api({method,headers:{cookie,"content-type":"application/json"},
+    return async(route,body,status=200,method=body?"POST":"GET",range)=>{
+      const res=await api({method,headers:{cookie,"content-type":"application/json",range},
         body:body?[Buffer.from(JSON.stringify(body))]:[]},"/api/"+route,"local");
       assert.equal(res.status,status,route+" "+res.status);
       if (res.headers.get("set-cookie")) cookie=res.headers.get("set-cookie").split(";")[0];
@@ -2234,4 +2234,94 @@ test("个人导出只收录自己的合拍与回忆册修改，替换月精选�
   store.run("UPDATE together_log SET body=json_remove(body,'$.writers') WHERE kind='chapter'");
   assert.ok(!JSON.stringify(await a("privacy/export",{password})).includes(note));
   assert.equal((await a("state")).together.rows.find(r=>r.kind==="chapter").note,note);
+});
+
+test("互动已读按成员合并，同空间的另一人看不到回执",async t=>{
+  const {a,b}=await platform(t),path="together/noticed";
+  const receipts=data=>data.together.rows.filter(r=>r.kind==="noticed");
+  const [first,second]=[randomUUID()+":123",randomUUID()+":456"];
+  await a(path,{ids:[first]});
+  assert.deepEqual(receipts(await a(path,{ids:[second,first]}))[0].ids,[second,first]);
+  assert.deepEqual(receipts(await b("state")),[]);
+  await b(path,{ids:[first]});
+  assert.equal(receipts(await a("state")).length,1);
+  await a(path,{ids:["not-an-event"]},400);
+  await b(path,{ids:Array(61).fill(first)},400);
+});
+test("小屋的当日便签分开署名，编辑与移除都拒绝旧版本",async t=>{
+  const {a,b,alice}=await platform(t),path="together/homenote";
+  const day=(await a("state")).prompt.day;
+  const notes=data=>data.together.rows.filter(r=>r.kind==="homenote");
+  await a(path,{day,note:"窗子开着",rev:0});
+  const [first]=notes(await b("state"));
+  assert.equal(first.author,alice);
+  assert.equal(first.note,"窗子开着");
+  await b(path,{day,note:"不会被改",rev:first.rev,id:first.id},409);
+  await b(path,{day,note:"我去关",rev:0});
+  await a(path,{day,note:"厨房的窗子",rev:first.rev});
+  await a(path,{day,note:"",rev:first.rev},409);
+  await a(path,{day:"2001-01-01",note:"过去",rev:0},409);
+  await a(path,{day,note:"",rev:first.rev+1});
+  assert.deepEqual(notes(await b("state")).map(r=>r.note),["我去关"]);
+});
+test("站长只读验证云快照，能发现丢失和损坏，不泄露内容或改写存档",async t=>{
+  const {store,a,admin,vault}=await platform(t),path="admin/verify-archive";
+  await a(path,{},403);
+  await admin(path,{},404);
+  await store.maintenance("archive");
+  const {id,at}=store.one("SELECT id,at FROM snapshots WHERE kind='R2'");
+  const result=await admin(path,{id:"ignored"});
+  assert.deepEqual(Object.keys(result).sort(),["at","bytes","checked"]);
+  assert.equal(result.at,at);
+  assert.equal(result.bytes,(await (await vault.get(id)).arrayBuffer()).length);
+  vault.set(id,Buffer.from("broken"));
+  await admin(path,{},409);
+  assert.equal(vault.size,1);
+  await vault.delete([id]);
+  await admin(path,{},404);
+  assert.equal(store.one("SELECT id FROM snapshots WHERE kind='R2'").id,id);
+});
+
+test("仅已配对的成员可以按授权目录读取音频，支持进度、收藏与到期下架",async t=>{
+  const entry={id:"sample",title:"测试条目",artist:"测试",duration:126,expires:new Date(Date.now()+DAY).toISOString()};
+  const track="library/lib-sample",song="lib-sample",mock=Buffer.from([1,2,3,4,5]);
+  let reads=0;
+  const {store,a,b,c,session}=await platform(t,{
+    MUSIC_CATALOG:JSON.stringify([entry,{...entry,id:"../other"},{...entry,id:"old",expires:"2001-01-01T00:00:00Z"}]),
+    LICENSED_MUSIC:{
+      async head(path) {
+        assert.equal(path,"catalog/sample.mp3");
+        reads++;
+        return {size:mock.length,httpMetadata:{contentType:"audio/mpeg"},etag:"demo"};
+      },
+      async get(path,{range,onlyIf}) {
+        assert.equal(path,"catalog/sample.mp3");
+        assert.equal(onlyIf.etagMatches,"demo");
+        return {body:range?mock.subarray(range.offset,range.offset+range.length):mock};
+      }
+    }
+  });
+  const library=(await a("state")).together.library;
+  assert.equal(library.length,1);
+  assert.equal(library[0].track,"/api/"+track);
+  await session()(track,null,401);
+  await c(track,null,403);
+  await b("library/lib-old",null,404);
+  assert.equal(reads,0);
+  assert.deepEqual(await a(track),mock);
+  assert.deepEqual(await b(track,null,206,"GET","bytes=1-3"),mock.subarray(1,4));
+  assert.deepEqual(await b(track,null,206,"GET","bytes=-2"),mock.subarray(3));
+  await a(track,null,416,"GET","bytes=12-");
+  await a("together/songlike",{id:song,liked:true});
+  await b("together/songnote",{id:song,content:"留言"});
+  const room=(await a("together/listen",{song,playing:true,position:9,rev:0})).together.radio;
+  assert.equal(room.song,song);
+  assert.deepEqual((await b("state")).together.radio,room);
+  assert.equal((await a("state")).together.rows.find(r=>r.song===song&&r.kind==="songnote").content,"留言");
+  store.library.get(song).expires=Date.now()-1;
+  await a(track,null,404);
+  await b("together/listen",{song,playing:true,position:0,rev:room.rev},404);
+  const end=(await a("state")).together;
+  assert.equal(end.library,undefined);
+  assert.equal(end.rows.some(r=>r.song===song),false);
 });

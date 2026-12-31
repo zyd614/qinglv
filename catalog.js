@@ -3,7 +3,7 @@
 // This catalog is also used by the static page builder and the server's input validators.
 const togetherCatalog = {
   homeShortcuts:["photo","quiz","calendar","room"],
-  quietOptions:{gifts:"礼盒",kiss:"想你一下",quiz:"默契挑战",songs:"一起听歌",memories:"往年今日",
+  quietOptions:{room:"小屋动态",photo:"每日合拍",dailies:"日常更新",wishes:"心愿更新",gifts:"礼盒",kiss:"想你一下",quiz:"默契挑战",songs:"一起听歌",memories:"往年今日",
     memory:"翻牌配对",sketch:"你画我猜",gomoku:"五子棋"},
   hundredGroups:[
     ["从日常开始","一起逛早市|给彼此做早餐|交换一天的歌单|穿情侣装散步|逛一次夜市|学一道新菜|整理旧照片|一起换床单|买一束鲜花|关掉手机聊一晚"],
@@ -30,7 +30,7 @@ const togetherCatalog = {
     yearbook:["年度回忆册","book-heart","record","挑封面、写下两个人的年度寄语"],
     letters:["时光邮局","mailbox","record","写给此刻的你，也写给未来的我们"],
     trips:["旅行足迹","map-pinned","record","回放路线、翻看旅行相册和制作明信片"],
-    songs:["音乐空间","disc-3","record","两个人的歌单，隔着距离一起听"],
+    songs:["一起听歌","disc-3","record","发现华语歌曲，收进两个人的歌单"],
     memories:["那年今日","history","record","再读往年这一天的手记"],
     review:["恋爱月报","chart-no-axes-column","record","每月留下的小习惯"],
     year:["年度报告","calendar-heart","record","把一整年装进口袋"],

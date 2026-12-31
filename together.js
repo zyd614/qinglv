@@ -4,7 +4,7 @@ const {togetherCatalog:catalog} = require("./catalog");
 const calendarRules=require("./schedule");
 const {bumpWish}=require("./wish-details");
 const companion=require("./companion-rules");
-const {currentRoom,controlRoom}=require("./listening");
+const {currentRoom,controlRoom,licensedSong}=require("./listening");
 const {acceptMedia,checkSpace,unpack}=require("./media");
 
 const chinaDay = (now=Date.now()) => new Date(now+28800000).toISOString().slice(0,10);
@@ -119,13 +119,14 @@ function togetherState(store,data) {
   const growth=store.all(`SELECT task,count(*) AS n FROM heart_log WHERE space_id=? AND task IN ('water','feed','brush','playcat') GROUP BY task`,space);
   const turns=store.all(`SELECT kind FROM game_tables WHERE space_id=? AND json_extract(data,'$.winner')=''
     AND json_extract(data,'$.turn')=?`,space,data.user.id).map(row=>row.kind);
-  const songs=new Set([catalog.themeSong.id,...rows.filter(r=>r.kind==="song").map(r=>r.id)]);
+  const library=[...(store.library?.values()||[])].filter(s=>s.expires>now);
+  const songs=new Set([catalog.themeSong.id,...library.map(s=>s.id),...rows.filter(r=>r.kind==="song").map(r=>r.id)]);
   return {rows:rows.filter(r=>r.kind!=="letterstar"&&(r.kind!=="availability"||r.expires>now)&&
-      (r.kind!=="quietprefs"||r.author===data.user.id)&&
+      (!["quietprefs","noticed"].includes(r.kind)||r.author===data.user.id)&&
       (r.kind!=="pairlink"||(completed.has(r.target)&&r.photos.every(id=>photoDays.get(id)===r.day)))&&
       (r.kind!=="photocomment"||albumPhotos.has(r.photo))&&
       (!["songnote","songlike"].includes(r.kind)||songs.has(r.song))),
-    radio:currentRoom(store,space),photos,tasks,turns,...roomBalance(store,space),growth:Object.fromEntries(growth.map(r=>[r.task,r.n])),
+    ...(library.length?{library}:{}),radio:currentRoom(store,space),photos,tasks,turns,...roomBalance(store,space),growth:Object.fromEntries(growth.map(r=>[r.task,r.n])),
     quiz:rotation(day,catalog.quiz),subject:catalog.challenges[rotation(day,catalog.challenges)]};
 }
 
@@ -229,6 +230,27 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
         positions[key]={x:integer(pos.x,margin,800-margin),y:integer(pos.y,310,key==="rug"?395:433),flip:pos.flip};
       }
       revise("shared",{positions});
+      break;
+    }
+    case "homenote": {
+      current();
+      const note=text(b.note,120,true);
+      const previous=one("SELECT id,body FROM together_log WHERE space_id=? AND kind='homenote' AND author=? AND tag=?",space,me,me+day);
+      if (!note) {
+        requireValue(previous&&JSON.parse(previous.body).rev===b.rev,"便签已经更改，请刷新后重试。",409);
+        run("DELETE FROM together_log WHERE id=? AND space_id=?",previous.id,space);
+      } else revise(me+day,{day,note});
+      break;
+    }
+    case "noticed": {
+      // Merge per-event receipts so another device cannot roll back an acknowledgement.
+      requireValue(Array.isArray(b.ids)&&b.ids.length>0&&b.ids.length<=60&&
+        b.ids.every(id=>typeof id==="string"&&/^[a-f0-9-]{36}:[0-9]{1,16}$/.test(id)));
+      const record=one("SELECT id,body FROM together_log WHERE space_id=? AND kind='noticed' AND author=?",space,me);
+      const old=record?JSON.parse(record.body).ids:[];
+      const ids=[...new Set([...b.ids,...old])].slice(0,240);
+      if (record) update(record,{ids});
+      else put(kind,{ids},me);
       break;
     }
     case "housework": {
@@ -834,7 +856,7 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
       break;
     case "songlike": case "songnote": {
       const song=id();
-      if (song!==catalog.themeSong.id) get(song,"song");
+      if (song!==catalog.themeSong.id&&!licensedSong(store,song)) get(song,"song");
       const tag=song+":"+me;
       const row=one("SELECT id,body FROM together_log WHERE space_id=? AND kind=? AND tag=?",space,kind,tag);
       if (kind==="songlike") requireValue(typeof b.liked==="boolean");

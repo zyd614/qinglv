@@ -206,3 +206,10 @@ body[data-theme=ocean] :is(.occasion-print,.meeting-print):before {background-im
   .meeting-print p {font-size:12px;gap:4px;}
   .meeting-print .link {font-size:12px;}
 }
+
+@media screen and (max-width:760px) {
+  #signed .planner :is(.month-bar,.planner-foot,.agenda-links) :is(a,button,select) {min-width:40px;min-height:42px;}
+  #signed .planner .cal-legend {gap:4px 10px;flex-wrap:wrap;}
+  #signed .planner .cal-legend button {min-height:40px;}
+  #signed .planner .planner-foot {row-gap:2px;flex-wrap:wrap;}
+}

@@ -223,23 +223,55 @@ Object.assign(extraActions,{
     })
 });
 
+const postLines=["路过一家小店，下次想和你一起去。","今天有件小事，想留到晚上讲给你。","到家跟我说一声呀。"];
+const kissView={filter:"all",limit:8,target:""};
 function kissPage() {
-  return `<div class="duo-grid">${panel(`给 ${nameOf(partner().id)}`,`<button class="pulse-heart" data-do="kiss">${icon("heart")}想你一下</button>
-    <p class="sub">轻点爱心，对方打开空间就会收到。也可以给今天的心情多写一句。</p>${doBtn("customKiss","捎一句话","message-circle-heart","outline")}`)}
-    ${panel("想念往来",rowsOf("kiss").map(r=>lineItem(esc(r.message),byline(r)+(r.reply?`<br>回应 · ${esc(r.reply)}`:""),
-      r.reply?"":isMe(r)?"<small>已送达</small>":doBtn("hug","回应","heart","soft",r.id),avatar(state.profiles[r.author]))).join("")||blank("点一下爱心，送出第一份想念。","heart"))}</div>`;
+  const all=rowsOf("kiss"),waiting=incoming(),mine=all.filter(isMe);
+  const {filter,limit,target}=kissView;
+  const list=filter==="waiting"?waiting:filter==="mine"?mine:all;
+  let day="";
+  const history=list.slice(0,limit).map(r=>{
+    const key=stampDay(r.created);
+    const marker=key===day?"":`<p class="kiss-date">${key===todayKey()?"今天":key===addDays(todayKey(),-1)?"昨天":key}</p>`;
+    day=key;
+    return `${marker}<article class="kiss-line" data-selected="${r.id===target}" id="kiss-${esc(r.id)}" tabindex="-1">
+      ${avatar(state.profiles[r.author])}<div><small>${byline(r)}</small><p>${esc(r.message)}</p>
+      ${r.reply?`<blockquote><small>${isMe(r)?nameOf(partner().id):"我"} · ${time(r.updated)}</small><p>${esc(r.reply)}</p></blockquote>`:""}</div>
+      ${r.reply?"":isMe(r)?'<small>已发送</small>':doBtn("hug","回应","heart","soft",r.id)}</article>`;
+  }).join("");
+  return `<div class="miss-page">
+    <section><h1>想你一下</h1>
+    <div class="miss-print"><small>给 ${nameOf(partner().id)}</small><h2>在这一刻，想起你。</h2>
+      <button type="button" class="pulse-heart" data-do="kiss">${icon("heart")}想你了</button>
+      ${doBtn("customKiss","捎句话","pen-line","link")}</div>
+    <div class="miss-drafts"><small>挑一句，改成自己的话</small>
+      ${postLines.map((line,i)=>doBtn("customKiss",line,"pen-line","link",String(i))).join("")}</div></section>
+    <section class="miss-history"><h2>想念往来</h2>
+      <div class="miss-filter">${[["all","全部",all],["waiting","待回应",waiting],["mine","我发的",mine]].map(([k,v,arr])=>
+        `<button data-do="filterKisses" data-value="${k}" aria-pressed="${filter===k}">${v} · ${arr.length}</button>`).join("")}</div>
+      ${history||blank(filter==="waiting"?"每一份想念都回应了。":filter==="mine"?"送出想念后，可以在这里看对方的回复。":"送出第一份想念，往后可以在这里翻看。","heart")}
+      ${list.length>limit?doBtn("moreKisses","更早的想念","chevron-down","link"):""}</section></div>`;
 }
 Object.assign(extraPages,{kiss:kissPage,hundred:hundredPage});
 Object.assign(extraActions,{
   kiss:async()=>{
     await saveTogether("kiss",{});
-    const heart=document.querySelector("#heartActions [data-do=kiss] svg");
-    if (tab==="home"&&heart&&motionEnabled()) heart.animate(
+    const heart=document.querySelector("#heartActions [data-do=kiss] svg,.miss-print .pulse-heart svg");
+    if (heart&&motionEnabled()) heart.animate(
       [{transform:"scale(1)"},{transform:"scale(1.45)",fill:"currentColor"},{transform:"scale(1)"}],
       {duration:280,easing:paperEase});
     toast("想念送到了。");
   },
-  customKiss:()=>newRecord("kiss","给你捎句话",noteBox("想说的话","message",180,"required")),
+  filterKisses:filter=>{Object.assign(kissView,{filter,limit:8,target:""});renderBook();},
+  moreKisses:()=>{kissView.limit+=8;renderBook();},
+  customKiss:value=>{
+    openEditor("给你捎句话",noteBox("想说的话","message",180,"required"),"送出想念",async({message})=>{
+      if (!message.trim()) throw new Error("写一句想说的话吧。");
+      await saveTogether("kiss",{message});
+      toast("想念送到了。");
+    });
+    if (value) $("fields").querySelector("textarea").value=postLines[Number(value)]||"";
+  },
   hug:id=>newRecord("hug","回应想念",inputBox("reply","回应","text","我也想你啦！","maxlength=80 required"),d=>({...d,id})),
   hundred:markLittleDone
 });

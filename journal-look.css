@@ -438,3 +438,23 @@ body[data-font=auto] #journal .index-cover:is(.record,.play) h1 {font:400 clamp(
   html[data-keyboard=editor] #modal #fields textarea {max-height:calc(var(--visible-height)*.4);}
   html[data-keyboard=editor] #modal #modalError {max-height:calc(var(--visible-height)*.16);}
 }
+
+/* Secondary pages share the same type rhythm without changing print or reading modes. */
+@media screen {
+  #signed .journal :is(.pair-heading,.planner-head,.album-head,.chapter,.subheading) h1 {line-height:1.4;letter-spacing:.04em;font-weight:600;overflow-wrap:anywhere;}
+  #signed .journal .crumb>a {min-height:42px;margin-block:-10px;}
+  #signed .journal :is(.paper-head,.pair-heading,.line-item,.agenda-line,.index-line) :is(small,p) {line-height:1.7;overflow-wrap:anywhere;}
+  #signed .journal :is(.pair-heading,.subheading,.chapter) {row-gap:14px;}
+  #signed .journal .day-body .post .record-actions button {width:41px;height:42px;}
+  #signed .journal .diary-main .switches :is(.icon,select,button) {min-width:40px;min-height:42px;}
+  #signed .journal :is(.diary-grid,.mailgrid) :is(button,a,select):focus-visible {outline:2px solid var(--accent);outline-offset:2px;}
+  #signed .day-body .read-daily,#signed .day-body .diary-back {min-height:42px;}
+  #signed .journal .diary-main .diary-text {line-height:1.9;overflow-wrap:anywhere;}
+}
+@media screen and (max-width:760px) {
+  #signed .journal .diary-main .switches {gap:6px;}
+  #signed .journal .diary-main .switches .quick {gap:3px;}
+  #signed .journal :is(.pair-heading,.subheading,.chapter)>h1 {font-size:clamp(19px,5vw,21px);}
+  #signed .journal .index-groups {row-gap:30px;}
+  #signed .journal .index-line small {line-height:1.65;}
+}

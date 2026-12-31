@@ -137,3 +137,20 @@
   .quiz-pair,.quiz-choices {grid-template-columns:minmax(0,1fr);}
   .quiz-switch button,.quiz-history .quiz-switch button {padding:4px 7px;}
 }
+
+.quiz-intro,.quiz-ready {display:flex;align-items:center;gap:12px;}
+.quiz-intro {justify-content:space-between;}
+#quizDesk .quiz-tools {flex-wrap:wrap;}
+.quiz-ready>span {position:relative;line-height:0;}
+.quiz-ready>span+span {margin-left:-15px;}
+#signed .quiz-ready .avatar {width:36px;height:36px;border:2px solid var(--bg);font-size:13px;}
+.quiz-ready svg {position:absolute;bottom:0;right:0;width:15px;height:15px;border-radius:50%;background:var(--accent);color:#fff;stroke-width:3px;padding:2px;}
+.quiz-ready small {font-size:13px;white-space:nowrap;color:var(--copy);}
+#signed .journal #quizDesk .quiz-sheet header {background:linear-gradient(100deg,var(--wash) 30%,color-mix(in srgb,var(--wash) 78%,transparent)),center 42%/cover url(/shore-summer.webp);}
+#signed .journal #quizDesk .quiz-sheet header h2 {font:600 clamp(19px,2vw,25px)/1.55 var(--serif);}
+@media(max-width:600px) {
+  #signed .quiz-intro .primary {font-size:14px;min-height:40px;padding:8px 12px;}
+  #signed .quiz-ready .avatar {width:31px;height:31px;}
+  .quiz-ready {gap:7px;}
+  .quiz-ready small {font-size:12px;}
+}

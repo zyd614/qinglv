@@ -96,6 +96,7 @@ function operations(store, {mail, auth, text, imageValue, dateValue, storage}) {
         engine:storage.engine, bytes:storage.size(),
         ...storageStats(store),
         counts:all("SELECT kind,count(*) AS n FROM entries GROUP BY kind"),
+        latestArchive:one("SELECT at FROM snapshots WHERE kind='R2' ORDER BY at DESC LIMIT 1")?.at,
         snapshots:all("SELECT * FROM snapshots ORDER BY at DESC LIMIT 20"),
       },
     });

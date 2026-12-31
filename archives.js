@@ -57,6 +57,23 @@ async function archive(store,at=Date.now()) {
   return key;
 }
 
+// Only read a snapshot already recorded for this site. Never accept an object
+// path from the client, and return no record data, identifiers or file contents.
+async function verifyLatestArchive(store) {
+  const last=store.one("SELECT id,at FROM snapshots WHERE kind='R2' ORDER BY at DESC LIMIT 1");
+  if (!last) fail(404,"还没有独立云备份。");
+  const digest=last.id.match(/^archives\/\d{4}-\d{2}-\d{2}-[0-9a-f-]{36}-([0-9a-f]{64})\.jsonl$/)?.[1];
+  if (!digest) fail(409,"快照名称不符合本站格式。");
+  const file=await store.vault.get(last.id);
+  if (!file) fail(404,"备份桶中找不到最近的快照。");
+  if (file.size>24*1024*1024) fail(413,"文件超出快照上限。");
+  const bytes=Buffer.from(await file.arrayBuffer());
+  if (hash(bytes)!==digest) fail(409,"快照内容与写入时不一致，请保留旧副本并检查存储。");
+  if (store.one("SELECT id FROM snapshots WHERE kind='R2' ORDER BY at DESC LIMIT 1")?.id!==last.id)
+    fail(409,"已有更新的快照，请刷新后重新校验。");
+  return {at:last.at,bytes:bytes.length,checked:Date.now()};
+}
+
 async function prune(store,now) {
   const expired=store.all("SELECT id FROM snapshots WHERE kind='R2' AND at<? LIMIT 100",now-30*DAY);
   if (expired.length) {
@@ -112,4 +129,4 @@ function maintenance(store) {
     } finally {busy=false;}
   };
 }
-module.exports={maintenance,tables,snapshot};
+module.exports={maintenance,tables,snapshot,verifyLatestArchive};

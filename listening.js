@@ -3,6 +3,55 @@ const {Buffer}=require("node:buffer");
 const {fail}=require("./database");
 const {togetherCatalog:{themeSong}}=require("./catalog");
 
+// Only the private, operator-supplied catalog can name a licensed file.
+// Neither song recommendations nor URL parameters are accepted as object keys.
+function connectLibrary(store,config) {
+  store.library=new Map();
+  if (!config.LICENSED_MUSIC||!config.MUSIC_CATALOG) return;
+  let entries;
+  try { entries=JSON.parse(config.MUSIC_CATALOG); } catch { return; }
+  if (!Array.isArray(entries)||entries.length>100) return;
+  for (const entry of entries) {
+    if (!entry||typeof entry.id!=="string"||!/^[a-z0-9-]{1,36}$/.test(entry.id)||
+        ![entry.title,entry.artist].every(s=>typeof s==="string"&&s.trim()&&s.length<=60)||
+        !Number.isFinite(entry.duration)||entry.duration<1||entry.duration>3600||
+        typeof entry.expires!=="string"||!entry.expires.endsWith("Z")||!(Date.parse(entry.expires)>Date.now())) continue;
+    const id="lib-"+entry.id;
+    store.library.set(id,{id,title:entry.title.trim(),artist:entry.artist.trim(),duration:entry.duration,
+      track:"/api/library/"+id,expires:Date.parse(entry.expires)});
+  }
+}
+function licensedSong(store,id) {
+  const song=store.library?.get(id);
+  return song?.expires>Date.now()?song:null;
+}
+async function serveLibrary(store,bucket,id,headers,range,recheck) {
+  if (!bucket||!licensedSong(store,id)) fail(404,"该曲目未开放。");
+  const key="catalog/"+id.slice(4)+".mp3";
+  const file=await bucket.head(key);
+  if (!file?.size||file.httpMetadata?.contentType!=="audio/mpeg") fail(404,"这首歌暂时无法播放。");
+  const size=file.size;
+  headers.set("Accept-Ranges","bytes");
+  headers.set("Content-Type","audio/mpeg");
+  const options={onlyIf:{etagMatches:file.etag}};
+  if (range) {
+    const parts=/^bytes=(\d*)-(\d*)$/.exec(range);
+    const start=parts?.[1]?Number(parts[1]):Math.max(0,size-Number(parts?.[2]));
+    const end=parts?.[1]&&parts[2]?Math.min(size-1,Number(parts[2])):size-1;
+    if (!Number.isSafeInteger(start)||start>end) {
+      headers.set("Content-Range","bytes */"+size);
+      return new Response(null,{status:416,headers});
+    }
+    options.range={offset:start,length:end-start+1};
+    headers.set("Content-Range","bytes "+start+"-"+end+"/"+size);
+  }
+  const result=await bucket.get(key,options);
+  recheck();
+  if (!result?.body||!licensedSong(store,id)) fail(404,"曲库刚刚更新了，请刷新。");
+  headers.set("Content-Length",String(options.range?.length??size));
+  return new Response(result.body,{status:range?206:200,headers});
+}
+
 // Count consecutive Layer III frames, including variable-bitrate encodings.
 const bitrates=[0,32,40,48,56,64,80,96,112,128,160,192,224,256,320];
 const lowBitrates=[0,8,16,24,32,40,48,56,64,80,96,112,128,144,160];
@@ -59,7 +108,7 @@ function controlRoom(store,user,body) {
   if (room.rev!==body.rev) fail(409,"播放状态发生了变化，请按最新进度重试。");
   if (typeof body.song!=="string"||typeof body.playing!=="boolean"||!Number.isFinite(body.position))
     fail(400,"请检查播放设置。");
-  const duration=body.song===themeSong.id?themeSong.duration:
+  const duration=body.song===themeSong.id?themeSong.duration:licensedSong(store,body.song)?.duration??
     store.one(`SELECT json_extract(t.body,'$.duration') AS duration FROM together_log t
       JOIN track_files f ON t.id=f.id WHERE t.kind='song' AND t.id=? AND t.space_id=?`,body.song,space)?.duration;
   if (!duration) fail(404,"这首歌未提供站内音频。");
@@ -70,4 +119,4 @@ function controlRoom(store,user,body) {
     song=excluded.song,rev=excluded.rev,playing=excluded.playing,position=excluded.position,changed=excluded.changed,actor=excluded.actor`,
     space,body.song,Math.max(now,room.rev+1),Number(body.playing),body.position,now,user.id);
 }
-module.exports={currentRoom,controlRoom,validateTrack,songFields};
+module.exports={currentRoom,controlRoom,validateTrack,songFields,connectLibrary,licensedSong,serveLibrary};

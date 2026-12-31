@@ -58,6 +58,7 @@ function renderBook() {
     const pane = $("conversation");
     pane.scrollTop = journalUI.newPage || journalUI.mailBottom || fromEnd < 60 ? pane.scrollHeight : previousScroll;
     journalUI.mailBottom = false;
+    updateMailTools();
   }
   journalUI.newPage = false;
   updateSignals();
@@ -421,8 +422,8 @@ function filteredNotes() {
 }
 function conversation() {
   const {mailMode,mailSearch}=journalUI;
-  const sources=new Map(state.messages.map(n=>[n.id,n]));
   const items=filteredNotes();
+  const sources=items.some(n=>n.replyTo)?new Map(state.messages.map(n=>[n.id,n])):null;
   if (!items.length) {
     const filtered = mailMode !== "all" || mailSearch.trim();
     return `<div class="empty"><img src="/letters.svg" alt="">
@@ -476,10 +477,15 @@ function messagePage() {
           ${cmd("findMail","搜索留言","search","icon")}</div>
       </div>
       <div class="mail-filters">${segments("mailMode",filters,journalUI.mailMode,"筛选信件")}
-        <input type="search" aria-label="搜索留言" id="mailSearch" placeholder="搜索留言或问题" value="${escapeText(journalUI.mailSearch)}" ${journalUI.mailSearch?"":"hidden"}>
+        <div class="mail-query" ${journalUI.mailSearch?"":"hidden"}>
+          <input type="search" aria-label="搜索留言" id="mailSearch" placeholder="搜内容、问题或昵称" value="${escapeText(journalUI.mailSearch)}">
+          <output for="mailSearch" id="mailMatches" aria-live="polite"></output>
+          ${cmd("closeSearch","收起搜索","x","icon")}
+        </div>
       </div>
       <div class="conversation" id="conversation" role="log" aria-label="双方留言">${conversation()}</div>
       <form id="noteForm">
+        <button type="button" id="mailLatest" data-cmd="mailLatest" hidden>${icon("arrow-down")}最新留言</button>
         <div id="mailExtras" aria-live="polite">${mailExtras()}</div>
         <input type="file" accept="image/jpeg,image/png,image/webp" hidden id="mailPhoto" aria-label="选择留言图片">
         <textarea name="content" rows="2" aria-label="留言" placeholder="今天想对你说什么？" maxlength="300" ${mailDraft.photo?"":"required"}>${escapeText(journalUI.draft)}</textarea>
@@ -495,7 +501,27 @@ function messagePage() {
   </div>`;
 }
 
+function updateMailTools() {
+  const pane=$("conversation");
+  if (!pane) return;
+  const field=$("mailSearch"),open=!field.parentElement.hidden;
+  document.querySelector('[data-cmd="findMail"]').setAttribute("aria-expanded",String(open));
+  if (open) $("mailMatches").textContent=pane.querySelectorAll("[data-note]").length+" 条";
+  $("mailLatest").hidden=pane.scrollHeight-pane.scrollTop-pane.clientHeight<120;
+}
+function closeMailSearch() {
+  const field=$("mailSearch");
+  field.parentElement.hidden=true;
+  field.value="";
+  journalInput({target:field});
+  document.querySelector('[data-cmd="findMail"]').focus({preventScroll:true});
+}
 function journalKeys(event) {
+  if (event.key==="Escape"&&!event.isComposing&&event.target.id==="mailSearch") {
+    event.preventDefault();
+    closeMailSearch();
+    return;
+  }
   if (event.target.name === "content" && event.key === "Enter" && !event.isComposing &&
       !event.shiftKey && window.matchMedia("(pointer:fine)").matches) {
     event.preventDefault();
@@ -509,10 +535,12 @@ function journalInput(event) {
     journalUI.dailyFilter = field.value;
     journalUI.dailyPage = 0;
     renderBook();
+    $("dailyFilter")?.focus({preventScroll:true});
   } else if (field.id === "mailSearch") {
     journalUI.mailSearch = field.value;
     renderJournalContent(conversation(),false,$("conversation"));
     $("conversation").scrollTop = $("conversation").scrollHeight;
+    updateMailTools();
     checkReadSoon();
     icons();
   } else if (field.name === "content") {
@@ -598,6 +626,11 @@ function handleJournalClick(button,event) {
     busy(button,async ()=>{
       const starred = button.getAttribute("aria-pressed")!=="true";
       await change("star","PATCH",{id:star,starred});
+      const mark=document.querySelector(`#page [data-star="${CSS.escape(star)}"]`)||
+        document.querySelector(`[data-note="${CSS.escape(star)}"] .note-menu`);
+      if (mark&&document.activeElement===document.body) mark.focus({preventScroll:true});
+      if (mark&&starred&&motionEnabled()) mark.querySelector("svg")?.animate(
+        [{transform:"scale(.82)"},{transform:"scale(1.32) rotate(-10deg)"},{transform:"scale(1)"}],{duration:340,easing:paperEase});
       toast(starred ? "已收藏，仅自己可见。" : "已取消收藏。");
     });
     return true;
@@ -632,13 +665,28 @@ function handleJournalClick(button,event) {
     case "draw": drawWish(value); return true;
     case "answer": answerPrompt(); return true;
     case "todayAnswers": showAnswers(); return true;
-    case "mailMode": clearMailFilter(value); break;
-    case "allMail": clearMailFilter(); break;
+    case "mailMode": case "allMail": {
+      const mode=command==="allMail"?"all":value;
+      journalUI.mailMode=mode;
+      document.querySelectorAll('[data-cmd="mailMode"]').forEach(el=>el.setAttribute("aria-pressed",String(el.dataset.value===mode)));
+      if (command==="allMail") closeMailSearch();
+      else journalInput({target:$("mailSearch")});
+      return true;
+    }
+    case "closeSearch": closeMailSearch();return true;
     case "findMail": {
       const field=$("mailSearch");
-      if (!field.hidden) { journalUI.mailSearch=""; break; }
-      field.hidden=false;
+      if (!field.parentElement.hidden) {closeMailSearch();return true;}
+      field.parentElement.hidden=false;
+      updateMailTools();
       field.focus();
+      if (motionEnabled()) field.parentElement.animate([{opacity:0,transform:"translateY(-4px)"},{opacity:1,transform:"none"}],{duration:180,easing:paperEase});
+      return true;
+    }
+    case "mailLatest": {
+      const pane=$("conversation");
+      pane.scrollTo({top:pane.scrollHeight,behavior:motionEnabled()?"smooth":"instant"});
+      $("noteForm").elements.content.focus({preventScroll:true});
       return true;
     }
     case "emojiBox": $("emojiBox").hidden=!$("emojiBox").hidden; return true;

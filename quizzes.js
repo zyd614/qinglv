@@ -117,7 +117,13 @@ function quizPage() {
   if (custom) tabs.push([q.author?q.key:custom.key,"专属题"+(pending.length?" · "+pending.length:"")]);
   const queue=pending.filter(r=>r!==q);
   return `<div class="stack" id="quizDesk">
-    <div class="quiz-tools">${quizSwitch("showQuiz",tabs,q.key,"选题")}${doBtn("createQuiz","我来出题","plus","primary")}</div>
+    <header class="quiz-intro"><h1>默契挑战</h1>${doBtn("createQuiz","我来出题","plus","primary")}</header>
+    <div class="quiz-tools">${quizSwitch("showQuiz",tabs,q.key,"选题")}
+      <div class="quiz-ready">${[[state.user,q.mine],[partner(),q.other]].map(([user,done])=>
+        `<span title="${esc(user.name)}${done?"已作答":"待作答"}">${avatar(user)}${done?icon("check"):""}</span>`).join("")}
+        <small>${q.revealed?"已揭晓":q.mine?"等对方":q.other?"轮到你":"待作答"} · ${Number(!!q.mine)+Number(!!q.other)}/2</small>
+      </div>
+    </div>
     <div class="quiz-grid">
       <section class="paper quiz-sheet">
         <header><div><p>${q.author?nameOf(q.author)+" 出题":"每日一题"} · ${q.day.replaceAll("-",".")}</p>

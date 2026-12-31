@@ -67,6 +67,7 @@ const assets = new Map([
   ["/seawall.webp",["seawall.webp","image/webp"]],
   ["/coast.css",["coast.css","text/css"]],
   ["/shore-spring.webp",["shore-spring.webp","image/webp"]],
+  ...["coast-day","coast-night","coast-home"].map(name=>["/"+name+".webp",[name+".webp","image/webp"]]),
   ["/shore-summer.webp",["shore-summer.webp","image/webp"]],
   ["/seaside-letter.mp3",["seaside-letter.mp3","audio/mpeg"]],
   ["/seaside.svg",["seaside.svg","image/svg+xml"]],

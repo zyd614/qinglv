@@ -85,7 +85,7 @@ function openCenter() {
   renderCommunity();
   const alerts=notices.map(n=>`<article class="service-item"><small>${n.kind} · ${time(n.updated)}</small>
     <h3>${escapeText(n.title)}</h3><p>${escapeText(n.body)}</p></article>`).join("");
-  openEditor("消息与空间管理",`${space?goPage("inbox","双人提醒 · "+ourUpdates().length,"link","bell"):""}<div class="service-links">
+  openEditor("消息与空间管理",`${space?interactionList(3):""}${space?goPage("inbox","双人提醒 · "+ourUpdates().length,"link","bell"):""}<div class="service-links">
      ${serviceButton("feedback","意见反馈","message-square")}
      ${space?serviceButton("separation","配对管理","heart-handshake"):""}
      ${space?serviceButton("achievements","相伴徽章","award"):""}

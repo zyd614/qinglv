@@ -88,3 +88,32 @@
   html[data-keyboard=mail] #signed .mail-header {padding-block:6px;}
   html[data-keyboard=mail] #signed #mailExtras {max-height:calc(var(--visible-height)*.19);overflow:auto;}
 }
+
+.mail-header .penpal {min-width:0;flex:1;}
+.mail-header .penpal .avatar {flex:none;}
+.mail-query {display:flex;align-items:center;gap:6px;width:100%;min-width:0;background:var(--wash);border-radius:12px;padding:0 3px;}
+.mail-filters .mail-query input[type=search] {min-width:0;flex:1 1 100px;padding:10px 8px;background:transparent;border:0;min-height:42px;}
+.mail-query output {font-size:12px;color:var(--muted);white-space:nowrap;}
+#mailLatest {position:absolute;right:15px;bottom:calc(100% + 10px);min-height:40px;color:var(--accent);background:var(--bg);border:1px solid var(--line);border-radius:22px;box-shadow:0 3px 12px #46393318;gap:6px;padding:5px 13px;font-size:13px;z-index:2;}
+#mailLatest svg {width:16px;}
+#noteForm:focus-within {border-color:color-mix(in srgb,var(--accent) 52%,var(--line));}
+#conversation .note-menu {min-width:40px;height:40px;}
+#conversation .byline {margin-bottom:8px;}
+#conversation :is(.bubble p,.question-copy,.mail-quote) {overflow-wrap:anywhere;line-height:1.72;}
+@media(max-width:760px) {
+  #signed .mail-header .quick :is(.mail-toggle,.icon),#signed #noteForm .quick .icon,#signed #mailExtras .icon,#signed .mail-query .icon {width:40px;height:42px;flex:none;}
+  #signed .mail-filters .segments button,#noteForm .quick .link,#noteForm .primary,#unreadJump {min-height:41px;}
+  #signed .mail-filters .segments {width:100%;justify-content:space-between;gap:4px;}
+  #signed .mail-filters .segments button {flex:1;padding-inline:4px;white-space:nowrap;font-size:13px;}
+  #signed .mail-filters .segments button:last-child {flex:1.5;}
+  #signed .mail-filters {padding-bottom:7px;}
+  #noteForm textarea {font-size:16px;}
+  .mailbox .mail-header {gap:5px;}
+  #signed #noteForm .row-buttons {gap:4px;}
+}
+@media(max-width:370px) {
+  #signed .mail-header .quick {gap:0;}
+  .mail-header:has(#unreadJump:not([hidden])) .penpal .avatar {display:none;}
+  #signed .mail-header #penpalMood {display:none;}
+  #signed #noteForm .quick .icon {width:37px;}
+}

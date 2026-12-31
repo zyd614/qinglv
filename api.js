@@ -10,9 +10,10 @@ const {stashEntry,restore}=require("./recycling");
 const {privateStatus,personalExport,clearPersonal,closeAccount}=require("./privacy");
 const {liveUpdates,markRead}=require("./live");
 const {memberSync}=require("./sync");
+const {verifyLatestArchive}=require("./archives");
 const {voiceValue,serveVoice,shareStatus,shareAction}=require("./sharing");
 const {togetherCatalog}=require("./catalog");
-const {validateTrack,songFields}=require("./listening");
+const {validateTrack,songFields,connectLibrary,serveLibrary}=require("./listening");
 const {configureWish,bumpWish,updateWishDetail}=require("./wish-details");
 
 const { Buffer } = require("node:buffer");
@@ -259,9 +260,11 @@ function writeSpace(store, mail, user, route, method, body,uploaded,dailyId) {
 }
 
 function createApi(store, config, sendMail, waitUntil) {
+  connectLibrary(store,config);
   const auth = accounts(store, config);
   const live=liveUpdates(store);
   const meter=bucketMeter(store);
+  let checkingArchive;
   const sync=memberSync();
   const mail = notifications(config, store, sendMail, waitUntil);
   const ops = operations(store,{mail,auth,text,imageValue,dateValue,storage:store.storage});
@@ -344,6 +347,11 @@ function createApi(store, config, sendMail, waitUntil) {
       if (!latest || latest.id!==user.id || latest.space_id!==user.space_id || latest.tier!==user.tier ||
           latest.admin!==user.admin) fail(412,"会话或配对已变更，请重新登录。");
     }
+    if (method==="GET"&&route.startsWith("/api/library/")) {
+      if (!user.space_id) fail(403,"请完成配对后再听歌。");
+      throttle("library:"+user.id,120);
+      return serveLibrary(store,config.LICENSED_MUSIC,route.slice("/api/library/".length),res,req.headers.range,recheck);
+    }
     const media = route.match(/^\/api\/(avatars|photos|backgrounds|voices|tracks)\/([a-f0-9-]+)$/);
     if (method === "GET" && media) {
       const staffReport=user.tier && ["photos","voices"].includes(media[1]) && store.one("SELECT 1 FROM reports WHERE entry_id=?",media[2]);
@@ -362,6 +370,14 @@ function createApi(store, config, sendMail, waitUntil) {
 
     if (user.admin || route.startsWith("/api/admin/")) {
       if (!user.admin && !user.tier) fail(403,"需要后台管理权限。");
+      if (method==="POST" && route==="/api/admin/verify-archive") {
+        if (!user.admin) fail(403,"仅站长可校验备份。");
+        if (!store.vault) fail(409,"本站尚未连接备份桶。");
+        throttle("verify-archive",4);
+        const result=await (checkingArchive??=verifyLatestArchive(store).finally(()=>{checkingArchive=null;}));
+        recheck();
+        return json(res,200,result);
+      }
       if (method==="GET" && route==="/api/admin/r2-usage") {
         if (!user.admin) fail(403,"仅站长可查询云端容量。");
         if (store.storage.engine!=="Cloudflare"||!store.media||!store.vault) fail(409,"当前站点未连接两个 R2 存储桶。");

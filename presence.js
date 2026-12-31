@@ -88,6 +88,8 @@ function syncMail(next) {
   document.querySelector(".mail-sidebar .prompt").outerHTML=promptCard();
   icons();
   pane.scrollTop=pinned?pane.scrollHeight:previous;
+  updateMailTools();
+  updateInteractions();
   updateSignals();
   checkReadSoon();
 }
@@ -135,9 +137,10 @@ function jumpUnread() {
 extraActions.jumpUnread=jumpUnread;
 document.getElementById("mailJump").onclick=jumpUnread;
 document.addEventListener("scroll",event=>{
+  if (event.target.id==="conversation") updateMailTools();
   if (event.target.id==="conversation"||event.target===document) checkReadSoon();
 },true);
-document.addEventListener("visibilitychange",()=>{ connectChannel();checkReadSoon(); });
+document.addEventListener("visibilitychange",()=>{ connectChannel();checkReadSoon();if (!document.hidden) updateInteractions(); });
 window.addEventListener("pagehide",stopChannel);
 window.addEventListener("pageshow",connectChannel);
 window.addEventListener("online",connectChannel);
@@ -146,4 +149,126 @@ window.addEventListener("resize",checkReadSoon);
 for (const dialog of document.querySelectorAll("dialog")) dialog.addEventListener("close",()=>{
   checkReadSoon();
   if (state?.space&&!document.hidden) refresh().catch(()=>{});
+});
+
+// Build notifications exclusively from the signed-in member's filtered view.
+// An answer sheet, gift contents and private notes never enter a banner.
+const noticeKinds={
+  housework:["room","完成了今天的家务"],homenote:["room","给小屋留了一张便签"],item:["room","给小屋添了新装饰"],
+  kiss:["kiss","发来一份想念"],song:["songs","分享了一首歌"],songnote:["songs","写下了听后留言"],
+  meet:["dates","发来约会邀请"],coupon:["coupons","送来一张兑换券"],hundred:["hundred","完成了一件小事"],
+  giftreply:["gifts","回复了你的礼物"],moodreply:["moods","回应了你的心情"]
+};
+function interactionFeed() {
+  const quiet=quietKeys(),rows=state.together.rows,incoming=[];
+  const seen=new Set(rows.find(r=>r.kind==="noticed"&&isMe(r))?.ids||[]);
+  const start=Date.parse(addDays(todayKey(),-6)+"T00:00:00+08:00");
+  const add=(row,key,body,target="",at=row.created)=>{
+    if (isMe(row)||quiet.has(key)||!at||at<start) return;
+    const id=row.id+":"+at;
+    incoming.push({id,key,body,target,at,seen:seen.has(id)});
+  };
+  for (const row of rows) {
+    if (row.kind==="kiss"&&row.reply&&isMe(row)) {
+      add({...row,author:partner().id},"kiss","回应了你的想念",row.id,row.updated);
+      continue;
+    }
+    const entry=noticeKinds[row.kind];
+    if (!entry||isMe(row)||row.kind==="kiss"&&row.reply||row.kind==="meet"&&!needsDateReply(row)) continue;
+    add(row,...entry,row.song||row.id,row.kind==="homenote"?row.updated:row.created);
+  }
+  const radio=state.together.radio;
+  if (radio.actor&&!music.joined&&roomIsPlaying())
+    add({id:radio.actor,author:radio.actor,created:radio.changed},"songs","邀请你一起听歌",radio.song);
+  for (const round of quizRounds().values()) {
+    if (!round.other||(!round.author&&!round.revealed&&round.day!==todayKey())) continue;
+    if (round.mine&&round.mine.created>=round.other.created) continue;
+    add(round.other,"quiz",round.mine?"答完了默契挑战，一起看结果":round.author?"给你出了一道专属题":"已提交默契挑战，等你答题",round.key);
+  }
+  const pairs=new Set(),photosById=new Map(state.dailies.map(r=>[r.id,r]));
+  for (const p of state.together.photos||[]) {
+    pairs.add(p.id);
+    const row=photosById.get(p.id);
+    if (row) add(row,"photo","拍下了每日合拍",p.day,row.createdAt);
+  }
+  for (const row of state.dailies) if (!pairs.has(row.id)) add(row,"dailies","写了一篇日常",row.id,row.createdAt);
+  for (const row of state.wishes) add(row,"wishes","许下了新心愿",row.id,row.createdAt);
+  return incoming.sort((a,b)=>b.at-a.at).slice(0,60);
+}
+let previousNotices,noticeTimeout,activeNotice;
+function dismissInteraction() {
+  clearTimeout(noticeTimeout);
+  activeNotice=null;
+  $("partnerAlert").hidden=true;
+  $("partnerAlert").firstElementChild.replaceChildren();
+}
+function resetInteractions() {
+  previousNotices=undefined;
+  dismissInteraction();
+  $("community").removeAttribute("data-count");
+  $("community").setAttribute("aria-label","消息与空间管理");
+}
+function updateInteractions() {
+  if (!state?.space) return;
+  const feed=interactionFeed(),pending=feed.filter(r=>!r.seen);
+  const bell=$("community");
+  if (pending.length) bell.dataset.count=pending.length>9?"9+":String(pending.length);
+  else bell.removeAttribute("data-count");
+  bell.setAttribute("aria-label",pending.length?"消息与空间管理，"+pending.length+" 条未读互动":"消息与空间管理");
+  if (activeNotice&&!pending.some(r=>r.id===activeNotice)) dismissInteraction();
+  const arrival=pending.find(r=>!previousNotices?.has(r.id));
+  if (document.hidden) return;
+  const fresh=previousNotices!==undefined;
+  previousNotices=new Set(feed.map(r=>r.id));
+  if (!arrival||hasLiveDraft()||$("modal").open||$("viewer").open||tab==="inbox") return;
+  const bar=$("partnerAlert");
+  activeNotice=arrival.id;
+  clearTimeout(noticeTimeout);
+  bar.hidden=false;
+  const summary=!fresh&&pending.length>1;
+  bar.firstElementChild.innerHTML=avatar(partner())+`<span><b>${esc(partner().name)}</b><small>${esc(arrival.body)}</small></span>`;
+  const button=bar.querySelector(".alert-open");
+  button.textContent=summary?"查看 "+pending.length+" 条":arrival.key==="quiz"?"去看看":"查看";
+  button.dataset.value=summary?"all":arrival.id;
+  if (motionEnabled()) bar.animate([{opacity:0,transform:"translate(-50%,-8px)"},{opacity:1,transform:"translate(-50%,0)"}],{duration:260,easing:paperEase});
+  noticeTimeout=setTimeout(()=>{if (!bar.matches(":focus-within")) dismissInteraction();},7500);
+}
+function interactionList(limit=60) {
+  const feed=interactionFeed(),n=feed.filter(r=>!r.seen).length;
+  if (!feed.length) return "";
+  const entries=feed.slice(0,limit);
+  return `<section class="activity-paper"><header><h2>两人的动态</h2>${n?doBtn("seenInteractions","全部已读","check-check","link"):"<small>近七天</small>"}</header>
+    ${inboxRows("activity",entries,r=>`<button class="activity-line" type="button" data-do="readInteraction" data-value="${esc(r.id)}" data-new="${!r.seen}">
+      <span>${icon(pageInfo[r.key][1])}</span><span><small>${nameOf(partner().id)} · ${time(r.at)}</small><b>${esc(r.body)}</b></span>${icon("chevron-right")}</button>`)}
+    ${feed.length>limit?goPage("inbox","查看全部动态","link","arrow-right"):""}</section>`;
+}
+Object.assign(extraActions,{
+  dismissInteraction,
+  seenInteractions:async()=>{
+    const ids=interactionFeed().filter(r=>!r.seen).map(r=>r.id);
+    if ($("modal").open) $("modal").close();
+    if (ids.length) await saveTogether("noticed",{ids});
+  },
+  readInteraction:async id=>{
+    const item=interactionFeed().find(r=>r.id===id);
+    dismissInteraction();
+    if (!item) return navigate("inbox");
+    const user=state.user.id,space=state.space.id;
+    if ($("modal").open) $("modal").close();
+    if (!item.seen) await saveTogether("noticed",{ids:[id]});
+    if (user!==state?.user.id||space!==state?.space?.id) return;
+    const {key,target}=item;
+    if (key==="quiz") quizView.focus=target;
+    if (key==="kiss") Object.assign(kissView,{filter:"all",target,limit:Math.max(8,1+rowsOf("kiss").findIndex(r=>r.id===target))});
+    if (key==="room") {
+      roomView.panel="today";
+      roomView.day=rowsOf("homenote").find(r=>r.id===target)?.day||todayKey();
+    }
+    if (key==="dailies") locateDiary(target);
+    if (key==="songs"&&findSong(target)&&!music.joined) {music.library=true;music.id=target;}
+    if (key==="dates") return extraActions.openDate(target);
+    navigate(key);
+    if (key==="kiss") $("kiss-"+target)?.focus();
+    if (key==="dailies") revealDiary(target);
+  }
 });

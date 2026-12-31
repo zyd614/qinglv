@@ -154,11 +154,20 @@ Object.assign(extraActions,{
 function cloudRow(title,value) {
   return `<div class="ops-detail"><span>${title}</span><b>${value}</b></div>`;
 }
+function storageGauge(label,value,gb,partial=false) {
+  const ratio=value/(gb*1e9),percent=ratio>0&&ratio<.001?"<0.1":(ratio*100).toFixed(1);
+  return `<div class="capacity-scale" data-level="${ratio>=1?"high":ratio>=.8?"watch":"normal"}">
+    <div><span>${label}</span><b>${partial?"至少 ":""}${esc(percent)}%</b></div>
+    <progress max="100" value="${Math.min(100,ratio*100)}" aria-label="${label}"></progress>
+    <small>${partial?"已统计部分 · ":""}${bytes(value)} · 参考线 ${gb} GB${ratio>=1?" · 已达参考线":ratio>=.8?" · 接近参考线":""}</small>
+  </div>`;
+}
 function cloudReading(s) {
   const r=s.r2;
-  const amount=b=>!b?"查询失败":(b.partial?"至少 ":"")+bytes(b.bytes);
+  const amount=b=>!b?"未取到数据":(b.partial?"至少 ":"")+bytes(b.bytes)+(b.count!=null?" · "+b.count+" 个文件":"");
   return r?cloudRow("媒体桶",amount(r.media))+cloudRow("备份桶",amount(r.vault))+
     (r.media&&r.vault?cloudRow("两桶合计",amount({bytes:r.media.bytes+r.vault.bytes,partial:r.media.partial||r.vault.partial})):"")+
+    (r.media&&r.vault?storageGauge("两桶当前存量",r.media.bytes+r.vault.bytes,10,r.media.partial||r.vault.partial):"<p>有存储桶未返回结果，暂不计算总量。可重新查询。</p>")+
     `<p>查询于 ${officeDate(r.at)}（北京时间）${r.media?.partial||r.vault?.partial?"，文件较多，仅统计每桶前五批。":""}</p>`:
     `<p>${s.objects?"点击「查询 R2」统计两个桶中的文件，包含媒体副本、待清理文件和整库备份。":"本站尚未连接两个 R2 存储桶。"}</p>`;
 }
@@ -167,11 +176,11 @@ function cloudUsage(s) {
   const docs=(path,label)=>`<a href="https://developers.cloudflare.com/${path}/pricing/" target="_blank" rel="noopener noreferrer">${label} ↗</a>`;
   return opsBox("Cloudflare 免费额度",`
     <div class="cloud-figures">
-      <div><h3>本站当前存储</h3>${row("SQLite 数据库",bytes(s.bytes))}<div id="cloudReading" aria-live="polite">${reading}</div></div>
+      <div><h3>本站当前存储</h3>${storageGauge("SQLite 数据库",s.bytes,5)}<div id="cloudReading" aria-live="polite">${reading}</div></div>
       <div><h3>账号共享的免费额度</h3>
         ${row("Durable Objects · SQLite","共 5 GB")}
         ${row("R2 标准存储","每月 10 GB·月")}
-        <p>R2 按每天的存储峰值取月平均。账号下的其他项目也会占用额度。</p>
+        <p>进度条将本站当前字节数与免费档容量作对照，1 GB 按十亿字节换算。其他项目共用额度，R2 按每日峰值取月平均。实际计费与剩余额度请看控制台。</p>
       </div>
     </div>
     <details><summary>请求与读写额度</summary>
@@ -200,17 +209,34 @@ function storagePanel() {
   const summary=cards.map(([k,v])=>`<div class="ops-detail">${k}<b>${v}</b></div>`).join("");
   const jobs=jobStatus("daily","每日备份")+jobStatus("clean","过期清理")+
     (s.objects?jobStatus("migrate","照片迁移")+jobStatus("archive","手动云备份"):"");
+  const failed=s.jobs.filter(r=>r.error).length;
+  const crowded=s.spaces.filter(row=>!row.archived&&row.used>=row.capacity*.8).length;
+  const latest=cloud?s.latestArchive:s.snapshots[0]?.at;
+  const stale=latest&&Date.now()-latest>36*3600000;
+  const health=`<section class="ops-box vault-health">
+    <div><h2>${cloud?"最近的独立云备份":"最近的本地备份"}</h2>
+      <strong>${latest?officeDate(latest):"尚无备份"}</strong>
+      <p>${stale?"距上次备份已超过 36 小时，请检查维护任务。":failed?failed+" 个维护任务失败，请查看下方详情。":latest?"按北京时间显示。":"首次备份后在这里查看状态。"}</p></div>
+    <div><h2>空间容量提醒</h2><strong>${crowded} 个空间</strong><p>已使用各自媒体额度的 80% 或更多。</p></div>
+    ${cloud&&s.objects?`<div class="vault-tools">${latest?opsBtn("verifyArchive","校验最近备份","shield-check","","ops-btn muted"):""}
+       <p id="archiveResult" role="status">校验会只读比对数据库快照摘要，媒体文件需另做恢复演练。</p></div>`:""}
+    </section>`;
+  const members=new Map();
+  for (const user of state.users) {
+    if (!members.has(user.spaceId)) members.set(user.spaceId,[]);
+    members.get(user.spaceId).push(user.name);
+  }
   const quotas=s.spaces.map(row=>{
-    const people=state.users.filter(u=>u.spaceId===row.id).map(u=>u.name);
+    const people=members.get(row.id)||[];
     const label=people.length?people.join(" 与 "):"已封存空间";
-    return `<div class="quota-row"><div><strong>${esc(label)}</strong><small>${esc(row.id.slice(0,8))} · ${row.count} 个文件</small></div>
+    return `<div class="quota-row" data-full="${row.used>=row.capacity*.8}"><div><strong>${esc(label)}</strong><small>${esc(row.id.slice(0,8))} · ${row.count} 个文件</small></div>
       <div>${progress(row.used,row.capacity)}<small>${bytes(row.used)} / ${bytes(row.capacity)}</small></div>
       ${row.archived?labelStatus("已封存","gray"):opsBtn("setQuota","调整额度","settings",row.id,"ops-btn muted")}</div>`;
   }).join("");
   const trash=s.recycle.map(r=>`<div class="ops-detail"><span>${recycledNames[r.kind]} · ${esc(r.space.slice(0,8))}
     <small>${officeDate(r.removed)} 移除 · ${officeDate(r.expires)} 到期</small></span>${opsBtn("restorePost","恢复","rotate-ccw",r.id,"ops-btn muted")}</div>`).join("");
   const backups=s.snapshots.map(r=>`<details class="backup-detail"><summary>${officeDate(r.at)} · ${esc(r.kind==="R2"?"R2 云备份":r.kind)}</summary><code>${esc(r.id)}</code></details>`).join("");
-  return `${cloud?cloudUsage(s):""}<div class="ops-split">${opsBox("文件存储",summary+
+  return `${cloud?cloudUsage(s):""}${health}<div class="ops-split">${opsBox("文件存储",summary+
       (s.objects&&s.images.inline?opsBtn("migrateImages","迁移下一批旧照片","cloud-upload"):""),
       labelStatus(s.objects?"R2 双份存储":cloud?"R2 未连接":"本地 SQLite",cloud&&!s.objects?"red":"blue"))}
     ${opsBox("维护任务",jobs+`<p class="ops-hint">${cloud?"按北京时间每日 03:15 备份，失败后逐小时重试。恢复书签和独立云备份分开保存。":"服务器运行时每日备份至 backups 目录。请另存副本到安全位置。"}</p>`,
