@@ -245,13 +245,30 @@ function moodCard() {
       ${goPage("moods","心情日历","link","calendar-days")}</div></section>`;
 }
 
+function diaryWeek(posts) {
+  const days=Array.from({length:7},(_,i)=>addDays(todayKey(),i-6));
+  const weekly=Object.groupBy(posts.filter(p=>p.createdAt>=Date.parse(days[0]+"T00:00:00+08:00")),p=>stampDay(p.createdAt));
+  const count=days.filter(day=>weekly[day]?.length).length;
+  if (!count) return "";
+  return `<section class="diary-week"><div class="paper-head"><h2>这七天</h2>
+    <small>留下了 ${count} 天日常</small></div><div class="diary-strip">
+    ${days.map(d=>{
+      const entries=weekly[d]||[],pic=entries.find(p=>p.image);
+      const title=d+"，"+(entries.length?entries.length+" 篇日常":"查看当天日历");
+      const content=`<span>${pic?`<img alt="" loading="lazy" data-journal-photo="strip-${pic.id}" src="${esc(pic.image)}">`:entries.length?icon("feather"):icon("minus")}</span>
+        <small>${d===todayKey()?"今天":+d.slice(8)}</small>`;
+      return entries.length?`<button data-do="revisitDay" data-value="${d}" aria-label="${title}">${content}</button>`:
+        `<a href="${calendarUrl(d)}" data-day="${d}" data-page="calendar" aria-label="${title}">${content}</a>`;
+    }).join("")}</div></section>`;
+}
+
 function homePage(updates,agenda) {
   const {dailies,user,wishes}=state,other=partner();
   const pending=wishes.filter(w=>!w.completed);
   const next=pending.filter(w=>w.due).sort((a,b)=>a.due.localeCompare(b.due))[0]||pending[0];
   const birthdays=[user,other].filter(p=>p.birthday);
   // The first diary can feature above the shortcuts. Never repeat that entry in the feed.
-  const recent=dailies.slice(updates.length?0:1,3);
+  const recent=dailies.slice(updates.length||interactionFeed().some(r=>!r.seen)?0:1,3);
   const diary=recent.length?`<section class="home-diary">
     <div class="paper-head"><h2>日常片段</h2>${tabLink("dailies","全部日常")}</div>
     ${recent.map(r=>postCard(r,true)).join("")}</section>`:"";
@@ -264,7 +281,7 @@ function homePage(updates,agenda) {
   </section>`:"";
   return todayTogether(updates,agenda)+`<div class="home-grid">
     <div class="home-column">${diary||promptCard()}${occasions}</div>
-    <aside class="home-column">${diary?promptCard():""}${moodCard()}</aside>
+    <aside class="home-column">${diary?promptCard():""}${moodCard()}${diaryWeek(dailies)}</aside>
   </div>`;
 }
 

@@ -16,7 +16,7 @@ function milestonesPage() {
     <div class="milestone-steps" role="group" aria-label="选择纪念日">${steps.map(n=>
       `<button data-do="step" data-value="${n}" aria-pressed="${num===n}">${n} 天</button>`).join("")}</div>
     <div class="paper stack celebration" id="printView">
-      <img src="/balloons.svg" alt=""><p class="milestone-pair"><span>${nameOf(state.user.id)}</span>♡<span>${nameOf(partner().id)}</span></p>
+      ${townPicture("milestone")}<p class="milestone-pair"><span>${nameOf(state.user.id)}</span>♡<span>${nameOf(partner().id)}</span></p>
       <h2>相伴第 <strong>${num}</strong> 天</h2><time datetime="${day}">${memoryDate(day)}</time>
       <p>${reached?({100:"一百次早安，故事才刚开始。",365:"从春到冬，四季都有你。",520:"把这一天，读作我爱你。",1314:"一生一世，从这些平常的日子里长出来。"})[num]:memoryCountdown(num-count)}</p>
       <div class="no-print">${scheduleLink(day,"看日历","calendar-days")}

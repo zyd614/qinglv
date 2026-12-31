@@ -446,7 +446,7 @@ function photo(entry) {
 
 function openEditor(title, fields, label, action, hint="") {
   if ($("modal").open) $("modal").close();
-  if ($("modal").dataset.kind==="duet") $("save").disabled=false;
+  if (["choice","duet"].includes($("modal").dataset.kind)) $("save").disabled=false;
   $("modal").removeAttribute("data-kind");
   $("fields").innerHTML = fields;
   $("modalTitle").textContent = title;
@@ -463,8 +463,8 @@ function openEditor(title, fields, label, action, hint="") {
 $("close").onclick = () => $("modal").close();
 $("modal").onclose = () => {
   const kind=$("modal").dataset.kind;
-  if (!$("modal").open&&kind==="duet") $("save").disabled=false;
-  if (!$("modal").open&&["post","album","trip","postcard","calendar","ledger","wish","companion","collection","mood","shortcuts","duet","studio","daily","profile"].includes(kind)) {
+  if (!$("modal").open&&["duet","choice"].includes(kind)) $("save").disabled=false;
+  if (!$("modal").open&&["post","album","trip","postcard","calendar","ledger","wish","companion","collection","mood","shortcuts","duet","choice","replay","studio","daily","profile"].includes(kind)) {
     $("fields").replaceChildren();
     $("modal").removeAttribute("data-kind");
     saveAction=null;
@@ -620,6 +620,7 @@ window.addEventListener("popstate",()=> {
 });
 document.addEventListener("click", event => {
   const anchor=event.target.closest("a[data-page]");
+  if (anchor?.target && anchor.target!=="_self") return;
   if (anchor && state?.space && !event.ctrlKey && !event.shiftKey && !event.metaKey && !event.altKey) {
     event.preventDefault();
     if (anchor.dataset.day&&anchor.dataset.page==="calendar") return goCalendarDay(anchor.dataset.day);

@@ -107,6 +107,10 @@ function readPostPage(r) {
           `<span data-post-time="${item.arriveAt}">${deliveryText(item.arriveAt)}</span>`}</div>`).join("")}
     </section>`:""}</div>`;
 }
+function dispatchDates(action,choices) {
+  return choices.map(([day,label])=>`<button type="button" data-do="${action}" data-value="${day}">
+    <time datetime="${day}">${day.slice(0,4)===todayKey().slice(0,4)?day.slice(5).replace("-"," / "):day.replaceAll("-",".")}</time><b>${esc(label)}</b>${icon("chevron-right")}</button>`).join("");
+}
 function postHero(letters) {
   const pending=letters.filter(waitingToOpen);
   const next=letters.find(r=>!r.ready);
@@ -116,13 +120,11 @@ function postHero(letters) {
     next?`<span data-post-time="${next.arriveAt}">${deliveryText(next.arriveAt)}</span><span class="post-arrival">${postTime(next.arriveAt)} 送达</span>`:
     "选一张信纸，约好它抵达的时间。";
   const drafts=Array.from(officeMail.drafts.keys()).filter(id=>!id||postById(id));
-  return `<section class="post-hero">
+  return `<section class="post-hero town-banner">${townPicture("letters")}
     <div class="post-intro"><div class="post-kicker">${icon("mailbox")} XIANGYU　POST</div>
       <h2>${intro}</h2><p>${tip}</p>
       <div class="post-buttons">${doBtn("letter",drafts.includes("")?"继续写信":"写一封信","feather","primary")}
         ${pending.length?doBtn("openPost","拆开来信","mail-open","outline",pending[0].id):""}</div></div>
-    <div class="post-illustration" aria-hidden="true"><img src="/letters.svg" alt="">
-      <div class="cancel-stamp">相 遇 邮 局<b>♡</b>${todayKey().replaceAll("-",".")}</div></div>
     </section>
     ${drafts.length?`<div class="post-drafts">${icon("file-pen-line")} 本页暂存
       ${drafts.map(id=>doBtn(id?"answerPost":"letter",officeMail.drafts.get(id).title||"未命名草稿","pencil","link",id)).join("")}</div>`:""}`;
@@ -139,7 +141,14 @@ function lettersPage() {
   const sorted=source.sort((a,b)=>rank(a)-rank(b)||(a.ready?b.arriveAt-a.arriveAt:a.arriveAt-b.arriveAt));
   const selected=groups.find(g=>g[0]===officeMail.filter)||groups[0];
   const list=sorted.filter(selected[2]);
-  return `<div class="stack post-office">${postHero(sorted)}
+  const anniversary=upcoming().find(r=>r.anniversary&&r.target>todayKey());
+  const hero=postHero(sorted);
+  if (!source.length) return `<div class="stack post-office">${hero}
+    <section class="dispatch"><h2>哪天送到？</h2><div>${dispatchDates("letterDay",[
+      [addDays(todayKey(),1),"明天的信"],[addDays(todayKey(),7),"一周后读"],
+      [anniversary?.target||addDays(todayKey(),100),anniversary?"周年纪念日":"100 天后"]])}</div>
+      <p class="sub">寄出前可以修改时间，或选「立即寄出」。投递时间按北京时间计算。</p></section></div>`;
+  return `<div class="stack post-office">${hero}
     <div class="post-tabs" role="group" aria-label="筛选信件">${groups.map(([key,label,fn])=>
       `<button type="button" data-do="postFilter" data-value="${key}" aria-pressed="${selected[0]===key}">${label}<span>${source.filter(fn).length}</span></button>`).join("")}</div>
     ${list.length?`<div class="post-boxes">${list.map(envelope).join("")}</div>`:

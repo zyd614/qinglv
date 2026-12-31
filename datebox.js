@@ -2,7 +2,7 @@
 
 const boxState={};
 function resetDateBox() {
-  Object.assign(boxState,{place:"不限",budget:"100",minutes:"120",weather:"晴朗",pool:"全部",seen:[],pick:"",shelf:"全部",limit:6});
+  Object.assign(boxState,{place:"不限",budget:"100",minutes:"120",weather:"晴朗",pool:"全部",seen:[],pick:"",shelf:"全部",limit:6,editing:false});
 }
 resetDateBox();
 
@@ -52,13 +52,20 @@ function boxFilters(count) {
       ${doBtn("backToBox","回到盲盒","arrow-up","link")}</div></div>`;
 }
 
-function dateMachine() {
-  return `<div class="date-machine" aria-hidden="true">
-    <div class="box-stars">${icon("sparkles")}${icon("sparkle")}${icon("sparkles")}</div>
-    <div class="box-lid"><i></i></div>
-    <div class="box-globe"><div>${["heart","ticket","sun","music","camera","coffee","flower-2","heart","moon"].map(g=>`<i>${icon(g)}</i>`).join("")}</div></div>
-    <div class="box-base"><b></b><i></i><span></span></div>
-  </div>`;
+const boxPresets=[
+  ["零预算","budget","0"],["一小时内","minutes","60"],["下雨天","weather","下雨"],
+  ["宅在家","place","家里"],["异地","place","线上"],["都想去","pool","都想去"]
+];
+function boxQuickFilters(count) {
+  const {editing,place,budget,minutes,weather,pool}=boxState;
+  const summary=[budget==="9999"?"预算不限":budget==="0"?"免费":"≤"+budget+" 元",
+    minutes==="1440"?"时间不限":minutes+" 分钟内",place==="不限"?"":place,weather,pool==="全部"?"":pool].filter(Boolean);
+  return `<div class="box-quick"><div class="box-tags" role="group" aria-label="快速筛选">
+    ${boxPresets.map(([label,key,value],i)=>`<button data-do="boxPreset" data-value="${i}" aria-pressed="${boxState[key]===value}">${label}</button>`).join("")}</div>
+    <button class="link" type="button" aria-expanded="${editing}" aria-controls="boxOptions" data-do="boxOptions">
+      ${icon("sliders-horizontal")}${editing?"收起筛选":"更多条件"}</button></div>
+    <p class="box-summary">${summary.join(" · ")}　${count} 个可选</p>
+    <section id="boxOptions" ${editing?"":"hidden"}>${boxFilters(count)}</section>`;
 }
 function boxCard(q) {
   return `<div class="box-card">
@@ -82,12 +89,15 @@ function boxResult(options) {
       ${weather?doBtn("indoorBox","换到室内","house","primary"):doBtn("resetBox","恢复默认条件","rotate-ccw","outline")}
       ${doBtn("writeIdea","自己添一个","plus","link")}</div>`;
   }
-  if (!pick) return `${dateMachine()}<h2>下一次约会，去哪儿？</h2>
+  if (!pick) return `<div class="town-banner">${townPicture("datebox")}<div><h2>下一次约会，去哪儿？</h2>
     <p class="sub">共 ${options.length} 个点子，抽完前不重复。</p>
-    ${doBtn("drawDate","打开盲盒","dices","primary box-draw")}`;
+    ${doBtn("drawDate","打开盲盒","dices","primary box-draw")}</div></div>`;
+  const recent=boxState.seen.map(id=>options.find(q=>q.id===id)).filter(Boolean).reverse();
   return `${boxCard(pick)}<div class="box-redraw">${options.length===1?
     `<p class="sub">只有这一个符合条件，可以放宽筛选再抽。</p>${doBtn("resetBox","重置条件","rotate-ccw","link")}`:
-    `<span class="sub">${left?"这轮还剩 "+left+" 个":"本轮已抽完"}</span>${doBtn("drawDate",left?"再抽一个":"再来一轮","dices","soft")}`}</div>`;
+    `<span class="sub">${left?"这轮还剩 "+left+" 个":"本轮已抽完"}</span>${doBtn("drawDate",left?"再抽一个":"再来一轮","dices","soft")}`}</div>
+    ${recent.length>1?`<div class="box-tags box-recent" role="group" aria-label="本轮抽过的点子"><b>本轮抽过</b>
+      ${recent.map(q=>`<button type="button" data-do="boxRecall" data-value="${q.id}" aria-pressed="${q.id===pick.id}">${esc(q.title)}</button>`).join("")}</div>`:""}`;
 }
 
 function ideaShelf(ideas) {
@@ -99,7 +109,7 @@ function ideaShelf(ideas) {
     <p class="sub">这里列出所有点子。你的「想去」对另一半可见，两个人都点过就能从「都想去」里抽。</p>
     <div class="box-tags" role="group" aria-label="点子库分类">${groups.map(key=>`<button type="button" data-do="ideaScope" data-value="${key}"
       aria-pressed="${key===shelf}">${key} ${ideas.filter(q=>ideaGroup(q,key)).length}</button>`).join("")}</div>
-    ${visible.length?`<div class="idea-cards">${visible.slice(0,limit).map(q=>`<article>
+    ${visible.length?`<div class="idea-cards">${visible.slice(0,limit).map(q=>`<article data-idea="${q.id}">
       <p class="idea-kicker">${icon(ideaIcon(q.place))}${ideaMeta(q)}</p>
       <h3>${esc(q.title)}</h3><p>${esc(q.detail)}</p>
       <div class="box-sign">${q.author?nameOf(q.author)+" 的点子":""}${ideaMark(q)}</div>
@@ -109,11 +119,57 @@ function ideaShelf(ideas) {
     ${visible.length>limit?doBtn("moreIdeas","查看更多","chevron-down","link"):""}
   </section>`;
 }
+const activeChoice=()=>rowsOf("datechoice").find(r=>["waiting","picked"].includes(r.status));
+function choiceBoard(ideas) {
+  const group=activeChoice(),last=rowsOf("datechoice").find(r=>r.ticket);
+  const recent=last&&dateById(last.ticket);
+  if (!group) return `<section class="choice-start">
+    <div><h2>我挑几个，你来选</h2><p>挑两三个点子发给${nameOf(partner().id)}，选定后就能约时间。</p></div>
+    ${doBtn("makeChoice","挑选点子","list-checks","outline")}
+    ${recent?doBtn("openDate","上次共选 · "+recent.title,"ticket","link",recent.id):""}</section>`;
+  const picked=group.status==="picked";
+  const choices=ideas.filter(q=>picked?group.choice===q.id:group.ideas.includes(q.id));
+  return `<section class="choice-board" id="choiceBoard"><div class="paper-head">
+    <h2>${picked?"选好了，就去这里":isMe(group)?"等"+nameOf(partner().id)+"选一个":"想选哪一个？"}</h2>
+    ${doBtn("closeChoice","结束共选","","link",group.id)}</div><div class="choice-options">
+    ${choices.map(q=>`<article><small>${ideaMeta(q)}</small><h3>${esc(q.title)}</h3>
+      <p>${esc(q.detail)}</p>${picked?doBtn("bookChoice","定时间，发约会票","tickets","primary",group.id):
+        isMe(group)?"":doBtn("chooseIdea","选这个","check","outline",group.id+":"+q.id)}</article>`).join("")}
+    </div></section>`;
+}
+function makeChoice() {
+  const pool=dateIdeas().filter(eligibleIdea);
+  if (pool.length<2) return toast("先放宽筛选条件，至少需要两个点子。");
+  const rank=q=>q.id===boxState.pick?-2:boxState.seen.includes(q.id)?-1:2-ideaCount(q);
+  pool.sort((a,b)=>rank(a)-rank(b));
+  openEditor("挑两三个点子",`<p class="sub">按当前条件筛选，抽过的排在前面。发送后由对方选一个。</p>
+    <div class="choice-list">${pool.map(q=>`<label><input name="idea" value="${q.id}" type="checkbox" ${q.id===boxState.pick?"checked":""}>
+      <span><b>${esc(q.title)}</b><small>${ideaMeta(q)}</small></span></label>`).join("")}</div>`,
+    "发给对方",async()=>{
+      const ideas=new FormData($("editor")).getAll("idea");
+      if (ideas.length<2||ideas.length>3) throw new Error("请选两到三个不同的点子。");
+      await saveTogether("datechoice",{action:"send",ideas});
+      $("choiceBoard")?.scrollIntoView({block:"center"});
+      toast("已发出，等对方来选。");
+    });
+  $("modal").dataset.kind="choice";
+  const inputs=[...$("fields").querySelectorAll('[name="idea"]')];
+  const update=()=>{
+    const n=inputs.filter(el=>el.checked).length;
+    inputs.forEach(el=>el.disabled=n>=3&&!el.checked);
+    $("save").textContent="发给对方 · "+n+"/3";
+    $("save").disabled=n<2;
+  };
+  inputs.forEach(el=>el.onchange=update);
+  update();
+}
 function dateBoxPage() {
   const ideas=dateIdeas(),options=ideas.filter(eligibleIdea);
-  return `<div id="dateBoxDesk" class="stack"><div class="box-grid">${boxFilters(options.length)}
-    <section class="paper box-machine" aria-live="polite">${boxResult(options)}</section></div>
-    ${ideaShelf(ideas)}<div class="box-links">${goPage("dates","查看约会票","link","tickets")}${goPage("calendar","共享日历","link","calendar-days")}</div></div>`;
+  const board=choiceBoard(ideas);
+  return `<div id="dateBoxDesk" class="stack">${activeChoice()?board:""}<div class="box-game">
+    <section class="box-machine" aria-live="polite">${boxResult(options)}</section>
+    ${boxQuickFilters(options.length)}</div>
+    ${activeChoice()?"":board}${ideaShelf(ideas)}<div class="box-links">${goPage("dates","查看约会票","link","tickets")}${goPage("calendar","共享日历","link","calendar-days")}</div></div>`;
 }
 function drawDate() {
   const pool=dateIdeas().filter(eligibleIdea);
@@ -123,6 +179,7 @@ function drawDate() {
     boxState.seen=[];
     next=pool.length===1?pool:pool.filter(q=>q.id!==boxState.pick);
   }
+  boxState.editing=false;
   boxState.pick=next[Math.floor(Math.random()*next.length)].id;
   boxState.seen.push(boxState.pick);
   renderBook();
@@ -138,7 +195,7 @@ function changeDateFilter(key,value) {
   boxState.seen=[];
   renderBook();
   const focus=[...document.querySelectorAll(".box-choices button")].find(b=>b.dataset.filter===key&&b.dataset.value===value);
-  focus?.focus({preventScroll:true});
+  if (boxState.editing) focus?.focus({preventScroll:true});
 }
 function writeIdea() {
   openEditor("往盲盒里添个点子",`<p class="sub">两个人都能看见、抽取或邀约。</p>
@@ -160,7 +217,39 @@ function writeIdea() {
 }
 Object.assign(extraPages,{datebox:dateBoxPage});
 Object.assign(extraActions,{
-  drawDate,writeIdea,
+  drawDate,writeIdea,makeChoice,
+  chooseIdea:value=>{
+    const [id,idea]=value.split(":"),group=activeChoice();
+    if (group?.id===id) return saveTogether("datechoice",{action:"pick",id,idea,rev:group.rev});
+  },
+  closeChoice:id=>{
+    const group=activeChoice();
+    if (group?.id===id&&confirm("结束这次共选？不会删除原点子。"))
+      return saveTogether("datechoice",{action:"close",id,rev:group.rev});
+  },
+  bookChoice:id=>{
+    const group=activeChoice(),q=group&&ideaById(group.choice);
+    if (!q||group.id!==id) return toast("共选已经更新，请重新查看。");
+    inviteEditor({title:q.title,note:ideaNote(q),place:({"家里":"家里","线上":"视频通话"})[q.place],
+      choiceId:id,choiceRev:group.rev});
+  },
+  boxOptions:()=>{
+    boxState.editing=!boxState.editing;
+    renderBook();
+    document.querySelector("[data-do=boxOptions]").focus({preventScroll:true});
+  },
+  boxPreset:index=>{
+    const [,key,value]=boxPresets[index];
+    const defaults={budget:"100",minutes:"120",weather:"晴朗",place:"不限",pool:"全部"};
+    changeDateFilter(key,boxState[key]===value?defaults[key]:value);
+    document.querySelector('[data-do=boxPreset][data-value="'+index+'"]').focus({preventScroll:true});
+  },
+  boxRecall:id=>{
+    if (!boxState.seen.includes(id)) return;
+    boxState.pick=id;
+    renderBook();
+    document.querySelector(".box-card")?.scrollIntoView({block:"center"});
+  },
   backToBox:()=>document.querySelector(".box-machine").scrollIntoView({block:"center"}),
   boxFilter:(value,button)=>changeDateFilter(button.dataset.filter,value),
   indoorBox:()=>changeDateFilter("place","室内"),

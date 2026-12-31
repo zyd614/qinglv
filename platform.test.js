@@ -579,6 +579,7 @@ test("双人游戏隔离、过期回合拒绝、五子棋胜负判定与猜词�
   }
   const win=await a.post(path,{revision,index:64});
   assert.equal(win.game.winner,(await a.get()).user.id);
+  assert.deepEqual((await b.get(path)).game.moves,[0,10,16,25,32,40,48,55,64]);
   await b.post(path,{revision:revision+1,index:124},409);
   await a.post("game/sketch",start);
   await a.post("game/sketch",{revision:1,drawing:[[1,30,40,70,80]],word:"谜底"});

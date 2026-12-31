@@ -1,0 +1,263 @@
+/* Each painting is its own crop. Keep the source aspect ratio even in a narrow tile. */
+.town-picture {
+  display:block;container-type:size;position:relative;overflow:hidden;isolation:isolate;
+  background:var(--wash);--print:url("/town-play.webp");--x:0%;--y:0%;
+}
+.town-picture::before {
+  content:"";position:absolute;top:50%;left:50%;translate:-50% -50%;
+  width:100%;width:max(100%,150cqh);aspect-ratio:3/2;
+  background:var(--print) var(--x) var(--y)/202% 202% no-repeat;
+}
+:is(.art-quiz,.art-kiss,.art-hundred,.art-photo) {--print:url("/town-dates.webp");}
+:is(.art-sketch,.art-quiz,.art-companion,.art-hundred) {--x:100%;}
+:is(.art-gomoku,.art-photo,.art-companion,.art-hundred) {--y:100%;}
+.art-dates {--print:url("/shore-summer.webp");}
+.art-dates::before {background-size:cover;background-position:center;}
+:is(.art-datebox,.art-gifts,.art-letters,.art-coupons) {--print:url("/town-shops.webp");}
+:is(.art-datebox,.art-gifts,.art-letters,.art-coupons)::before {
+  width:max(100%,400cqh);aspect-ratio:4/1;background-size:102% 408%;
+  left:var(--subject,75%);translate:calc(-1 * var(--subject,75%)) -50%;background-position-x:center;
+}
+.art-gifts {--y:33.44%;}
+.art-letters {--y:66.56%;}
+.art-coupons {--y:100%;--subject:72%;}
+#signed .index-groups .illustrated-link {grid-template-columns:82px minmax(0,1fr) 16px;}
+.index-line .town-picture {height:64px;border-radius:8px;--subject:86%;}
+.index-line .art-coupons {--subject:74%;}
+.index-cover.play {position:relative;isolation:isolate;}
+.index-cover.play .primary::after {content:"";position:absolute;inset:0;z-index:1;}
+.index-cover.play .link {position:relative;z-index:2;}
+#signed .index-cover.play+.index-groups {row-gap:38px;}
+#signed .index-cover.play+.index-groups section {column-gap:clamp(14px,2vw,26px);row-gap:20px;}
+#signed .index-cover.play+.index-groups h2 {margin-bottom:-6px;}
+#signed .index-groups .illustrated-link:has(.waiting) .waiting {color:var(--accent);font-weight:600;}
+#signed .index-cover.play+.index-groups .illustrated-link {
+  grid-template-columns:minmax(0,1fr) 17px;border:0;padding:0;gap:9px 2px;align-content:start;align-items:start;
+}
+.index-cover.play+.index-groups .town-picture {
+  grid-column:1/-1;aspect-ratio:1.74;width:100%;height:auto;border-radius:13px;
+}
+.index-cover.play+.index-groups .illustrated-link b {font-weight:560;}
+.index-cover.play+.index-groups .illustrated-link svg {margin-top:3px;opacity:1;}
+.index-cover.play+.index-groups .illustrated-link p {
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-wrap:pretty;
+}
+@media(min-width:941px) {
+  #signed .index-cover.play+.index-groups section:has(>[data-page=memory]) {grid-template-columns:repeat(3,minmax(0,1fr));}
+}
+@media(max-width:940px) {
+  .index-cover.play+.index-groups [data-page=gomoku] {grid-column:1/-1;}
+  .index-cover.play+.index-groups [data-page=gomoku] .town-picture {aspect-ratio:3.1;}
+  .index-cover.play+.index-groups [data-page=gomoku] .town-picture::before {top:40%;}
+}
+@media(prefers-reduced-motion:no-preference) and (hover:hover) {
+  .index-line .town-picture::before {transition:scale .4s ease-out;}
+  .index-line:is(:hover,:focus-visible) .town-picture::before {scale:1.05;}
+}
+
+/* A dedicated page header replaces the site chrome once the scene has loaded.
+   The loading and retry screens keep their normal navigation. */
+#signed:has(>#journal:not([hidden]) #page>:is(.arcade,.companion))>:is(.top,#bulletin) {display:none;}
+#signed #journal:has(#page>:is(.arcade,.companion)) {max-width:none;width:100%;margin:0;padding:0;min-height:100vh;min-height:100dvh;}
+#signed #journal .desk-back {display:inline-flex;align-items:center;gap:7px;min-height:42px;color:inherit;font-size:14px;}
+#signed #journal .desk-back svg {width:18px;height:18px;}
+
+.art-redemptions {--print:url("/town-dates.webp");--y:100%;--x:100%;}
+#signed .town-banner {
+  --paper-color:#fffaf0;position:relative;display:flex;isolation:isolate;align-items:center;min-height:clamp(238px,22vw,320px);
+  padding:26px 5%;overflow:hidden;border:none;background:var(--paper-color);border-radius:16px;color:var(--ink);
+}
+#signed .town-banner>.town-picture {position:absolute;inset:0;z-index:-1;background:var(--paper-color);}
+.town-banner>.town-picture:after {content:"";position:absolute;inset:0;background:linear-gradient(90deg,#fff7eae8,#fff7ead6 30%,transparent 66%);}
+#signed .town-banner>div {max-width:51%;overflow-wrap:anywhere;}
+#signed .town-banner h2 {font:550 clamp(22px,2.15vw,31px)/1.45 var(--title);text-wrap:balance;max-width:none;}
+#signed .town-banner p {font-size:14px;line-height:1.8;max-width:none;}
+#signed .town-banner .ribbon {max-width:none;overflow-wrap:anywhere;}
+.first-gift p {margin:8px 0 20px;}
+#signed .post-columns.first-parcel {grid-template-columns:1fr;gap:30px;}
+.dispatch>div {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin:15px 0;}
+.dispatch button {padding:14px 18px;gap:8px;display:grid;grid-template-columns:minmax(0,1fr) 20px;text-align:left;
+  background:color-mix(in srgb,#fff 63%,var(--bg));border-block:1px solid var(--line);}
+.dispatch button:hover,.rail-picks button:hover {background:var(--wash);}
+.dispatch button svg {grid-column:2;grid-row:1/3;color:var(--accent);width:16px;}
+.dispatch button time {color:var(--accent);font:italic 21px/1.5 Georgia,serif;}
+.dispatch button b {font-size:14px;font-weight:510;overflow-wrap:anywhere;}
+.wrap-picker {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 18px;}
+.wrap-picker button {border:1px solid var(--line);padding:22px 0 8px;display:block;border-radius:9px;color:var(--copy);font-size:13px;}
+.wrap-picker [aria-pressed=true] {border-color:var(--accent);background:var(--wash);}
+.wrap-picker .parcel {width:54px;margin:6px auto 13px;}
+.wrap-picker .parcel span::before,.wrap-picker .parcel span::after {border-width:4px;}
+#signed #couponDesk .cp-ideas>div+div {grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;}
+.cp-ideas button {text-align:left;align-items:center;padding:18px 16px;gap:14px;}
+.cp-ideas button svg {width:24px;height:24px;flex:none;}
+.cp-ideas button>span {border-left:1px dashed currentColor;padding-left:14px;display:grid;gap:6px;}
+.cp-ideas button b {font-size:16px;font-weight:600;}
+.cp-ideas button small {font-size:13px;line-height:1.8;color:var(--copy);}
+#redemptionBook .cp-unwritten {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);padding:0;overflow:hidden;align-items:center;}
+.cp-unwritten .art-redemptions {width:100%;height:100%;min-height:320px;}
+.cp-unwritten>div {padding:32px 20px;}
+.rail-empty>img,.rail-art {aspect-ratio:2.35;object-fit:cover;object-position:50% 60%;}
+.rail-picks button {display:grid;width:100%;grid-template-columns:24px minmax(0,1fr) 16px;
+  text-align:left;gap:12px;padding:16px 2px;border-bottom:1px solid var(--line);overflow-wrap:anywhere;}
+.rail-picks svg {color:var(--accent);}
+.rail-picks button b {font-weight:540;font-size:15px;}
+.rail-picks small {display:block;color:var(--muted);margin-top:4px;}
+@media(max-width:900px) {
+  #signed #couponDesk .cp-ideas>div+div {grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;}
+  .dispatch>div {gap:10px;}
+}
+@media(max-width:720px) {
+  #signed .town-banner {display:block;padding:0;background:#fff8ed;text-align:center;}
+  #signed .town-banner>.town-picture {position:relative;aspect-ratio:2.2;width:100%;z-index:0;--subject:91%;}
+  #signed .town-banner>.art-coupons {--subject:80%;}
+  .town-banner>.town-picture:after {content:none;}
+  #signed .town-banner>div {padding:19px 14px 24px;max-width:none;text-align:center;}
+  #signed .town-banner h2 {font-size:21px;margin-top:0;}
+  .town-banner .post-buttons,.town-banner .cp-buttons,.town-banner .post-kicker,.town-banner .ribbon {justify-content:center;}
+  #signed .town-banner :is(.post-kicker,.ribbon) {margin:0 auto 6px;display:flex;}
+  .dispatch button {display:flex;padding:12px;justify-content:start;gap:16px;}
+  .dispatch button time {font-size:18px;flex:none;}
+  .dispatch button svg {margin-left:auto;}
+  .dispatch>div {grid-template-columns:1fr;}
+  #redemptionBook .cp-unwritten {grid-template-columns:1fr;}
+  .cp-unwritten .art-redemptions {min-height:0;aspect-ratio:1.6;}
+  .cp-ideas button {padding:15px 13px;gap:7px;display:grid;align-items:start;grid-template-rows:24px 1fr;justify-content:start;}
+  .cp-ideas button>span {padding:0;border:none;}
+  .cp-ideas button small {border-top:1px dashed currentColor;padding-top:8px;}
+}
+
+/* Life: seven real calendar dates and ten independent destinations. */
+:is(.art-events,.art-milestone,.art-wishes,.art-future) {--print:url("/town-plans.webp");}
+:is(.art-distance,.art-moods,.art-ledger,.art-goals) {--print:url("/town-life.webp");}
+:is(.art-milestone,.art-future,.art-moods,.art-goals) {--x:100%;}
+:is(.art-wishes,.art-future,.art-ledger,.art-goals) {--y:100%;}
+#signed .index-cover.life {display:block;padding:0;border:0;}
+.life-week {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.38fr);gap:6%;align-items:center;
+  border-block:1px solid var(--line);padding:22px 1%;}
+.life-calendar {display:block;color:var(--ink);}
+.life-calendar :is(span,p) {display:flex;gap:7px;align-items:center;color:var(--accent);font-size:14px;margin:0;}
+.life-calendar svg {width:16px;}
+#signed .life-calendar h1 {font:550 clamp(21px,2.05vw,28px)/1.5 var(--title);overflow-wrap:anywhere;}
+.life-days {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;}
+.life-days a {display:grid;justify-items:center;padding:14px 0 11px;gap:7px;color:var(--copy);border-radius:13px;}
+.life-days a:hover {background:var(--wash);}
+.life-days a[aria-current] {background:var(--accent);color:white;}
+.life-days small {font-size:12px;}
+.life-days b {font:400 23px/1.2 Georgia,serif;}
+.life-days i {height:4px;width:4px;background:currentColor;border-radius:50%;}
+#signed .index-cover.life+.index-groups {grid-template-columns:1fr;gap:38px;}
+#signed .index-cover.life+.index-groups section {
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:15px clamp(12px,1.7vw,24px);
+}
+#signed .index-cover.life+.index-groups h2 {grid-column:1/-1;margin:0;}
+#signed .index-cover.life+.index-groups .index-line {
+  grid-template-columns:minmax(0,1fr) 15px;gap:8px 2px;align-items:start;align-content:start;padding:0;border:none;
+}
+.index-cover.life+.index-groups .index-line .town-picture {
+  aspect-ratio:1.48;width:100%;height:auto;grid-column:1/-1;border-radius:12px;
+}
+.index-cover.life+.index-groups .index-line b {font-weight:550;}
+.index-cover.life+.index-groups .index-line svg {margin-top:4px;}
+.index-cover.life+.index-groups .index-line p {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+#signed .occasion-print:before {display:none;}
+:is(.wish-cover,.bill-print,.occasion-print)>.town-picture {
+  position:absolute;inset:0 0 0 42%;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 42%);
+}
+.bill-print.bill-large>.town-picture {opacity:.22;}
+.bill-print>div {width:fit-content;text-shadow:0 0 6px var(--bg);}
+.occasion-print h3 {overflow-wrap:anywhere;max-width:62%;text-shadow:0 0 5px var(--bg);}
+.saving-empty h2 {font-weight:530;font-size:18px;}
+.goal-starters {display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:16px 0;}
+#printView.celebration .town-picture {width:min(100%,540px);aspect-ratio:2.4;border-radius:10px;print-color-adjust:exact;}
+@media(max-width:890px) {
+  .life-week {grid-template-columns:1fr;padding:10px 0 14px;gap:12px;}
+  .life-calendar {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 16px;}
+  .life-calendar span {grid-column:1/-1;}
+  #signed .life-calendar h1 {margin:0;}
+  .life-days a {padding:9px 0 6px;gap:5px;min-height:73px;}
+  #signed .index-cover.life+.index-groups section {grid-template-columns:repeat(2,minmax(0,1fr));gap:19px 15px;}
+  #signed .index-cover.life+.index-groups .index-line:first-of-type {grid-column:1/-1;
+    grid-template-columns:43% minmax(0,1fr) 16px;align-items:center;column-gap:14px;}
+  #signed .index-cover.life+.index-groups .index-line:first-of-type .town-picture {grid-column:1;}
+}
+@media(max-width:640px) {
+  #signed .wish-cover>div {padding:20px 17px;}
+  #signed .wish-cover>.town-picture {position:relative;inset:auto;mask-image:none;aspect-ratio:2.32;}
+  .goal-starters .outline {font-size:13px;min-height:40px;padding:8px;}
+  .bill-print>div {text-shadow:0 0 5px var(--bg),0 0 8px var(--bg);}
+  .bill-print>.town-picture {left:48%;mask-image:linear-gradient(90deg,transparent,#000 60%);}
+  #signed .index-cover.life+.index-groups {margin-top:20px;}
+}
+
+#signed .life-days a {display:grid;grid-template-rows:auto auto 5px;grid-template-columns:minmax(0,1fr);white-space:nowrap;}
+#signed .life-days small {color:inherit;}
+#signed .life-calendar {display:block;text-align:left;}
+#signed .life-calendar p {justify-content:start;margin:0;}
+#signed .life-week {border-top:0;padding-top:4px;}
+#signed .life-week .life-calendar span {color:var(--accent);}
+#signed .life-week .life-calendar h1 {margin-block:5px;}
+:is(.art-album,.art-messages,.art-trips,.art-mine) {--print:url("/town-journal.webp");}
+:is(.art-messages,.art-mine) {--x:100%;}
+:is(.art-trips,.art-mine) {--y:100%;}
+.index-cover.record>.town-picture {width:100%;height:clamp(118px,15vw,192px);border-radius:11px;}
+.index-portraits {position:relative;isolation:isolate;align-self:stretch;min-height:140px;}
+.index-portraits .art-mine {position:absolute;inset:0;border-radius:13px;z-index:-1;}
+#signed .index-portraits .avatar {align-self:end;width:43px;height:43px;font-size:15px;border:3px solid var(--bg);transform:translateY(14px);}
+#signed .index-portraits .avatar+.avatar {margin-left:-7px;}
+#signed :is(.mine-tools,.record-tools,.recent-days,.recall-more) {display:flex;align-items:center;gap:12px 22px;flex-wrap:wrap;}
+#signed .mine-tools {padding:12px 0;border-bottom:1px solid var(--line);gap:9px clamp(12px,4vw,40px);}
+#signed .record-tools {margin:18px 0;}
+#signed .record-tools .recall-link {margin:0;padding:10px 18px;gap:12px;width:auto;}
+#signed .recent-days {font-size:13px;color:var(--muted);margin-left:auto;gap:12px;}
+#signed .recent-days .link {font-size:14px;}
+#signed .recall-more {margin-block:12px;gap:6px 18px;}
+.recall-more label {display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);}
+.recall-more input {width:154px;padding:6px 10px;}
+#signed .recall-more [aria-pressed=true] {color:white;background:var(--accent);padding:5px 10px;border-radius:6px;}
+#signed #journal[data-page=mine] .index-line>svg:first-child {width:36px;height:36px;border-radius:11px;background:var(--wash);padding:8px;}
+#signed #journal[data-page=mine] .index-line {grid-template-columns:36px minmax(0,1fr) 16px;}
+#signed #journal[data-page=mine] .index-line b {font-weight:520;}
+.home-activity {margin:8px 0 18px;padding:14px 15px;background:var(--wash);border-left:3px solid var(--accent);border-radius:4px 12px 12px 4px;}
+.home-activity button:first-child {display:grid;grid-template-columns:36px minmax(0,1fr) 18px;gap:12px;width:100%;text-align:left;}
+.home-activity button:first-child .avatar {height:36px;width:36px;}
+.home-activity button:first-child :is(small,b) {display:block;overflow-wrap:anywhere;}
+#signed .home-activity small {color:var(--accent);font-size:13px;}
+.home-activity b {font-size:15px;font-weight:540;margin-top:3px;}
+.home-activity .link {margin:6px 0 -6px 48px;font-size:13px;}
+#signed .index-cover.play .primary {transform:none;}
+#signed .box-machine:has(.town-banner) {background:none;}
+#signed .life-days a:hover {text-decoration:none;}
+@media(max-width:890px) {
+  #signed .life-calendar {display:grid;}
+  #signed .life-week .life-calendar h1 {margin:0;}
+  #signed .recent-days {margin-left:0;}
+  #signed .mine-tools {justify-content:space-around;column-gap:7px;}
+  #signed .mine-tools .link {font-size:13px;gap:4px;}
+}
+@media(max-width:420px) {
+  #signed .recall-more {gap:4px 10px;}
+  #signed .recall-more .link {font-size:13px;}
+  .recall-more input {width:135px;}
+  .recall-more label {width:100%;}
+  #signed .life-calendar p {font-size:12px;}
+  #signed .dispatch button time {font-size:16px;}
+}
+
+#signed .occasion-print h3 {max-width:none;}
+#signed .occasion-print>div {width:53%;}
+#signed .index-cover.record>.town-picture {width:min(100%,310px);margin-left:auto;}
+#signed .index-cover.record .town-picture {--print:url("/town-dates.webp");--x:0%;--y:100%;}
+#signed #dateBoxDesk .box-game>.box-machine {background:transparent;}
+#signed .index-groups .index-line p {text-wrap:pretty;}
+#signed .life-days a {color:var(--copy);}
+#signed .life-days a[aria-current] {color:white;}
+
+.diary-week {margin-top:26px;}
+.diary-strip {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:14px 0 18px;}
+#signed .diary-strip :is(button,a) {display:grid;gap:5px;justify-items:center;grid-template-columns:minmax(0,1fr);color:var(--accent);font-size:14px;}
+.diary-strip span {display:grid;place-items:center;width:100%;aspect-ratio:1;overflow:hidden;border-radius:8px;background:var(--wash);}
+.diary-strip img {width:100%;height:100%;object-fit:cover;}
+.diary-strip a span {background:transparent;color:var(--muted);border:1px dashed var(--line);}
+.diary-strip :hover>span {outline:1px solid var(--accent);}
+#signed .recall-kinds {row-gap:0;}
+@media(max-width:355px) {#signed .recall-kinds {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));}}

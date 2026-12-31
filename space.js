@@ -184,7 +184,20 @@ function todayFeature(item) {
   return `<button type="button" class="today-feature first-entry" data-action="post">
     <img src="/camera.svg" alt="">${copy("第一篇日常","今天拍了什么？","","去写")}</button>`;
 }
+function homeInteractions(pending) {
+  if (!pending.length) return "";
+  const top=pending[0];
+  return `<div class="home-activity"><button type="button" data-do="readInteraction" data-value="${esc(top.id)}">
+    ${avatar(partner())}<span><small>${nameOf(partner().id)} · ${time(top.at)}</small><b>${esc(top.body)}</b></span>${icon("chevron-right")}</button>
+    ${pending.length>1?doBtn("showUnread","还有 "+(pending.length-1)+" 条未读","bell","link"):""}</div>`;
+}
+extraActions.showUnread=()=>{
+  viewOptions.onlyUnread=true;
+  navigate("inbox");
+  document.querySelector(".activity-paper")?.scrollIntoView({block:"center"});
+};
 function todayTogether(updates,agenda) {
+  const pending=interactionFeed().filter(r=>!r.seen);
   const next=agenda.find(item=>item.diff>=0&&!(updates[0]?.ticket&&item.id===updates[0].ticket)&&item.label!==updates[0]?.label);
   const today=todayKey(),week="日一二三四五六"[new Date(today).getUTCDay()];
   return `<section class="today-page" aria-label="今天">
@@ -192,7 +205,8 @@ function todayTogether(updates,agenda) {
       <h2>今天 <time datetime="${today}">${today.slice(5).replace("-"," / ")}　周${week}</time></h2>
       ${goPage("inbox",updates.length?"全部提醒 · "+updates.length:"提醒","link","bell")}
     </div>
-    ${todayFeature(updates[0])}
+    ${homeInteractions(pending)}
+    ${!pending.length||updates.some(r=>r.key!==pending[0].key)?todayFeature(updates.find(r=>r.key!==pending[0]?.key)):""}
     <div class="today-heading"><h2>常用</h2>${doBtn("editShortcuts","调整","sliders-horizontal","link")}</div>
     <div class="today-topics">${homeShortcuts().map(key=>shortcutLink(key,next)).join("")}</div>
   </section>`;

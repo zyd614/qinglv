@@ -2,6 +2,7 @@
 const {randomUUID}=require("node:crypto");
 const {fail}=require("./database");
 const {togetherState}=require("./together");
+const {togetherCatalog}=require("./catalog");
 const {retire,usage,forgetPhotos}=require("./media");
 const {listRecycle}=require("./recycling");
 const {personalPlans,forgetWishContributions}=require("./wish-details");
@@ -56,6 +57,11 @@ function personalExport(store,user) {
         if (!/^little:\d{1,2}$/.test(row.target)&&!ownActivities.has(row.target.split(":")[1])) delete row.target;
       }
       if (row.kind==="expense"&&!ownTrips.has(row.tripId)) delete row.tripId;
+      if (row.kind==="datechoice") {
+        delete row.choice;
+        delete row.ticket;
+        row.ideas=row.ideas.filter(id=>ownActivities.has(id)||togetherCatalog.ideas.some(q=>q.id===id));
+      }
       if (["meetnote","couponmemo"].includes(row.kind)&&!ownActivities.has(row.ticket)) delete row.ticket;
       if (["meet","littlenote","littledone","littlewant"].includes(row.kind)&&row.item&&
           !/^\d{1,2}$/.test(row.item)&&!ownActivities.has(row.item)) delete row.item;
@@ -80,6 +86,8 @@ function personalExport(store,user) {
         if (!result.wishes.some(w=>w.id===row.wish)) delete row.wish;
       }
       if (row.kind==="meet") {
+        delete row.lastActor;
+        delete row.lastAction;
         for (const field of ["offer","slot"]) if (row[field]?.by!==user.id) delete row[field];
         if (!result.wishes.some(w=>w.id===row.wish)) delete row.wish;
       }

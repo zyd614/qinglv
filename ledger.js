@@ -58,22 +58,8 @@ function ledgerToolbar({month,view,trip},trips) {
       ${month!==todayKey().slice(0,7)?doBtn("billMonth","本月","","link",todayKey().slice(0,7)):""}</div>`}</div>`;
 }
 
-// A small two-ink landscape printed on the edge of each monthly sheet.
-function billSketch() {
-  return `<svg class="bill-sketch" viewBox="0 0 300 108" fill="none" aria-hidden="true">
-    <circle cx="210" cy="42" r="29" fill="#dda35e" opacity=".56"/>
-    <path d="M2 85Q67 30 113 53T199 59T300 45V108H0Z" fill="currentColor" opacity=".09"/>
-    <path d="M0 96C80 52 85 94 175 67S265 79 300 63V108H0Z" fill="currentColor" opacity=".14"/>
-    <g stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M52 87Q100 93 159 74T300 83M79 104Q147 64 256 103M117 34q7 -3 11 4q2 -6 10 -7M95 24q5 -2 7 3q3 -6 7 -5"/>
-      <path d="M155 73V53l19 -18 17 18v15M191 53h32v16M174 35h31l18 18h-32z" fill="var(--bg)"/>
-      <path d="M174 35h31l18 18h-32z" fill="currentColor"/><path d="M169 69V56h9v11M201 61h3m8 0h3M144 74v-9m-29 17V59m125 11V40"/>
-      <path d="M115 43q-18 35 0 31q18 4 0 -31Zm29 11q-12 20 0 16q10 1 0 -16Zm96 -31q-21 46 0 37q18 6 0 -37Z" fill="currentColor"/>
-      <path d="M31 91l2 4 3 -6m38 -7l2 5 3 -6m191 -7l4 4 3 -6m-91 16l3 4 3 -7"/>
-    </g></svg>`;
-}
 function billHero(label,amount,sub="") {
-  return `<div class="bill-print${amount>=100000000?" bill-large":""}">${billSketch()}<div><b>${label}</b><strong>${yuan(amount)}</strong>${sub?`<p>${sub}</p>`:""}</div></div>`;
+  return `<div class="bill-print${amount>=100000000?" bill-large":""}">${townPicture(tab==="goals"?"goals":"ledger")}<div><b>${label}</b><strong>${yuan(amount)}</strong>${sub?`<p>${sub}</p>`:""}</div></div>`;
 }
 function billLimit(label,value,limit) {
   const left=limit-value;
@@ -182,12 +168,18 @@ function ledgerPage() {
     ${view==="split"?`<p class="bill-hint">点开一笔支出即可查看分摊、标记结清。已结清的支出仍计入实付和承担金额。</p>`:""}</aside>
     ${billList(entries,route,lookup)}</div></section>`;
 }
+function savingEstimate(remaining,days) {
+  if (days==null||!(days>=0)) return "";
+  if (remaining<=0) return "已存金额达到目标。";
+  const weeks=Math.ceil((days+1)/7);
+  return "含今天还有 "+(days+1)+" 天，按 "+weeks+" 周算，两人合计每周约存 "+yuan(Math.ceil(remaining/weeks))+"。";
+}
 function goalSheet(g,items) {
   const amount=totalAmount(items),left=g.amount-amount,days=g.day?daysFrom(g.day):null;
   const deadline=days===null?"未设日期":g.day+(left<=0?"":days<0?" · 已到期":days===0?" · 今天到期":` · 还有 ${days} 天`);
   const percent=left<=0?100:Math.floor(amount*100/g.amount);
   return `<article class="saving-sheet"><header><h2>${esc(g.title)}</h2><div>${billControls(g,"goal")}</div></header>
-    <p>${deadline}</p><div class="saving-amount"><strong>${yuan(amount)}</strong><span>${percent}%</span></div>
+    <p>${deadline}</p>${left>0&&days!=null&&days>=0?`<p>${savingEstimate(left,days)}</p>`:""}<div class="saving-amount"><strong>${yuan(amount)}</strong><span>${percent}%</span></div>
     ${progress(amount,g.amount)}<p>目标 ${yuan(g.amount)} · ${left<=0?"已达成"+(left<0?"，多存了 "+yuan(-left):""):"还差 "+yuan(left)}</p>
     ${doBtn("deposit","记录存入","plus","soft",g.id)}
     ${billContributions(items,true)}
@@ -205,7 +197,9 @@ function goalsPage() {
     <div class="saving-lead">${billHero("两人累计存入",totalAmount(all),`已实现 ${done} 项 · 进行中 ${goals.length-done} 项`)}</div>
     <p class="bill-hint">两个人都可以记录存入，这里不会实际转账。</p>
     <div class="saving-grid">${goals.map(g=>goalSheet(g,byGoal[g.id]||[])).join("")||
-      `<section class="saving-empty">${blank("先定一个目标吧，比如下一趟旅行的车票。","piggy-bank")}${doBtn("goal","一起定目标","plus","outline")}</section>`}</div></section>`;
+      `<section class="saving-empty"><h2>想先为哪件事存钱？</h2>
+        <div class="goal-starters">${["周末短途旅行","我们的新家","周年纪念礼物"].map((label,i)=>doBtn("goalIdea",label,["plane","house","gift"][i],"outline",label)).join("")}</div>
+        <p class="bill-hint">选好目标后，填写金额和日期，看看每周需要存多少。</p></section>`}</div></section>`;
 }
 function mountLedger() {
   const picker=$("billPicker"),trip=$("billTrip");
@@ -294,11 +288,26 @@ Object.assign(extraActions,{
       `<p class="sub">旅行预算包含在总预算中。旅行分类和关联足迹的支出都会计入旅行预算，每笔只计一次。</p>`,
       data=>saveTogether("budget",{...data,month,rev:b?(b.rev||1):0}));
   },
-  goal:id=>{
+  goalIdea:title=>extraActions.goal("",title),
+  goal:(id,starter="")=>{
     const g=rowsOf("goal").find(r=>r.id===id);
-    billEditor(g?"编辑目标":"建立共同目标",inputBox("title","想一起实现的事","text",g?.title||"")+
+    billEditor(g?"编辑目标":"建立共同目标",inputBox("title","想一起实现的事","text",g?.title||(typeof starter==="string"?starter:""))+
       moneyBox("amount","目标金额（元）",g?.amount)+inputBox("day","计划完成日期（可选）","date",g?.day||"",""),
       data=>saveTogether("goal",{...data,...(g?{id,rev:g.rev||0}:{})}));
+    const {amount,day}=$("editor").elements;
+    const saved=totalAmount(rowsOf("deposit").filter(d=>d.goal===id));
+    const hint=document.createElement("p");
+    hint.className="bill-hint";
+    hint.setAttribute("role","status");
+    day.closest("label").after(hint);
+    const estimate=()=>{
+      const cost=Math.round(Number(amount.value)*100),days=daysFrom(day.value);
+      hint.textContent="";
+      if (!(cost>0&&days>=0&&Number.isSafeInteger(cost))) return;
+      hint.textContent=savingEstimate(cost-saved,days);
+    };
+    amount.oninput=day.oninput=estimate;
+    estimate();
   },
   deposit:id=>{
     const g=rowsOf("goal").find(r=>r.id===id);

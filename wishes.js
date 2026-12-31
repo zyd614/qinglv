@@ -101,7 +101,7 @@ function wishCover(future) {
   const all=state.wishes,done=all.filter(w=>w.completed).length;
   const both=all.filter(w=>!w.completed&&wishPicks(w).length===2).length;
   const plans=all.filter(w=>!w.completed&&(wishYear(w)||wishSteps(w).length||w.plan.goal)).length;
-  return `<header class="wish-cover">${wishArt()}<div><h1>${future?"人生计划":"我们的心愿单"}</h1>
+  return `<header class="wish-cover">${townPicture(future?"future":"wishes")}<div><h1>${future?"人生计划":"我们的心愿单"}</h1>
     <p>${all.length?future?`${plans} 项已安排，${all.length-done-plans} 项还在构想`:
       `已实现 ${done} / ${all.length} 个心愿 · ${both} 个两人都想先做`:future?"先约定一个年份，再写下第一步。":"第一件想一起做的事是什么？"}</p>
     <div class="wish-links">${cmd("addWish",future?"新计划":"许个心愿","plus","primary")}

@@ -59,11 +59,10 @@ function giftPage() {
   const from=g=>isMe(g)?"送给 "+nameOf(partner().id):nameOf(g.author)+" 送给你";
   function feature(g) {
     if (id&&!picked) return `<div class="parcel-stage"><h2>这份礼物已撤回或不可用</h2>${doBtn("openGift","返回礼盒","arrow-left","outline")}</div>`;
-    if (!g) return `<div class="parcel-stage first-gift">
-      ${giftArt(state.user.theme==="ocean"?"sea":"rose")}
+    if (!g) return `<div class="first-gift town-banner">${townPicture("gifts")}<div>
       <h2>第一份礼物，送给${nameOf(partner().id)}</h2>
-      <p>${next?esc(next.label):"写下一句话，挑个日子让对方拆开。"}</p>
-      ${doBtn("gift","准备礼物","gift","primary",next?.target||"")}</div>`;
+      <p>写好卡片，等约定的日子再拆封。</p>
+      ${doBtn("gift","准备礼物","gift","primary",next?.target||"")}</div></div>`;
     const reply=replies.get(g.id),mine=isMe(g);
     return `<article class="parcel-stage" data-gift="${g.id}">
       <div class="parcel-meta"><span>${from(g)}</span><time>${g.day.replaceAll("-",".")} 拆封</time></div>
@@ -79,9 +78,11 @@ function giftPage() {
   }
   return `<div class="post-center">
     <header><h1>惊喜礼盒</h1>${gifts.length?doBtn("gift","送礼物","plus","primary"):goPage("events","看纪念日","link","calendar-days")}</header>
-    <div class="post-columns">
+    <div class="post-columns${gifts.length||id?"":" first-parcel"}">
       ${feature(selected)}
-      <aside class="parcel-list">
+      ${!gifts.length&&!id?`<section class="dispatch"><h2>选个拆礼物的日子</h2>
+        <div>${dispatchDates("gift",[[today,"今天就拆"],[addDays(today,1),"明天给你"],[next?.target||addDays(today,7),next?.title||"一周后"]])}</div></section>`:""}
+      <aside class="parcel-list" ${gifts.length?"":"hidden"}>
         <header><h2>往来礼物</h2>
           <select id="giftYear" aria-label="按拆封年份查看"><option value="">全部年份</option>
             ${years.map(y=>`<option ${year===y?"selected":""} value="${y}">${y} 年</option>`).join("")}</select>
@@ -140,6 +141,26 @@ function giftEditor(day) {
       toast("礼盒已送出。");
     });
   const fields=$("editor").elements;
+  const preview=document.createElement("div");
+  preview.className="wrap-picker";
+  fields.wrap.closest("label").hidden=true;
+  preview.setAttribute("role","group");
+  preview.setAttribute("aria-label","选择包装");
+  const caption=document.createElement("b");
+  caption.textContent="选择包装";
+  fields.wrap.closest("label").after(caption,preview);
+  const paint=()=>{
+    preview.innerHTML=Object.keys(wraps).map(key=>`<button type="button" aria-pressed="${fields.wrap.value===key}" data-wrap="${key}">${giftArt(key)}${wraps[key]}</button>`).join("");
+  };
+  preview.onclick=event=>{
+    const key=event.target.closest("button[data-wrap]")?.dataset.wrap;
+    if (!key) return;
+    fields.wrap.value=key;
+    paint();
+    preview.querySelector("[aria-pressed=true]").focus({preventScroll:true});
+  };
+  fields.wrap.onchange=paint;
+  paint();
   fields.occasion.onchange=()=>{if(fields.occasion.value) fields.day.value=fields.occasion.value;};
   fields.day.onchange=()=>{fields.occasion.value="";};
 }

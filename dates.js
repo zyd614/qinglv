@@ -37,7 +37,7 @@ function dateTicket(t) {
   return `<article class="rail-ticket ${done?"stamped":""}" data-ticket="${t.id}">
     <div class="rail-main">
       <div class="rail-band"><b>${icon("train-front")} 相遇特快</b><span>双人同行　/　02</span></div>
-      <img class="rail-art" src="/seaside.svg" alt="一列橘红色小火车驶过海边的高架桥">
+      <img class="rail-art" src="/shore-summer.webp" alt="">
       <div class="rail-content">
         <div class="rail-people">${passengers.map(p=>`<span>${avatar(p)}${esc(p.name)}</span>`).join(icon("heart"))}</div>
         <h2>${esc(t.title)}</h2>
@@ -84,7 +84,9 @@ function datesPage() {
   const list=history?past:current;
   const selected=list.find(t=>t.id===viewOptions.dateId)||list[0];
   viewOptions.dateId=selected?.id;
-  const empty=`<section class="rail-empty"><img src="/seaside.svg" alt=""><div>
+  const suggestions=dateIdeas().filter(q=>q.mine&&q.other).slice(0,4);
+  const quick=suggestions.length?suggestions:[ideaById("books"),ideaById("picnic"),ideaById("cloud")];
+  const empty=`<section class="rail-empty"><img src="/shore-summer.webp" alt=""><div>
     <small>相遇特快　·　双人同行</small>
     <h2>${history?"这里收藏走过的路":"下一站，和你见面"}</h2>
     <p>${history?"完成约会后，两个人都能在票根上写下回忆。":"选好时间和地点，给"+nameOf(partner().id)+" 发一张约会票。对方确认后，会自动记入你们的共享日历。"}</p>
@@ -93,13 +95,15 @@ function datesPage() {
       ${selected?dateTicket(selected):empty}
       ${selected?.status==="done"?dateNotes(selected):""}
       </div><aside class="stack">
-      ${panel("我的票夹",`<div class="rail-tabs">${[["待赴约",current],["历史票根",past]].map(([label,group],i)=>
+      ${!entries.length?"":panel("我的票夹",`<div class="rail-tabs">${[["待赴约",current],["历史票根",past]].map(([label,group],i)=>
         `<button type="button" data-do="dateTab" data-value="${i}" aria-pressed="${i===Number(history)}">${label} ${group.length}</button>`).join("")}</div>
         ${list.map(t=>`<button type="button" class="rail-row" data-do="selectDate" data-value="${t.id}" aria-pressed="${t===selected}">
           <time>${dateSlot(t).day.slice(5).replace("-","/")}<small>${dateSlot(t).time}</small></time>
           <span><b>${esc(t.title)}</b><small>${dateStatus(t)}</small></span>${icon("chevron-right")}</button>`).join("")||`<p class="sub">这里还没有约会票。</p>`}`,
           doBtn("inviteDay","新邀请","plus","soft"),"rail-list")}
-      ${panel("从哪里开始？",goPage("datebox","打开约会盲盒","link","dices")+goPage("wishes","从心愿单里挑一个","link","sparkles")+
+      ${panel(suggestions.length?"两个人都想去":"挑个点子发邀请",`<div class="rail-picks">${quick.map(q=>`<button type="button" data-do="invitePick" data-value="${q.id}">${icon(ideaIcon(q.place))}
+        <span><b>${esc(q.title)}</b><small>${ideaMeta(q)}</small></span>${icon("chevron-right")}</button>`).join("")}</div>`)}
+      ${panel("更多约会灵感",goPage("datebox","打开约会盲盒","link","dices")+goPage("wishes","从心愿单里挑一个","link","sparkles")+
         goPage("calendar","看共享日历","link","calendar-days"))}
       </aside></div>`;
 }
@@ -122,7 +126,7 @@ function inviteEditor(seed={},ticket) {
   const day=candidate&&candidate>=todayKey()?candidate:addDays(todayKey(),1);
   const time=existing?.time||"19:00";
   const elapsed=Date.parse(`${day}T${time}:00+08:00`)<=Date.now();
-  const fixed=seed.wish||seed.item?"readonly":"";
+  const fixed=seed.wish||seed.item||seed.choiceId?"readonly":"";
   const details=ticket?`<b>${esc(ticket.title)}</b>`:inputBox("title","约会主题","text",seed.title||"",`required maxlength=100 ${fixed}`);
   const fields=`${details}<div class="rail-inputs">
     ${inputBox("day","约会日期","date",day,`required min="${todayKey()}"`)}
@@ -134,7 +138,7 @@ function inviteEditor(seed={},ticket) {
     if (ticket) await updateDate(ticket,"propose",data);
     else {
       const known=new Set(rowsOf("meet").map(t=>t.id));
-      await saveTogether("meet",{...data,action:"invite",wish:seed.wish,item:seed.item});
+      await saveTogether("meet",{...data,action:"invite",wish:seed.wish,item:seed.item,choiceId:seed.choiceId,choiceRev:seed.choiceRev});
       const created=rowsOf("meet").find(t=>isMe(t)&&!known.has(t.id));
       if (created) showDate(created);
     }
@@ -201,7 +205,7 @@ setInterval(()=>{
 
 async function saveTicketCard(t) {
   const art=new Image();
-  art.src="/seaside.svg";
+  art.src="/shore-summer.webp";
   await art.decode();
   const canvas=document.createElement("canvas");
   canvas.width=1400;canvas.height=980;
@@ -211,7 +215,8 @@ async function saveTicketCard(t) {
   ctx.fillStyle="#fff8e9";ctx.font="bold 38px sans-serif";
   ctx.fillText("相遇特快　/　双人纪念票",64,65);
   ctx.textAlign="right";ctx.font="31px monospace";ctx.fillText("NO. "+dateNo(t),1330,62);
-  ctx.drawImage(art,0,102,1400,455);
+  const crop=art.naturalWidth*455/1400;
+  ctx.drawImage(art,0,(art.naturalHeight-crop)*.6,art.naturalWidth,crop,0,102,1400,455);
   ctx.fillStyle="#21455a";ctx.textAlign="left";
   ctx.font="bold 62px sans-serif";
   const chars=Array.from(t.title);

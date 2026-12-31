@@ -525,6 +525,30 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
       put(kind,{title:title(),detail:text(b.detail,130),place:choice(b.place,catalog.ideaPlaces),
         cost:integer(b.cost,0,9999),minutes:integer(b.minutes,5,1440)});
       break;
+    case "datechoice": {
+      // Keep references, never a second copy of anyone's idea or note.
+      if (b.action==="send") {
+        requireValue(Array.isArray(b.ideas)&&b.ideas.length>=2&&b.ideas.length<=3,"选两到三个点子。");
+        const ideas=b.ideas.map(v=>text(v,48));
+        requireValue(new Set(ideas).size===ideas.length,"请选不同的点子。");
+        for (const key of ideas) if (!catalog.ideas.some(q=>q.id===key)) get(key,"dateidea");
+        requireValue(!one(`SELECT id FROM together_log WHERE space_id=? AND kind='datechoice'
+          AND json_extract(body,'$.status') IN ('waiting','picked')`,space),"先处理上一组约会点子。",409);
+        put(kind,{ideas,status:"waiting",rev:1});
+      } else {
+        const row=get(id(),kind);
+        requireValue(row.rev===b.rev&&["waiting","picked"].includes(row.status),"这组点子已经更新了。",409);
+        if (b.action==="close") update(row,{status:"closed",rev:row.rev+1});
+        else {
+          requireValue(b.action==="pick"&&row.status==="waiting","已经选过了。",409);
+          requireValue(row.author!==me,"留给对方选择吧。",403);
+          requireValue(row.ideas.includes(b.idea),"请选择这次收到的点子。");
+          if (!catalog.ideas.some(q=>q.id===b.idea)) get(b.idea,"dateidea");
+          update(row,{status:"picked",choice:b.idea,rev:row.rev+1});
+        }
+      }
+      break;
+    }
     case "ideavote": {
       const idea=id();
       if (!catalog.ideas.some(item=>item.id===idea)) get(idea,"dateidea");
@@ -538,6 +562,9 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
     case "dropidea": {
       const row=get(id(),"dateidea");
       mine(row);
+      requireValue(!one(`SELECT t.id FROM together_log t, json_each(t.body,'$.ideas') i
+        WHERE t.space_id=? AND t.kind='datechoice' AND json_extract(t.body,'$.status') IN ('waiting','picked')
+        AND i.value=?`,space,row.id),"请先结束共选再删除点子。",409);
       run(`DELETE FROM together_log WHERE space_id=? AND kind='ideavote'
         AND json_extract(body,'$.idea')=?`,space,row.id);
       run("DELETE FROM together_log WHERE space_id=? AND id=?",space,row.id);
@@ -635,13 +662,20 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
             AND json_extract(body,'$.item')=? AND json_extract(body,'$.status') IN ('pending','accepted')`,
             space,item.key),"这件事已经有一张约会票了。",409);
         }
-        put(kind,{title:name,note:optional(b.note),wish,...(item&&{item:item.key}),offer:slot(),slot:null,status:"pending",rev:1});
+        const group=b.choiceId?get(text(b.choiceId,48),"datechoice"):null;
+        if (group) {
+          requireValue(group.status==="picked"&&group.rev===b.choiceRev,"共选已结束或已有约会票。",409);
+          const source=catalog.ideas.find(q=>q.id===group.choice)||get(group.choice,"dateidea");
+          requireValue(name===source.title&&!wish&&!item,"请使用选定的约会主题。");
+        }
+        const ticket=put(kind,{title:name,note:optional(b.note),wish,...(item&&{item:item.key}),offer:slot(),slot:null,status:"pending",rev:1});
+        if (group) update(group,{status:"booked",ticket,rev:group.rev+1});
         break;
       }
       const row=get(id(),kind);
       const {status,offer,rev}=row;
       requireValue(b.rev===rev && ["pending","accepted"].includes(status),"约会票已更新，请刷新后再试。",409);
-      const save=fields=>update(row,{...fields,rev:rev+1});
+      const save=fields=>update(row,{...fields,lastActor:me,lastAction:b.action,rev:rev+1});
       if (b.action==="accept") {
         requireValue(offer&&offer.by!==me,"只有收到邀请的人可以确认。",403);
         requireValue(offer.start>now,"这个时间已过，请提议新时间。",409);

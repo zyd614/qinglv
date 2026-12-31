@@ -1,10 +1,10 @@
 "use strict";
 
-const recallKinds={all:"全部",daily:"日常",trip:"旅行",meet:"约会",little:"百件事",duet:"合拍"};
-const recallTargets={daily:"dailies",trip:"trips",meet:"dates",little:"hundred",duet:"photo"};
+const recallKinds={all:"全部",daily:"日常",trip:"旅行",meet:"约会",little:"百件事",duet:"合拍",letter:"信件",gift:"礼物"};
+const recallTargets={daily:"dailies",trip:"trips",meet:"dates",little:"hundred",duet:"photo",letter:"letters",gift:"gifts"};
 const recallView={};
 function resetRecall() {
-  Object.assign(recallView,{query:"",day:"",kind:"all",limit:24,source:"",top:0});
+  Object.assign(recallView,{query:"",day:"",month:"",photosOnly:false,kind:"all",limit:24,source:"",top:0});
 }
 resetRecall();
 function routeRecall(target,historyMove) {
@@ -48,6 +48,12 @@ function recallEntries() {
     const targets=(links[day]||[]).filter(r=>paired&&r.photos.every(id=>ids.includes(id))).map(r=>r.target);
     add("duet",day,day,duet[0].subject||"每日合拍",[paired?"两个人的视角":"一张照片"],ids,targets);
   }
+  // Even the sender only sees opened items in the shared memory search.
+  for (const r of rowsOf("letter")) if (r.ready&&r.opened)
+    add("letter",r.id,r.day,r.title,[r.content],[r.photo],r.replyTo?["letter:"+r.replyTo]:[]);
+  const replies=new Map(rowsOf("giftreply").map(r=>[r.gift,r.content]));
+  for (const r of rowsOf("gift")) if (r.opened)
+    add("gift",r.id,r.day,r.title,[r.content,replies.get(r.id)],[]);
   // A date alone is not a link. Follow actual references so unrelated outings stay separate.
   for (const row of entries.values()) {
     for (const key of row.links) entries.get(key)?.links.add(row.key);
@@ -70,6 +76,7 @@ function recallMatches(entries,filters) {
   }
   const used=new Set();
   return [...entries.values()].filter(row=>include.has(row.key)&&(!filters.day||row.day===filters.day)&&
+      (!filters.month||row.day.startsWith(filters.month))&&(!filters.photosOnly||row.photos.length>0)&&
       (filters.kind==="all"||filters.kind===row.kind))
     .sort((a,b)=>b.day.localeCompare(a.day)||Number(hits.has(b.key))-Number(hits.has(a.key)))
     .map(row=>({...row,related:!hits.has(row.key),photos:row.photos.filter(p=>!used.has(p.id)&&used.add(p.id))}));
@@ -84,6 +91,10 @@ function recallPage() {
       <label>${icon("calendar-days")}<input type="date" id="recallDay" aria-label="按日期查找" value="${esc(day)}"></label>
       ${doBtn("clearRecall","清空","rotate-ccw","link")}
     </div>
+    <div class="recall-more">
+      <label>月份 <input type="month" id="recallMonth" min="1900-01" value="${esc(recallView.month)}"></label>
+      <button type="button" class="link" data-do="recallPhotos" aria-pressed="${recallView.photosOnly}">${icon("images")}只看有图</button>
+      ${doBtn("randomRecall","随机翻一条","dices","link")}</div>
     <div class="recall-kinds" role="group" aria-label="记录类型">${Object.entries(recallKinds).map(([key,label])=>
       `<button type="button" data-do="recallKind" data-value="${key}" aria-pressed="${kind===key}">${label}</button>`).join("")}</div>
     <div id="recallResults">${recallResults()}</div>
@@ -92,7 +103,7 @@ function recallPage() {
 function recallResults() {
   const rows=recallMatches(recallEntries(),recallView);
   if (!rows.length) {
-    const filtered=recallView.query||recallView.day||recallView.kind!=="all";
+    const filtered=recallView.photosOnly||recallView.month||recallView.query||recallView.day||recallView.kind!=="all";
     return `<div class="recall-empty"><img src="/camera.svg" alt="">
       <h2>${filtered?"这次没找到":"还没有回忆"}</h2>
       <p>${filtered?"试试城市名，或换一天看看。":"先写一篇日常，或拍下今天的风景。"}</p>
@@ -133,13 +144,17 @@ function refreshRecall(changes) {
   for (const el of document.querySelectorAll(".recall-kinds button")) {
     el.setAttribute("aria-pressed",String(el.dataset.value===recallView.kind));
   }
+  $("recallMonth").value=recallView.month;
+  $("recallDay").value=recallView.day;
+  document.querySelector('[data-do="recallPhotos"]').setAttribute("aria-pressed",String(recallView.photosOnly));
   $("recallResults").innerHTML=recallResults();
   icons();
   if ("kind" in changes) enterPage([$("recallResults")],5);
 }
 function mountRecall() {
   $("recallQuery").oninput=e=>refreshRecall({query:e.target.value});
-  $("recallDay").onchange=e=>refreshRecall({day:e.target.value});
+  $("recallDay").onchange=e=>refreshRecall({day:e.target.value,month:""});
+  $("recallMonth").onchange=e=>refreshRecall({day:"",month:e.target.value});
   if (journalUI.newPage&&recallView.top) window.scrollTo({top:recallView.top,behavior:"instant"});
 }
 
@@ -151,6 +166,11 @@ async function openRecall(key) {
   if (!row) return toast("这条记录已经不可用。");
   const {kind,id}=row;
   recallView.source=recallTargets[kind];
+  if (kind==="gift") return openGift(id);
+  if (kind==="letter") {
+    navigate("letters");
+    return openPost(id);
+  }
   if (kind==="duet") return openDuet(id);
   if (kind==="little") return openLittle(id);
   if (kind==="meet") return showDate(dateById(id));
@@ -192,7 +212,20 @@ function pickRecall(id) {
 Object.assign(extraActions,{
   clearRecall:()=>{
     $("recallQuery").value=$("recallDay").value="";
-    refreshRecall({query:"",day:"",kind:"all"});
+    refreshRecall({query:"",day:"",month:"",photosOnly:false,kind:"all"});
+  },
+  revisitDay:day=>{
+    const days=[...new Set(state.dailies.map(r=>stampDay(r.createdAt)))];
+    if (!days.length) return;
+    const target=day||days[Math.floor(Math.random()*days.length)];
+    navigate("recall");
+    refreshRecall({day:target});
+  },
+  recallPhotos:()=>refreshRecall({photosOnly:!recallView.photosOnly}),
+  randomRecall:()=>{
+    const rows=recallMatches(recallEntries(),recallView);
+    if (!rows.length) return toast("当前条件下没有回忆，换个条件试试。");
+    return openRecall(rows[Math.floor(Math.random()*rows.length)].key);
   },
   recallKind:kind=>refreshRecall({kind}),
   moreRecall:()=>refreshRecall({limit:recallView.limit+24}),

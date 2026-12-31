@@ -24,75 +24,18 @@ function companionReminder() {
   return "";
 }
 
-// Two cats and a seaside town. The sky and the lamps change with the shared rituals.
 function companionScene() {
-  const windows=(x,y,w,h,columns,rows)=>Array.from({length:columns*rows},(_,i)=>{
-    const col=i%columns,line=Math.floor(i/columns);
-    return `<rect x="${x+5+col*(w-6)/columns}" y="${y+5+line*(h-5)/rows}" width="3.4" height="5.5" rx=".6"
-      fill="${(i*11+x+y)%7<3?"#ffcf8e":"#9ba8c5"}" opacity="${(i*3+x)%6<2?.2:.9}"/>`;
-  }).join("");
-  const town=Array.from({length:26},(_,i)=>{
-    const x=i*32-10,w=26+i*11%12,h=18+i*19%31+Math.floor(Math.abs(i-12)*2),y=264-h;
-    return `<g><path d="M${x} 265V${y}l${w/2} -9 ${w/2} 9V265Z" fill="${["#37344f","#484563","#242f4d"][i%3]}"/>
-      ${windows(x,y,w,h,3,Math.floor(h/13))}</g>`;
-  }).join("");
   const stars=Array.from({length:66},(_,i)=>{
     const x=(i*173+29)%800,y=(i*i*71+23*i+25)%155;
     if (Math.hypot(x-455,y-78)<42) return "";
     return i%8?`<circle cx="${x}" cy="${y}" r="${i%4===1?1.45:.85}" opacity="${.34+(i%6)*.1}"/>`:
       `<path class="sea-twinkle" transform="translate(${x},${y})" d="M0 -6Q.8 0 4.5 0Q.8 .2 0 6Q-.8 .2 -4.5 0Q-.8 0 0 -6"/>`;
   }).join("");
-  return `<svg class="companion-scene" viewBox="0 0 800 350" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  return `${townPicture("companion")}<svg class="companion-scene" viewBox="0 0 800 350" aria-hidden="true">
     <defs>
-      <radialGradient id="lunarHalo"><stop stop-color="#fff7d4" stop-opacity=".53"/><stop offset="1" stop-color="#ffdca1" stop-opacity="0"/></radialGradient>
-      <linearGradient id="tide" x2="0" y2="1"><stop stop-color="var(--sea-light)"/><stop offset="1" stop-color="var(--sea-dark)"/></linearGradient>
-      <linearGradient id="ginger" x2=".25" y2="1"><stop stop-color="#ffe7ad"/><stop offset="1" stop-color="#c27a4f"/></linearGradient>
-      <linearGradient id="inkCat" x2=".2" y2="1"><stop stop-color="#72708a"/><stop offset=".56" stop-color="#343959"/><stop offset="1" stop-color="#1c2038"/></linearGradient>
       <linearGradient id="meteorTrail"><stop stop-color="#ffe1b2" stop-opacity="0"/><stop offset="1" stop-color="#ffe1b2"/></linearGradient>
     </defs>
     <g fill="#fff7d5">${stars}</g>
-    <g transform="translate(-77 0)">
-      <circle cx="532" cy="78" r="106" fill="url(#lunarHalo)"/>
-      <circle cx="532" cy="78" r="32" fill="#fff4cd"/>
-      <path d="M525 50Q500 73 522 100Q511 99 505 89Q492 65 525 50" fill="#ffdba0" opacity=".52"/>
-    </g>
-    <g fill="#f7d7c9" opacity=".4" class="sea-clouds">
-      <path d="M90 114q21-3 46-3q6-7 25-5q18-22 49-5q25-3 37 6l56 7Z"/>
-      <path d="M459 107q24-5 60-3q9-8 25-5q17-14 35-3q29-2 35 5q33-2 72 6Z"/>
-      <path d="M630 135l39-3q14-8 33-6q28-18 51-3l47 12Z"/>
-    </g>
-    <path d="M0 193L92 148 165 169 221 144 259 161 289 155 360 179 431 168 459 180 544 187 616 160 642 163 757 123 800 129V229H0Z" fill="var(--ridge)"/>
-    <path d="M0 186Q102 148 184 172T343 183L437 201 594 200Q665 187 708 161T800 165V226H0Z" fill="#3d4364" opacity=".76"/>
-    <path d="M0 194H800V287H0Z" fill="url(#tide)"/>
-    <g class="sea-ripples" fill="none" stroke="#ffe3b3" stroke-linecap="round">
-      <path d="M514 195h41m-34 4h22m-37 4h29m4 0h19m-34 4h25m-53 4h39m7 0h20m-35 5h21m-35 5h21m9 0h22m-67 8h36m9 0h40m-65 7h26m15 9h19m-70 0h24" stroke-width="2.2"/>
-      <path d="M360 202h33m-75 10h46m53 2h8m232-10h21m-39 3h7m-74-6h29m-6 14h18m-334 5h35" opacity=".7"/>
-    </g>
-    <g class="sea-boat"><path d="M389 210h33l-6 5h-21Z" fill="#2c354f"/><path d="M404 208v-25l-12 25Zm2-20v20h12Z" fill="#fff2d4"/></g>
-    <path d="M0 218q113-43 194-23t113 40l-307 23Zm800-39q-95 8-167 43l167 9Z" fill="#303551"/>
-    <g fill="#ffd597">${Array.from({length:43},(_,i)=>`<circle cx="${i<21?i*13:660+(i-21)*7}" cy="${i<21?206+i*5%8:218-(i-21)*1.1+i*13%5}" r="1.4"/>`).join("")}</g>
-    ${town}
-    <path d="M0 267Q252 250 462 258T800 250V350H0Z" fill="#24243c"/>
-    <path d="M0 302L800 264V350H0Z" fill="#121931"/>
-    <path d="M0 281L800 251V267L0 304Z" fill="#49445e"/>
-    <path d="M0 281L800 251V255L0 286Z" fill="#978193"/>
-    <path d="M0 293L800 260" stroke="#251f3d" stroke-width="3"/>
-    <g transform="translate(545 254) rotate(-2)">
-      <ellipse cx="0" cy="8" rx="97" ry="8" fill="#101525" opacity=".6"/>
-      <path d="M-47 1C-119 4-55 60-118 65" fill="none" stroke="#c27a4f" stroke-linecap="round" stroke-width="13"/>
-      <path d="M-112 65l-9 .4" stroke="#ffe7bb" stroke-width="13" stroke-linecap="round"/>
-      <path d="M37 0C110 2 59 59 126 54" fill="none" stroke="#222841" stroke-width="14" stroke-linecap="round"/>
-      <g class="sea-cat amber"><path fill="url(#ginger)" stroke="#ffd69d" stroke-width="1.1"
-        d="M-60 3Q-73-12-51-54Q-69-64-59-85L-60-102Q-47-98-42-91Q-35-94-22-90L-10-100Q-6-90-8-82Q3-61-17-51Q-1-26-2-3Q-17 13-60 3Z"/>
-        <path d="M-59-81q19 2 11 6l-14 2m1 6q13-3 13 1l-9 6m11-30q2 20 6 15l2-16m8 1q-1 16 2 14l5-13m-36 54q27 0 11 6l-15 2m0 9q24-1 16 4l-17 2" fill="#b7704e"/>
-        <path d="M-13-57q-16 14-39 5" stroke="#a34842" stroke-width="4" fill="none"/></g>
-      <g class="sea-cat charcoal"><path fill="url(#inkCat)" stroke="#c8afad" stroke-width="1.2"
-        d="M-1 3Q-12-14 10-60Q-13-66-6-93L-9-112Q3-108 11-100Q27-105 37-101L52-115L54-90Q63-66 40-58Q64-21 53 3Q26 13-1 3Z"/>
-        <path d="M46-95l5-9 1 14M-4-100l10 5-8 3" fill="#faa68d"/>
-        <path d="M23-101q-7 20-2 16l7-16m17 22q-12-1-3 5l10 2M3-28q26 5 9 8l-14 1" fill="#242744"/>
-        <path d="M6-62q17 10 37 1" stroke="#dfae5e" stroke-width="4" fill="none"/></g>
-      <path class="cat-heart" d="M-3-126C-22-137-8-148-3-139C3-149 16-136-3-126Z" fill="#ffd3b0"/>
-    </g>
     <g class="sea-meteor"><path d="M-130 19L0 2V-2Z" fill="url(#meteorTrail)"/><path d="M0-14L3-3 14 0 3 3 0 14-3 3-14 0-3-3Z" fill="#fff4b9"/></g>
   </svg>`;
 }
@@ -128,7 +71,10 @@ function companionStage() {
     <div class="sky-copy"><div class="sky-person">${avatar(other)}<b>${nameOf(other.id)}</b>
       <span data-presence></span>${signal?`<span class="sky-status">· ${esc(signal.signal)}</span>`:""}</div>
       <h2>${title}</h2><p>${sub}</p><div class="sky-actions">${actions}</div>
-    </div></section>`;
+    </div><div class="sky-diary">
+      ${doBtn("pairCheck",companionEntry("checkin",state.user.id)?"改留言":"今天打卡","check","link")}
+      ${doBtn("pairNight",companionEntry("goodnight",state.user.id)?"改晚安":companionEntry("goodnight",other.id)?"回晚安":"写晚安","moon","link")}
+      ${doBtn("pairLog","看记录","chevron-down","link")}</div></section>`;
 }
 function companionDays(stats,selected) {
   const week=companionWeek(),last=addDays(todayKey(),-7*week),first=addDays(last,-6);
@@ -193,12 +139,12 @@ function companionPage() {
   const stats=companionRules.checkins(state.together.rows,todayKey());
   const selected=companionView.day||todayKey();
   const star=incoming().find(r=>r.effect==="star");
-  return `<section class="companion"><header class="pair-heading"><h1>陪伴时光</h1><div>
+  return `<section class="companion"><header class="pair-heading">${goPage("life","生活","desk-back","arrow-left")}<h1>陪伴时光</h1><div>
     ${goPage("kiss","想念往来","link","heart")}${doBtn("pairStatus",signal?signal.signal:visible?"我的状态":"已隐身",visible?"radio":"eye-off","outline")}</div></header>
     ${companionStage()}
     ${star?`<section class="pair-star">${icon("star")}<span>${nameOf(star.author)} 给你摘了一颗星星</span>
       ${doBtn("hug","回应","heart","link",star.id)}</section>`:""}
-    <div class="pair-spread">${companionDaily(stats,selected)}<aside>${companionNights(selected)}${companionHistory(selected)}</aside></div>
+    <div class="pair-spread" tabindex="-1">${companionDaily(stats,selected)}<aside>${companionNights(selected)}${companionHistory(selected)}</aside></div>
     <p class="pair-zone">按北京时间记录。点日期可以回看打卡、晚安和陪伴计时。</p></section>`;
 }
 function mountCompanion() {
@@ -259,6 +205,11 @@ function editPairNote(kind) {
 }
 Object.assign(extraPages,{companion:companionPage});
 Object.assign(extraActions,{
+  pairLog:()=>{
+    const panel=document.querySelector(".pair-spread");
+    panel.focus({preventScroll:true});
+    panel.scrollIntoView({block:"start",behavior:motionEnabled()?"smooth":"instant"});
+  },
   pairDate:day=>{
     if (day<"1900-01-01"||day>todayKey()) return;
     companionView.day=day===todayKey()?"":day;

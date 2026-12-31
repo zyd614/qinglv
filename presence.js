@@ -156,7 +156,9 @@ for (const dialog of document.querySelectorAll("dialog")) dialog.addEventListene
 const noticeKinds={
   housework:["room","完成了今天的家务"],homenote:["room","给小屋留了一张便签"],item:["room","给小屋添了新装饰"],
   kiss:["kiss","发来一份想念"],song:["songs","分享了一首歌"],songnote:["songs","写下了听后留言"],
-  meet:["dates","发来约会邀请"],coupon:["coupons","送来一张兑换券"],hundred:["hundred","完成了一件小事"],
+  dateidea:["datebox","添了一个约会点子"],ideavote:["datebox","标记了想去的约会点子"],
+  checkin:["companion","写下了今天的打卡留言"],goodnight:["companion","留了一句晚安"],
+  couponmemo:["redemptions","写下了兑换回忆"],hundred:["hundred","完成了一件小事"],
   giftreply:["gifts","回复了你的礼物"],moodreply:["moods","回应了你的心情"]
 };
 function interactionFeed() {
@@ -173,9 +175,30 @@ function interactionFeed() {
       add({...row,author:partner().id},"kiss","回应了你的想念",row.id,row.updated);
       continue;
     }
+    const reply=(key,text,target=row.id,at=row.updated)=>add({...row,author:partner().id},key,text,target,at);
+    if (row.kind==="meet") {
+      if (needsDateReply(row)) reply("dates",row.rev>1?"提议了新的约会时间或地点":"发来约会邀请");
+      else if (row.lastActor&&row.lastActor!==state.user.id) {
+        const label={accept:"确认了约会，已同步到日历",pass:"答复了约会提议",cancel:"取消了约会",finish:"确认完成了约会，一起写回忆吧"}[row.lastAction];
+        if (label) reply("dates",label);
+      }
+    }
+    if (row.kind==="datechoice") {
+      if (row.status==="waiting") add(row,"datebox","挑了几个约会点子，等你来选",row.id);
+      if (row.status==="picked"&&isMe(row)) reply("datebox","选好了约会点子，去定时间吧");
+    }
+    if (row.kind==="focus"&&row.status==="waiting") add(row,"companion","邀请你一起陪伴计时",row.id);
+    if (row.kind==="letter"&&waitingToOpen(row)) add(row,"letters","寄来的信到了，等你拆开",row.id,row.arriveAt);
+    if (row.kind==="gift"&&!row.opened&&row.day<=todayKey())
+      add(row,"gifts","送来的礼物可以拆开了",row.id,Math.max(row.created,Date.parse(row.day+"T00:00:00+08:00")));
+    if (row.kind==="coupon") {
+      if (row.status==="issued") add(row,"coupons","送来一张兑换券",row.id);
+      if (row.status==="pending"&&isMe(row)) reply("coupons","申请兑换，等你确认兑现");
+      if (row.status==="used") add(row,"redemptions","确认兑现了约定，可以写回忆了",row.id,row.usedAt||row.updated);
+    }
     const entry=noticeKinds[row.kind];
-    if (!entry||isMe(row)||row.kind==="kiss"&&row.reply||row.kind==="meet"&&!needsDateReply(row)) continue;
-    add(row,...entry,row.song||row.id,row.kind==="homenote"?row.updated:row.created);
+    if (!entry||isMe(row)||row.kind==="kiss"&&row.reply) continue;
+    add(row,...entry,row.gift||row.ticket||row.idea||row.song||row.id,row.kind==="homenote"?row.updated:row.created);
   }
   const radio=state.together.radio;
   if (radio.actor&&!music.joined&&roomIsPlaying())
@@ -236,13 +259,16 @@ function updateInteractions() {
 function interactionList(limit=60) {
   const feed=interactionFeed(),n=feed.filter(r=>!r.seen).length;
   if (!feed.length) return "";
-  const entries=feed.slice(0,limit);
+  const filtering=tab==="inbox"&&viewOptions.onlyUnread&&n;
+  const entries=(filtering?feed.filter(r=>!r.seen):feed).slice(0,limit);
   return `<section class="activity-paper"><header><h2>两人的动态</h2>${n?doBtn("seenInteractions","全部已读","check-check","link"):"<small>近七天</small>"}</header>
+    ${tab==="inbox"&&n?doBtn("filterUnread",filtering?"显示全部动态":"只看未读 · "+n,filtering?"list":"bell","link"):""}
     ${inboxRows("activity",entries,r=>`<button class="activity-line" type="button" data-do="readInteraction" data-value="${esc(r.id)}" data-new="${!r.seen}">
       <span>${icon(pageInfo[r.key][1])}</span><span><small>${nameOf(partner().id)} · ${time(r.at)}</small><b>${esc(r.body)}</b></span>${icon("chevron-right")}</button>`)}
     ${feed.length>limit?goPage("inbox","查看全部动态","link","arrow-right"):""}</section>`;
 }
 Object.assign(extraActions,{
+  filterUnread:()=>{viewOptions.onlyUnread=!viewOptions.onlyUnread;renderBook();},
   dismissInteraction,
   seenInteractions:async()=>{
     const ids=interactionFeed().filter(r=>!r.seen).map(r=>r.id);
@@ -267,7 +293,25 @@ Object.assign(extraActions,{
     if (key==="dailies") locateDiary(target);
     if (key==="songs"&&findSong(target)&&!music.joined) {music.library=true;music.id=target;}
     if (key==="dates") return extraActions.openDate(target);
+    if (key==="gifts") return openGift(target);
+    if (key==="letters") resetPostView();
+    if (key==="datebox"&&ideaById(target)) {
+      boxState.shelf="全部";
+      boxState.limit=dateIdeas().length;
+    }
+    if (key==="coupons"||key==="redemptions") {
+      resetCoupons();
+      couponView.limit=couponView.albumLimit=rowsOf("coupon").length;
+    }
     navigate(key);
+    const selector={letters:"data-envelope",coupons:"data-coupon",redemptions:"data-coupon",datebox:"data-idea"}[key];
+    const targetRow=selector&&Array.from(document.querySelectorAll("#page ["+selector+"]")).find(el=>el.getAttribute(selector)===target);
+    if (targetRow) {
+      targetRow.setAttribute("tabindex","-1");
+      targetRow.focus({preventScroll:true});
+      targetRow.scrollIntoView({block:"center"});
+      if (motionEnabled()) enterPage([targetRow],10);
+    }
     if (key==="kiss") $("kiss-"+target)?.focus();
     if (key==="dailies") revealDiary(target);
   }

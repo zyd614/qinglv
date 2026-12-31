@@ -4,6 +4,7 @@
 const togetherCatalog = {
   homeShortcuts:["photo","quiz","calendar","room"],
   quietOptions:{room:"小屋动态",photo:"每日合拍",dailies:"日常更新",wishes:"心愿更新",gifts:"礼盒",kiss:"想你一下",quiz:"默契挑战",songs:"一起听歌",memories:"往年今日",
+    datebox:"约会盲盒",companion:"陪伴时光",letters:"时光邮局",coupons:"兑换券",redemptions:"兑换纪念册",
     memory:"翻牌配对",sketch:"你画我猜",gomoku:"五子棋"},
   hundredGroups:[
     ["从日常开始","一起逛早市|给彼此做早餐|交换一天的歌单|穿情侣装散步|逛一次夜市|学一道新菜|整理旧照片|一起换床单|买一束鲜花|关掉手机聊一晚"],

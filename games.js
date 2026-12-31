@@ -19,7 +19,7 @@ function five(board, index) {
 
 function start(kind,me) {
   const base={first:me,turn:me,winner:""};
-  if (kind==="gomoku") return {...base,board:Array(225).fill(0),last:-1};
+  if (kind==="gomoku") return {...base,board:Array(225).fill(0),last:-1,moves:[]};
   if (kind==="sketch") return {...base,guesses:[]};
   const deck=Array.from({length:16},(_,i)=>i%8);
   for (let i=deck.length-1;i>0;i--) {
@@ -56,6 +56,7 @@ function play(kind,g,me,other,b,text) {
     requireValue(!g.board[i],"此处已有棋子。",409);
     g.board[i]=me===g.first?1:2;
     g.last=i;
+    g.moves?.push(i);
     g.turn=other;
     if (five(g.board,i)) g.winner=me;
     else if (g.board.every(Boolean)) g.winner="draw";

@@ -62,14 +62,11 @@ function couponCard(r) {
   </article>`;
 }
 function couponBanner(used) {
-  return `<section class="paper cp-banner"><div><div class="ribbon">${icon("gift")}给 ${nameOf(partner().id)}</div>
+  return `<section class="cp-banner town-banner">${townPicture("coupons")}<div><div class="ribbon">${icon("gift")}给 ${nameOf(partner().id)}</div>
     <h2>这一次，换我请你</h2>
     <div class="cp-buttons">${doBtn("coupon","自制兑换券","plus","primary")}
       ${goPage("redemptions","兑换纪念册 · "+used,"outline","book-heart")}</div></div>
-    <div class="cp-art" aria-hidden="true"><i>${icon("sparkles")}</i><i>${icon("sparkle")}</i>
-      <div class="cp-back"></div><div class="cp-slip">${icon("coffee")}</div><div class="cp-slip">${icon("heart")}</div>
-      <div class="cp-pocket"><b>${icon("heart")}</b></div>
-    </div></section>`;
+    </section>`;
 }
 function couponPage() {
   const rows=rowsOf("coupon"),active=rows.filter(r=>r.status==="pending"||r.status==="issued");
@@ -84,8 +81,8 @@ function couponPage() {
   const selected=tabs.find(([key])=>key===couponView.tab)||tabs[0];
   const items=selected[2];
   const templates=`<section class="paper cp-ideas"><div class="paper-head"><h2>挑一张，写给对方</h2><small>送出前可修改</small></div>
-    <div>${couponIdeas.map(([title,,color,motif],i)=>`<button type="button" data-do="coupon" data-value="${i}" data-color="${color}">
-      ${icon(motif)}<b>${title}</b></button>`).join("")}</div></section>`;
+    <div>${couponIdeas.map(([title,note,color,motif],i)=>`<button type="button" data-do="coupon" data-value="${i}" data-color="${color}">
+      ${icon(motif)}<span><b>${title}</b><small>${note}</small></span></button>`).join("")}</div></section>`;
   const wallet=`<section class="paper cp-wallet"><div class="cp-tabs" role="group" aria-label="券夹筛选">${tabs.map(([key,label,list])=>
     `<button type="button" data-do="couponTab" data-value="${key}" aria-pressed="${key===selected[0]}">${label} ${list.length}</button>`).join("")}</div>
     ${items.length?`<div class="cp-grid">${items.slice(0,couponView.limit).map(couponCard).join("")}</div>`:
@@ -125,9 +122,9 @@ function redemptionPage() {
     <header class="cp-head"><h1>兑换纪念册</h1>${goPage("coupons","回到券夹","link","ticket")}</header>
     ${all.length?`<p class="cp-summary">${all.length} 份承诺已兑现</p>`:""}
     ${all.length?all.slice(0,couponView.albumLimit).map(r=>couponMemory(r,notes.get(r.id)||[])).join(""):
-      `<section class="cp-unwritten"><div class="cp-book-art" aria-hidden="true"><span>${icon("heart")}</span><span>${icon("stamp")}</span></div>
+      `<section class="cp-unwritten">${townPicture("redemptions")}<div>
        <h2>留给第一次兑现的那天</h2><p>送券人确认兑现后，两个人都能在这里写下回忆、选一张照片。</p>
-       ${goPage("coupons",rowsOf("coupon").some(r=>r.status==="pending")?"查看待兑现的券":"去挑一张券","primary","ticket")}</section>`}
+       ${goPage("coupons",rowsOf("coupon").some(r=>r.status==="pending")?"查看待兑现的券":"去挑一张券","primary","ticket")}</div></section>`}
     ${all.length>couponView.albumLimit?doBtn("olderCoupons","更早的记录","chevron-down","link"):""}
   </div>`;
 }

@@ -179,7 +179,7 @@ function memoryCountdown(diff) {
 }
 function countdownPrint(next) {
   if (!next) return "";
-  return `<section class="occasion-print">
+  return `<section class="occasion-print">${townPicture("events")}
     <div><p>${memoryDate(next.target)}</p><h3>${esc(next.title)}</h3>
       <b>${memoryCountdown(next.diff)}</b>
     </div>${scheduleLink(next.target,"看这一天","arrow-up-right")}</section>`;

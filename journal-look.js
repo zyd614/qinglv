@@ -76,6 +76,67 @@ const journalGroups={
     ["双人空间","pairing","awards","install"]
   ]
 };
+// Only the Life catalogue opens new browsing contexts. Links inside an app stay local.
+function lifeCover(agenda) {
+  const today=todayKey(),next=agenda.find(item=>item.diff>=0);
+  const week=Array.from({length:7},(_,i)=>addDays(today,i));
+  const entries=[...new Set(week.map(day=>day.slice(0,7)))].flatMap(monthEntries).filter(r=>!r.skipped);
+  return `<div class="life-week"><a class="life-calendar" data-page="calendar" href="${calendarUrl(next?.target||today)}"
+      target="_blank" rel="noopener" aria-label="打开共同日历，在新标签页打开">
+      <span>${icon("calendar-days")}共同日历</span><h1>${esc(next?.title||"接下来的七天")}</h1>
+      <p>${next?esc(next.when+(next.time?" · "+next.time:"")):"约好下一次见面"} ${icon("arrow-up-right")}</p></a>
+    <div class="life-days" aria-label="未来七天">${week.map((day,i)=>{
+      const count=entries.filter(r=>r.day===day).length;
+      const label=day+"，"+(count?count+" 项安排":"暂无安排");
+      return `<a data-page="calendar" href="${calendarUrl(day)}" target="_blank" rel="noopener" title="${label}"
+        aria-label="${label}，在新标签页打开" ${i?"":'aria-current="date"'}>
+        <small>${i?"周"+"日一二三四五六"[new Date(day).getUTCDay()]:"今天"}</small>
+        <b>${+day.slice(8)}</b>${count?'<i></i>':""}</a>`;
+    }).join("")}</div></div>`;
+}
+function lifeSummary(agenda) {
+  const event=agenda.find(r=>r.type==="event"&&r.diff>=0),days=daysTogether();
+  const replies=rowsOf("meet").filter(needsDateReply).length;
+  const goals=rowsOf("goal"),wishes=state.wishes.filter(w=>!w.completed);
+  const plans=wishes.filter(w=>wishYear(w)||wishSteps(w).length||w.plan.goal);
+  const meeting=nextMeeting();
+  const bills=ledgerMonths(todayKey().slice(0,7)),moods=moodPeople().filter(p=>moodOn(todayKey(),p.id));
+  return {
+    events:event?event.title+" · "+event.when:"",
+    milestone:"今天是相伴的第 "+days+" 天",
+    dates:replies?replies+" 张约会票等你答复":meeting?"下次见面 · "+dayLabel(meeting.slot.day):"",
+    companion:companionReminder(),distance:state.distance.other?(state.distance.mine?"已互相分享本次位置":"收到位置邀请"):"",
+    wishes:wishes.length?wishes.length+" 个心愿待实现":"",
+    future:plans.length?plans.length+" 项计划进行中":"",
+    moods:moods.length?"今天已有 "+moods.length+" 人记录心情":"",
+    ledger:bills.length?"本月已记 "+bills.length+" 笔":"",
+    goals:goals.length?"已建立 "+goals.length+" 个目标":""
+  };
+}
+function townPicture(key) {
+  return `<span class="town-picture art-${key}" aria-hidden="true"></span>`;
+}
+function mineSummary() {
+  const {album,recycle}=state.privacy,muted=quietKeys().size,req=state.separation;
+  const unread=interactionFeed().filter(r=>!r.seen).length;
+  const badges=sharedBadges(state);
+  return {
+    inbox:unread?unread+" 条未读互动":muted?"已静音 "+muted+" 类互动":"查看近七天互动与站点消息",
+    pairing:req?(req.ready?"双方已确认解绑":req.mine?"等待对方确认解绑":"对方申请了解绑"):"已配对 · 相伴 "+daysTogether()+" 天",
+    awards:"已获得 "+badges.filter(r=>r.earned).length+" / "+badges.length+" 枚徽章",
+    privacy:"剩余 "+bytes(Math.max(0,album.limit-album.used))+(recycle.length?" · 回收站 "+recycle.length+" 项":""),
+    theme:(colors[state.user.theme]||"默认配色")+" · "+(textures[state.user.background]||"默认背景"),
+    install:"查看手机与电脑的安装方法"
+  };
+}
+function recordTools() {
+  const dates=[...new Set(state.dailies.map(r=>stampDay(r.createdAt)))];
+  return `<div class="record-tools">
+    ${goPage("recall","找回忆","recall-link","search")}
+    ${dates.length?doBtn("revisitDay","随机翻一天","dices","link"):action("post","写第一篇","feather","link")}
+    ${dates.length?`<div class="recent-days"><span>最近记录</span>${dates.slice(0,4).map(day=>
+      doBtn("revisitDay",day.slice(5).replace("-","/"),"","link",day)).join("")}</div>`:""}</div>`;
+}
 function directoryCover(group,agenda) {
   const who=partner(),user=state.user;
   if (group==="record") {
@@ -84,7 +145,7 @@ function directoryCover(group,agenda) {
       <h1>两个人的手记</h1><p>${state.dailies.length} 篇日常 · ${shots.length} 张照片</p>
       ${goPage("dailies","翻看日常","primary","book-open")}</div>
       ${shots.length?`<div class="index-film">${shots.slice(0,2).map(r=>imageButton(r,"index-shot")).join("")}</div>`:
-        '<img src="/camera.svg" alt="">'}`;
+        townPicture("album")}`;
   }
   if (group==="play") {
     const turn=state.together.turns[0],quiz=quizInvites();
@@ -93,21 +154,12 @@ function directoryCover(group,agenda) {
     return `<div><span>一起玩</span><h1>相遇小屋</h1><p>${state.together.balance} 颗爱心 · ${roomTime().period}</p>
       ${goPage("room","进小屋","primary","house")}${resume}</div>${cottageScene()}`;
   }
-  if (group==="life") {
-    const next=agenda.find(item=>item.diff>=0);
-    const day=next?.target||todayKey(),date=new Date(day);
-    const ticket=next?.type==="meet";
-    return `<div><span>生活　/　${next?"下一次约定":"今天"}</span><h1>${esc(next?.title||"下一次见面")}</h1>
-      <p>${next?esc(next.when+(next.time?" · "+next.time:"")):"还没有约定"}</p>
-      <a data-page="calendar" data-day="${day}" href="${calendarUrl(day)}" class="primary">${icon("calendar-days")}看日历</a>
-      ${ticket?doBtn("openDate","约会票","ticket","link",next.id):""}</div>
-      <div class="index-date"><b>${+day.slice(5,7)} 月</b><strong>${day.slice(8)}</strong><small>星期${"日一二三四五六"[date.getUTCDay()]}</small></div>`;
-  }
+  if (group==="life") return lifeCover(agenda);
   const active=rowsOf("pinbadge").find(isMe);
   const badge=active&&sharedBadges(state).find(r=>r.earned&&r.key===active.badge);
   return `<div><span>我的空间</span><h1>${esc(user.name)}</h1><p>与 ${esc(who.name)} 相伴 ${daysTogether()} 天</p>
     ${goPage("profile","个人资料","primary","user-round")}${badge?doBtn("viewBadge",badge.name,badge.glyph,"link",badge.key):""}</div>
-    <div class="index-portraits">${avatar(user)}${avatar(who)}</div>`;
+    <div class="index-portraits">${townPicture("mine")}${avatar(user)}${avatar(who)}</div>`;
 }
 function journalDirectory(group,featured,agenda) {
   const sections=journalGroups[group].map(([name,...keys])=>({name,keys}));
@@ -115,14 +167,24 @@ function journalDirectory(group,featured,agenda) {
   if (group==="record") placed.add("recall");
   const other=Object.keys(pageInfo).filter(key=>pageInfo[key][2]===group&&!placed.has(key));
   if (other.length) sections.push({name:"其他",keys:other});
+  const life=group==="life",summary=life?lifeSummary(agenda):group==="mine"?mineSummary():{};
   const link=key=>{
     const [name,glyph,,detail]=pageInfo[key];
-    return `<a class="index-line" data-page="${key}" href="${pagePath(key)}" title="${esc(detail)}">
-      ${icon(glyph)}<div><b>${esc(name)}</b>${key==="privacy"||key==="pairing"?`<p>${esc(detail)}</p>`:""}</div>
-      ${group==="play"?"":icon("chevron-right")}</a>`;
+    const playing=state.together.turns.includes(key);
+    const waiting=key==="quiz"&&quizInvites();
+    const status=playing?"轮到你了":waiting?waiting+" 道题等你回答":"";
+    const picture=life||group==="play"||["letters","album","messages","trips"].includes(key);
+    return `<a class="index-line${picture?" illustrated-link":""}" data-page="${key}" href="${pagePath(key)}"
+      ${life?'target="_blank" rel="noopener"':""} aria-label="${esc(name)}${status?"，"+status:""}${life?"，在新标签页打开":""}" title="${esc(detail)}">
+      ${picture?townPicture(key):icon(glyph)}<div><b>${esc(name)}</b>
+      ${picture||summary[key]?`<p${status?' class="waiting"':""}>${status||esc(summary[key]||detail)}</p>`:""}</div>
+      ${icon(life?"arrow-up-right":"chevron-right")}</a>`;
   };
   return `<section class="index-cover ${group}">${directoryCover(group,agenda)}</section>
-    ${group==="record"?goPage("recall","找回忆","recall-link","search"):""}
+    ${group==="record"?recordTools():group==="mine"?`<div class="mine-tools">
+      ${doBtn("editShortcuts","常用入口","sliders-horizontal","link")}
+      ${doBtn("quietSettings","提醒设置","bell","link")}
+      ${doBtn("pairStatus",state.user.appearance.visible?"我的状态":"已隐身","radio","link")}</div>`:""}
     <div class="index-groups">${sections.map(({name,keys})=>`<section><h2>${name}</h2>${keys.map(link).join("")}</section>`).join("")}</div>`;
 }
 

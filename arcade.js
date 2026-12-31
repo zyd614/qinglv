@@ -18,23 +18,12 @@ function resetGames() {
   gameFailures.clear();
   Object.assign(pen,{lines:[],round:null,color:0,word:"",guess:"",guessRound:null});
 }
-function gameArt(kind) {
-  const drawing=`<svg viewBox="0 0 240 150" fill="none" stroke="#245376" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round">
-    <circle fill="#fac065" stroke="none" cx="60" cy="45" r="22"/>
-    <path d="M19 113q18 -8 46 0t47 0 45 0 57 0M45 128q17 -6 37 0t45 0M153 130q23 -6 39 0"/>
-    <path d="M123 15v80m-49-9 40-61v61Z" fill="#ef8d7d"/>
-    <path d="M132 40q29 20 45 46h-45Z" fill="#86bfb8"/>
-    <path d="M62 95l11 13q28 7 96 1l17-14Z" fill="#f5d191"/>
-    <path d="M172 30q9-3 16 5 5-10 15-10M184 48q6-3 14 3 2-7 9-8"/></svg>`;
-  const pieces=kind==="sketch"?`<div class="sketch-print">${drawing}<i></i></div>`:
-    kind==="memory"?`<div class="game-cards"><i>${icon("moon")}</i><i>${icon("heart")}</i><i>${icon("cat")}</i></div>`:
-    `<div class="game-stones">${Array.from({length:7},()=>"<i></i>").join("")}</div>`;
-  return `<div class="game-art" aria-hidden="true">${pieces}</div>`;
-}
 function gameWelcome(kind) {
-  return `<div class="game-poster">${gameArt(kind)}
-    <h2>${gameHelp[kind][0]}</h2><p>${gameHelp[kind][2]}</p>
-    ${doBtn("startGame","发起一局","play","primary")}</div>`;
+  return `<div class="game-poster">${townPicture(kind)}
+    <div class="game-start"><div class="play-pair">${[state.user,partner()].map(p=>`${avatar(p)}<span>${nameOf(p.id)}</span>`).join(icon("heart"))}</div>
+    <h2>${gameHelp[kind][0]}</h2><p>${gameHelp[kind][1]}</p>
+    ${doBtn("startGame","发起一局","play","primary")}
+    <small>${gameHelp[kind][2]}</small></div></div>`;
 }
 function gamePeople(kind,g) {
   const roles={memory:g.score?.map(n=>n+" 对"),gomoku:["黑棋","白棋"],sketch:["画画","猜词"]};
@@ -49,7 +38,7 @@ function matchBoard(g,playing) {
     const face=v===null?"back":g.matched.includes(i)?"matched":"open";
     return `<button type="button" data-do="move" data-value="${i}" class="${face}" ${!playing||g.until||v!==null?"disabled":""}
       aria-label="第 ${i+1} 张牌，${v===null?"未翻开":gameFaces[v]+(face==="matched"?"，已配对":"")}">
-      <span>${icon(v===null?"shell":gameSymbols[v])}</span></button>`;
+      <span class="${v===null?"":"painted-card face-"+v}">${icon(v===null?"shell":gameSymbols[v])}</span></button>`;
   }).join("")}</div>`;
 }
 function winningStones(g) {
@@ -75,7 +64,7 @@ function chessBoard(g,playing) {
     data-do="move" data-value="${i}"></button>`).join("")}</div>`;
 }
 function sketchBoard(g,playing,revision) {
-  if (!g.drawing&&!playing) return `<div class="sketch-wait">${gameArt("sketch")}<p>${g.winner?"这一局没有交画":"对方正在画，交画后就能猜了"}</p></div>`;
+  if (!g.drawing&&!playing) return `<div class="sketch-wait">${townPicture("sketch")}<p>${g.winner?"这一局没有交画":"对方正在画，交画后就能猜了"}</p></div>`;
   const tools=sketchColors.map((color,i)=>`<button class="ink ink${i}" aria-label="${["墨黑","珊瑚红","海蓝","草绿","橙黄"][i]}画笔" data-do="ink" data-value="${i}" aria-pressed="${pen.color===i}"></button>`).join("");
   if (!g.drawing&&pen.round!==revision) Object.assign(pen,{round:revision,lines:[],word:""});
   if (pen.guessRound!==revision) Object.assign(pen,{guessRound:revision,guess:""});
@@ -107,14 +96,16 @@ function gameContent(kind) {
         ${g.winner?doBtn("startGame","再来一局","refresh-cw","primary"):doBtn("endGame","结束本局","flag","link")}</div>
       ${gamePeople(kind,g)}
       ${caption?`<p>${caption}</p>`:""}
+      ${kind==="gomoku"&&g.moves?.length?doBtn("replayMoves","逐手复盘","history","link"):""}
     </div>
     <div class="game-board">${{gomoku:chessBoard,memory:matchBoard,sketch:sketchBoard}[kind](g,playing,data.revision)}</div></div>`;
 }
 for (const k of arcadeKinds) extraPages[k]=()=>`<div class="arcade" data-game="${k}">
-  <header>${goPage("play","返回一起玩","icon desk-back","arrow-left")}<h1>${pageInfo[k][0]}</h1><span id="gameSync" role="status"></span>${doBtn("copyGame","复制链接","link","link")}</header>
+  <header>${goPage("play","一起玩","desk-back","arrow-left")}<h1>${pageInfo[k][0]}</h1><span id="gameSync" role="status"></span>${doBtn("copyGame","复制链接","link","link")}</header>
   <div class="arcade-spread"><section id="gameDesk">${gameContent(k)}</section>
-    <aside><h2>怎么玩</h2><p>${gameHelp[k][1]}</p><p>两个人打开这个页面即可接着玩。${k==="sketch"?"未交的画只保留在当前标签页，刷新前记得交画。":""}</p>
-    <div class="game-links" role="navigation" aria-label="其他双人游戏">${arcadeKinds.filter(key=>key!==k).map(key=>goPage(key,pageInfo[key][0],"link",pageInfo[key][1])).join("")}</div></aside>
+    <aside><details><summary>玩法说明 ${icon("chevron-down")}</summary>
+      <p>${gameHelp[k][1]}</p><p>重新打开这个页面即可接着玩。${k==="sketch"?"未交的画只保留在当前标签页，刷新前记得交画。":""}</p></details>
+      <div class="game-links" role="navigation" aria-label="其他双人游戏">${arcadeKinds.filter(key=>key!==k).map(key=>goPage(key,pageInfo[key][0],"link",pageInfo[key][1])).join("")}</div></aside>
   </div></div>`;
 function renderDrawing(lines) {
   const ctx=$("drawing").getContext("2d");
@@ -269,6 +260,34 @@ async function gameMove(data) {
   }
 }
 Object.assign(extraActions,{
+  replayMoves:()=>{
+    const game=gameViews.get("gomoku")?.game;
+    if (!game?.moves?.length||tab!=="gomoku") return;
+    const moves=[...game.moves];
+    openEditor("本局复盘",`<div class="review-board">
+      <div id="reviewBoard"></div><div class="review-bar">
+      <button type="button" id="prevMove" aria-label="上一步">${icon("chevron-left")}</button>
+      <output id="moveInfo" aria-live="polite"></output>
+      <button type="button" id="nextMove" aria-label="下一步">${icon("chevron-right")}</button></div>
+      <input type="range" id="moveSlider" min="0" max="${moves.length}" value="${moves.length}" aria-label="复盘手数">
+      <p class="sub">复盘停在打开时的棋局。关闭后回到实时对局。</p></div>`);
+    $("modal").dataset.kind="replay";
+    const slider=$("moveSlider");
+    function step(n) {
+      slider.value=n;
+      const board=Array(225).fill(0);
+      moves.slice(0,n).forEach((index,i)=>board[index]=i%2+1);
+      const last=n?moves[n-1]:-1;
+      $("reviewBoard").innerHTML=chessBoard({board,last,winner:n===moves.length?game.winner:""},false);
+      $("moveInfo").textContent=n?`第 ${n} / ${moves.length} 手 · ${n%2?"黑":"白"}棋　${Math.floor(last/15)+1} 行 ${last%15+1} 列`:"开局";
+      $("prevMove").disabled=n===0;
+      $("nextMove").disabled=n===moves.length;
+    }
+    slider.oninput=()=>step(+slider.value);
+    $("prevMove").onclick=()=>step(+slider.value-1);
+    $("nextMove").onclick=()=>step(+slider.value+1);
+    step(moves.length);
+  },
   startGame:()=>gameMove({action:"start"}),
   endGame:()=>confirm("双方的这局游戏都会结束，确定吗？")&&gameMove({action:"end"}),
   move:v=>gameMove({index:+v}),

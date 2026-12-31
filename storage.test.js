@@ -2325,3 +2325,61 @@ test("仅已配对的成员可以按授权目录读取音频，支持进度、�
   assert.equal(end.library,undefined);
   assert.equal(end.rows.some(r=>r.song===song),false);
 });
+
+test("双人共选只接受同一空间的有效点子，只有对方可选，同一组最多生成一张约会票",async t=>{
+  const {a,b,c,session,alice}=await platform(t);
+  const d=session();
+  await d("register",{username:"fourth",password},201);
+  await c("join",{code:(await d("invites",{})).invite.code});
+  const path="together/datechoice";
+  const idea=async user=>(await user("together/dateidea",{title:"散步",detail:"去公园",cost:0,place:"户外",minutes:20})).together.rows.find(r=>r.kind==="dateidea");
+  const mine=await idea(a),other=await idea(c);
+  const send=ideas=>({action:"send",ideas});
+  const group=data=>data.together.rows.find(r=>r.kind==="datechoice");
+  for (const invalid of [[],["books"],["books","books"],["cloud","books","sunset","cinema"]])
+    await a(path,send(invalid),400);
+  await a(path,send([other.id,"books"]),404);
+  const {id,rev}=group(await a(path,send(["books","cloud",mine.id])));
+  await b(path,send(["books","cloud"]),409);
+  await a("together/dropidea",{id:mine.id},409);
+  const pick={id,rev,action:"pick",idea:mine.id};
+  await a(path,pick,403);
+  await c(path,pick,404);
+  await b(path,{...pick,idea:"cinema"},400);
+  const chosen=group(await b(path,pick));
+  assert.equal(chosen.choice,mine.id);
+  await b(path,pick,409);
+  await a(path,{action:"close",id,rev},409);
+  const invite={action:"invite",title:mine.title,day:"2099-01-01",time:"19:00",place:"公园",choiceId:id,choiceRev:chosen.rev};
+  await b("together/meet",{...invite,title:"改标题"},400);
+  const issued=await a("together/meet",invite);
+  const ticket=issued.together.rows.find(r=>r.kind==="meet");
+  assert.equal(group(issued).ticket,ticket.id);
+  await b("together/meet",invite,409);
+  const accept=await b("together/meet",{action:"accept",id:ticket.id,rev:ticket.rev});
+  const saved=accept.together.rows.find(r=>r.kind==="meet");
+  assert.notEqual(saved.lastActor,alice);
+  assert.equal(saved.lastAction,"accept");
+  await a("together/dropidea",{id:mine.id});
+  const next=group(await b(path,send(["books","cloud"])));
+  assert.equal(group(await a(path,{action:"close",id:next.id,rev:next.rev})).status,"closed");
+});
+
+test("只有拆开后的信和礼物可从两人的回忆中搜索",async t=>{
+  const {a,b}=await platform(t);
+  const day=(await a("state")).prompt.day;
+  const letter=(await a("together/letter",{delivery:"now",title:"神秘信",paper:"peach",blind:true,content:"月光下的贝壳"}))
+    .together.rows.find(r=>r.kind==="letter");
+  const gift=(await b("together/gift",{day,title:"神秘礼物",content:"黄昏的风铃",wrap:"sea"}))
+    .together.rows.find(r=>r.kind==="gift");
+  for (const member of [a,b]) {
+    assert.equal(findMemories(await member("state"),"贝壳").length,0);
+    assert.equal(findMemories(await member("state"),"风铃").length,0);
+  }
+  await b("together/openletter",{id:letter.id});
+  await a("together/unwrap",{id:gift.id});
+  for (const member of [a,b]) {
+    assert.equal(findMemories(await member("state"),"贝壳","letter")[0].id,letter.id);
+    assert.equal(findMemories(await member("state"),"风铃","gift")[0].id,gift.id);
+  }
+});

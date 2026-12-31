@@ -32,6 +32,8 @@ function profilePage() {
         <div><span>账号</span><b>${esc(me.username)}</b></div>
         <div><span>性别</span><b>${esc(me.gender)}</b></div>
         <div><span>生日</span><b>${me.birthday?memoryDate(me.birthday):"尚未填写"}</b></div>
+        <div><span>在线状态</span>${doBtn("presence",me.appearance.visible?"对方可见 · 隐藏":"已隐藏 · 显示",me.appearance.visible?"eye":"eye-off","link")}</div>
+        ${doBtn("editShortcuts","调整首页常用入口","sliders-horizontal","link")}
         ${goPage("theme","空间装扮","link","palette")}${goPage("awards","相伴徽章","link","award")}
         ${goPage("privacy","数据与隐私","link","shield-check")}
       </section>

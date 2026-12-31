@@ -134,6 +134,9 @@ function ourUpdates(agenda=upcoming()) {
   };
   for (const t of tickets.filter(needsDateReply).sort((a,b)=>a.offer.start-b.offer.start))
     addTicket(replies,t,t.offer,t.slot?"对方提议改期":"收到约会邀请","答复");
+  const choice=rowsOf("datechoice").find(r=>["waiting","picked"].includes(r.status));
+  if (choice?.status==="waiting"&&!isMe(choice)) replies.push({key:"datebox",label:"对方挑了几个约会点子，等你选一个",cta:"去选"});
+  if (choice?.status==="picked") replies.push({key:"datebox",label:"约会点子已选好，约个时间吧",cta:"去约"});
   const mood=moodAlert();
   if (mood) replies.push({key:mood[0],label:mood[1],day:mood[2],cta:"去看看"});
   const companion=companionReminder();
@@ -211,10 +214,11 @@ function renderSection(updates,agenda) {
   if (!parent) return directory(tab,agenda);
   const crumb=`<div class="crumb">${recallView.source===tab?doBtn("backToRecall","返回搜索结果","arrow-left","link"):goPage(parent,pageInfo[parent][0],"link","arrow-left")}</div>`;
   if (tab==="recall") return crumb+recallPage();
-  if (group==="gameScripts"||group==="reportScripts"||group==="scrapbookScripts"||tab==="songs") return crumb+extraPages[tab]();
+  if (group==="gameScripts"||tab==="companion") return extraPages[tab]();
+  if (group==="reportScripts"||group==="scrapbookScripts"||tab==="songs") return crumb+extraPages[tab]();
   if (tab==="album") return (albumRoute().book?"":crumb)+albumPage();
   if (tab==="trips") return crumb+tripPage();
-  if (["quiz","kiss","calendar","events","milestone","distance","profile","pairing","coupons","redemptions","install","ledger","goals","companion","room","yearbook","awards","moods","hundred","photo"].includes(tab)) return crumb+extraPages[tab]();
+  if (["quiz","kiss","calendar","events","milestone","distance","profile","pairing","coupons","redemptions","install","ledger","goals","room","yearbook","awards","moods","hundred","photo"].includes(tab)) return crumb+extraPages[tab]();
   if (tab==="dailies") return crumb+dailyPage();
   if (tab==="wishes") return crumb+wishPage();
   if (tab==="future") return crumb+futurePage();
@@ -266,6 +270,7 @@ const inboxBatch=10;
 const inboxShown={};
 function resetInbox() {
   inboxTab="";
+  delete viewOptions.onlyUnread;
   for (const key of Object.keys(inboxShown)) delete inboxShown[key];
 }
 function resetMailCenter() {
