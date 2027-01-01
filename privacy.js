@@ -69,6 +69,7 @@ function personalExport(store,user) {
       // Do not package another person's reply or a link to their photograph.
       if (row.kind==="kiss") delete row.reply;
       if (row.kind==="giftreply") delete row.gift;
+      if (row.kind==="homereply") delete row.entry;
       if (row.kind==="moodreply") {
         delete row.entry;
         delete row.seen;
@@ -129,6 +130,8 @@ function closeAccount(store,user) {
     run("UPDATE recycle SET payload=? WHERE id=?",JSON.stringify(data),row.id);
   }
   run("DELETE FROM appearance WHERE id=?",user.id);
+  run(`DELETE FROM together_log WHERE kind='homereply' AND tag IN
+    (SELECT id FROM together_log WHERE kind='homenote' AND author=?)`,user.id);
   run(`DELETE FROM together_log WHERE kind='ideavote' AND json_extract(body,'$.idea') IN
     (SELECT id FROM together_log WHERE kind='dateidea' AND author=?)`,user.id);
   run(`DELETE FROM together_log WHERE kind='letterstar' AND json_extract(body,'$.letter') IN

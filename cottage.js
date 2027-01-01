@@ -81,7 +81,7 @@ function cottageScene() {
 }
 let roomView;
 function resetCottage() {
-  roomView={conflict:false,yard:false,light:"",panel:"today",draft:null,selected:"sofa",day:"",preview:"",shelf:"全部",unclaimed:true,undo:[],redo:[]};
+  roomView={archiveQuery:"",archiveMonth:"",archiveLimit:12,conflict:false,yard:false,light:"",panel:"today",draft:null,selected:"sofa",day:"",preview:"",shelf:"全部",unclaimed:true,undo:[],redo:[]};
 }
 resetCottage();
 const roomHas=key=>tab==="room"&&(roomView.preview===key||key==="cat"&&["scarf","ball"].includes(roomView.preview))||rowsOf("item").some(r=>r.item===key&&r.visible);
@@ -106,6 +106,60 @@ function roomEditor() {
       ${doBtn("cancelLayout","载入最新布局","refresh-cw","primary")}`:
       `<div class="quick">${doBtn("cancelLayout","取消","", "outline")}${doBtn("saveLayout","保存布置","check","primary")}</div>`}</div>`;
 }
+function fridgeNote(row,reply) {
+  const mine=isMe(row);
+  return `<blockquote><p>${esc(row.note)}</p><footer>${nameOf(row.author)}　${clockText(row.updated)}</footer>
+    ${reply?`<div class="fridge-reply"><b>${nameOf(reply.author)} 回复</b><p>${esc(reply.note)}</p>
+      ${reply.sourceRev!==row.rev?"<small>回复后原便签有过修改。</small>":""}</div>`:""}
+    ${mine?"":doBtn("homeReply",reply?"修改回复":"回一句","reply","link",row.id)}
+    ${!mine&&reply?doBtn("dropHomeReply","撤回","","link",row.id):""}</blockquote>`;
+}
+function cottageHistory() {
+  const entries=new Map();
+  const replies=new Map(rowsOf("homereply").map(r=>[r.entry,r]));
+  for (const r of state.together.rows) {
+    if (!["housework","homenote"].includes(r.kind)) continue;
+    if (!entries.has(r.day)) entries.set(r.day,{day:r.day,jobs:[],notes:[]});
+    const day=entries.get(r.day);
+    if (r.kind==="housework") day.jobs.push(r.chore);
+    else day.notes.push(...[r.note,replies.get(r.id)?.note].filter(Boolean));
+  }
+  return [...entries.values()].sort((a,b)=>b.day.localeCompare(a.day));
+}
+function homeHistoryResults(records) {
+  const words=roomView.archiveQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const visible=records.filter(r=>r.day.startsWith(roomView.archiveMonth)&&
+    words.every(q=>[r.day,...r.jobs,...r.notes].join(" ").toLowerCase().includes(q)));
+  return `<p class="sub" role="status">${visible.length?"共 "+visible.length+" 天":records.length?"换个关键词或月份试试。":"留下一张便签或完成一次家务，就能从这里回看。"}</p>
+    ${visible.slice(0,roomView.archiveLimit).map(r=>`<button type="button" data-do="historyDay" data-value="${r.day}" class="house-date">
+      <span><time>${r.day.replaceAll("-",".")}</time><small>${esc(r.jobs.join(" · "))}</small></span>
+      ${r.notes.length?`<b>${esc(r.notes.join("　/　"))}</b>`:""}${icon("chevron-right")}</button>`).join("")}
+    ${visible.length>roomView.archiveLimit?doBtn("moreHouseDays","再看 12 天","chevron-down","link"):""}`;
+}
+function houseArchive() {
+  const records=cottageHistory();
+  const months=[...new Set(records.map(r=>r.day.slice(0,7)))];
+  if (!months.includes(roomView.archiveMonth)) roomView.archiveMonth="";
+  return `<section class="house-archive">${townPicture("fridge")}
+    <div class="cottage-head"><h2>小屋手记</h2>${doBtn("roomPanel","今天","undo-2","link","today")}</div>
+    <div class="house-search"><input id="houseQuery" type="search" maxlength="60" placeholder="搜便签、回复或家务" value="${esc(roomView.archiveQuery)}" aria-label="搜索小屋手记">
+      <select id="houseMonth" aria-label="按月查看小屋记录">${["",...months].map(m=>`<option value="${m}" ${m===roomView.archiveMonth?"selected":""}>${m||"全部月份"}</option>`).join("")}</select></div>
+    <div id="houseHistory">${homeHistoryResults(records)}</div></section>`;
+}
+function homeReply(parent,remove=false) {
+  const original=rowsOf("homenote").find(r=>r.id===parent);
+  if (!original||isMe(original)) return toast("这张便签已经不可用。");
+  const reply=rowsOf("homereply").find(r=>r.entry===parent);
+  const args={id:parent,rev:reply?.rev||0,replyId:reply?.id||"",sourceRev:original.rev};
+  if (remove) {
+    if (reply&&confirm("撤回这条回复？")) return saveTogether("homereply",{...args,remove:true});
+    return;
+  }
+  openEditor(reply?"修改回复":"回复便签",`<blockquote class="reply-source">${esc(original.note)}</blockquote>
+    <label>写给${nameOf(original.author)}<textarea name="note" required maxlength="120" rows="3">${esc(reply?.note)}</textarea></label>`,
+    "留在便签下",data=>saveTogether("homereply",{...args,note:data.note}));
+  $("modal").dataset.kind="collection";
+}
 function roomChores({days,counts}) {
   const now=todayKey(),date=roomView.day||now,here=date===now;
   const jobs=rowsOf("housework").filter(r=>r.day===date),notes=rowsOf("homenote").filter(r=>r.day===date);
@@ -125,8 +179,9 @@ function roomChores({days,counts}) {
     ${!here?"":recorded?`<div class="room-done">${icon(jobs.length===2?"flower-2":"coffee")} ${jobs.length===2?"窗边又开了一朵花":"你已完成，等另一半回家"}</div>`:
       `<div class="chore-buttons">${togetherCatalog.chores.map((name,i)=>doBtn("housework",name,["brush","coffee","library","sun"][i],"soft",name)).join("")}</div>
       <p class="sub">每人每天选一件，得 1 颗爱心。两人都完成，窗台就会开花。</p>`}
+    ${!here?doBtn("roomPanel","回看全部手记","history","link","history"):""}
     <section class="fridge"><div class="cottage-head"><h3>冰箱上的便签</h3>${here?doBtn("homeNote",own?"编辑":"留一句","pen-line","link"):""}</div>
-      ${notes.map(row=>`<blockquote>${esc(row.note)}<footer>${nameOf(row.author)}　${clockText(row.updated)}</footer></blockquote>`).join("")||
+      ${notes.map(row=>fridgeNote(row,rowsOf("homereply").find(r=>r.entry===row.id))).join("")||
         `<p>${here?"留给下一个回家的人，哪怕只是「冰箱里有西瓜」。":"这天没有留下便签。"}</p>`}
     </section>
   </section>`;
@@ -186,7 +241,7 @@ function roomPage() {
   const {season,period}=roomTime(),layout=rowsOf("layout")[0];
   const pos=draft?.positions||roomPositions(layout?.positions);
   const aside=draft?roomEditor():panel==="today"?roomChores({days,counts}):
-    panel==="ledger"?roomLedger():panel==="pet"?roomPet(hasCat):panel==="shop"?roomStore(season):roomTasks(hasCat,complete);
+    panel==="history"?houseArchive():panel==="ledger"?roomLedger():panel==="pet"?roomPet(hasCat):panel==="shop"?roomStore(season):roomTasks(hasCat,complete);
   return `<div class="house-page"><header class="pair-heading"><h1>相遇小屋</h1>${doBtn("roomPanel",balance+" 颗爱心","heart","room-balance","ledger")}</header>
     <div class="house-spread"><section>
       <div class="room-top">${draft?"<b>布置客厅</b>":`<div class="room-tabs">${["客厅","庭院"].map((label,i)=>doBtn("roomZone",label,"",yard===!!i?"current":"",i)).join("")}</div>`}
@@ -200,7 +255,7 @@ function roomPage() {
       <div class="quick">${!yard?doBtn("editLayout","布置家具","move","primary"):""}${complete("water")?"<span>已浇水</span>":doBtn("water","浇水","droplets","soft")}</div></div>
       ${yard?`<p class="sub">${rowsOf("starlight").length?"你们的星章已经挂在天空。":"两人今天都浇过水后，试试轻点天上的太阳或月亮。"}</p>`:""}`}
     </section>
-    <aside>${draft?"":`<div class="room-tabs">${Object.entries({today:"日常",pet:"猫咪",shop:"商店",tasks:"任务"}).map(([k,v])=>doBtn("roomPanel",v,"",panel===k?"current":"",k)).join("")}</div>`}
+    <aside>${draft?"":`<div class="room-tabs">${Object.entries({today:"日常",history:"手记",pet:"猫咪",shop:"商店",tasks:"任务"}).map(([k,v])=>doBtn("roomPanel",v,"",panel===k?"current":"",k)).join("")}</div>`}
       <div class="room-details">${aside}</div></aside></div></div>`;
 }
 extraPages.room=roomPage;
@@ -251,6 +306,16 @@ async function careForCat(key) {
 function mountCottage() {
   $("roomLight").onchange=e=>{roomView.light=e.target.value;roomTransition(".sky-scene");$("roomLight").focus({preventScroll:true});};
   for (const button of document.querySelectorAll(".room-tabs button")) button.setAttribute("aria-pressed",String(button.classList.contains("current")));
+  if ($("houseQuery")) {
+    const records=cottageHistory();
+    $("houseQuery").oninput=$("houseMonth").onchange=()=>{
+      roomView.archiveQuery=$("houseQuery").value;
+      roomView.archiveMonth=$("houseMonth").value;
+      roomView.archiveLimit=12;
+      $("houseHistory").innerHTML=homeHistoryResults(records);
+      icons();
+    };
+  }
   const cat=$("hearthCat");
   if (cat&&!roomView.draft) {
     cat.onclick=()=>petReaction("蹭了蹭你的手。");
@@ -320,10 +385,18 @@ Object.assign(extraActions,{
     roomTransition(".sky-scene");
     if (roomView.preview) document.querySelector(".sky-scene").scrollIntoView({block:"nearest",behavior:motionEnabled()?"smooth":"instant"});
   },
+  historyDay:day=>{
+    Object.assign(roomView,{day,panel:"today"});
+    roomTransition();
+    document.querySelector(".room-details").scrollIntoView({block:"start"});
+  },
+  moreHouseDays:()=>{roomView.archiveLimit+=12;renderBook();},
+  homeReply:id=>homeReply(id),
+  dropHomeReply:id=>homeReply(id,true),
   homeNote:()=>{
     const day=todayKey(),own=rowsOf("homenote").find(r=>isMe(r)&&r.day===day);
     openEditor("冰箱上的便签",`<label>写给回家的另一半<textarea rows="4" name="note" maxlength="120" ${own?"":"required"}>${esc(own?.note||"")}</textarea></label>
-      <p class="sub">你们各有一张便签，今天可以修改。${own?"清空保存可移除。":""}过去七天的便签可以按日期翻看。</p>`,
+      <p class="sub">你们各有一张便签，今天可以修改。${own?"清空保存可移除。":""}过往便签可在「手记」中查找。删除时也会移除对应回复。</p>`,
       "保存便签",({note})=>saveTogether("homenote",{day,note,rev:own?.rev||0}));
   },
   petHello:()=>{roomView.yard=false;renderBook();petReaction("蹭了蹭你的手。");},

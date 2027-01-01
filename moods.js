@@ -7,7 +7,7 @@ const moodPath=day=>pagePath("moods")+"?day="+day;
 const gestureIcon=gesture=>["heart","ear","party-popper","coffee"][togetherCatalog.moodGestures.indexOf(gesture)];
 let moodView;
 function resetMoodPage() {
-  moodView={review:false,filter:"",person:""};
+  moodView={review:false,talk:false,scope:"all",query:"",limit:12,filter:"",person:""};
 }
 resetMoodPage();
 
@@ -138,24 +138,68 @@ function moodRecap(entries,replies) {
           blank(entries.length?"这个月没有符合筛选条件的记录。":"这个月还没有心情记录。","cloud-sun")}</div>
     </aside>`;
 }
+function moodMail(entries,replies) {
+  return entries.map(r=>{
+    const reply=replies.get(r.id);
+    const status=!isMe(r)&&!reply?"pending":isMe(r)&&reply&&!reply.seen?"received":reply?"answered":"shared";
+    return {r,reply,status};
+  }).filter(({r,reply})=>r.need||r.note||reply)
+    .sort((a,b)=>Math.max(b.r.updated,b.reply?.updated||0)-Math.max(a.r.updated,a.reply?.updated||0));
+}
+function moodMailList(items) {
+  const words=moodView.query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const list=items.filter(({r,reply,status})=>(moodView.scope==="all"||moodView.scope===status)&&
+    words.every(w=>[r.day,r.mood,r.note,r.need,reply?.gesture,reply?.note].join(" ").toLowerCase().includes(w)));
+  return `<div class="mail-days">${list.slice(0,moodView.limit).map(({r,reply,status})=>`<article>
+    <header>${moodStamp(r.mood)}<b>${nameOf(r.author)} · ${esc(r.mood)}</b><time>${r.day}</time></header>
+    <p>${esc(r.note||r.need||r.mood)}</p>
+    ${r.need&&r.note?`<small>${icon("heart")} ${esc(r.need)}</small>`:""}
+    ${reply?`<blockquote>${nameOf(reply.author)} · ${esc(reply.gesture)}${reply.note?`<p>${esc(reply.note)}</p>`:""}
+      ${reply.sourceRev!==(r.rev||0)?"<small>回应后原短笺有过修改</small>":""}</blockquote>`:""}
+    <footer>${doBtn("moodDay","看这一天","calendar-days","link",r.day)}
+      ${status==="pending"?doBtn("respondMood","回应","message-circle-heart","outline",r.id):status==="received"?doBtn("moodReceived","收到了","check","outline",reply.id):
+        !isMe(r)?doBtn("respondMood","修改回应","pencil","link",r.id):""}</footer>
+    </article>`).join("")||`<div class="talk-empty">${moodView.query?"没有找到匹配的短笺。":moodView.scope==="pending"?"暂时没有等你回应的短笺。":moodView.scope==="received"?"已读完收到的回应。":"给今天写一句话，两个人都能在这里回看。"}
+    ${!items.length?doBtn("writeMood","写下今天","pen-line","primary",todayKey()):""}</div>`}</div>
+    ${list.length>moodView.limit?doBtn("moreMoodMail","更多短笺","chevron-down","link"):""}`;
+}
+function moodMailbox(items) {
+  return `<section class="mood-posts">${townPicture("rain")}
+    <div class="talk-tools"><div>${[["all","全部"],["pending","待回应"],["received","未确认"]].map(([value,label])=>
+      `<button type="button" data-do="moodScope" data-value="${value}" aria-pressed="${moodView.scope===value}">${label} ${value==="all"?items.length:items.filter(i=>i.status===value).length}</button>`).join("")}</div>
+      <input id="moodQuery" type="search" maxlength="80" placeholder="跨月搜短笺、日期或回应" aria-label="搜索心情往来" value="${esc(moodView.query)}"></div>
+    <div id="moodMailList">${moodMailList(items)}</div></section>`;
+}
 function moodPage() {
   const day=moodSelection(),month=day.slice(0,7);
   const entries=moodEntries().filter(r=>r.day.startsWith(month)),replies=moodReplies();
-  const review=moodView.review;
-  const writing=review?todayKey():day;
+  const {review,talk}=moodView;
+  const items=moodMail(moodEntries(),replies);
+  const waiting=items.filter(i=>i.status==="pending"||i.status==="received").length;
+  const writing=review||talk?todayKey():day;
   const writeLabel=writing===todayKey()?moodOn(writing)?"编辑今天":"记录今天":(moodOn(writing)?"编辑 ":"补记 ")+(+writing.slice(5,7))+"/"+(+writing.slice(8));
   return `<div class="mood-page"><header class="pair-heading"><h1>心情日历</h1>
     <div>${doBtn("writeMood",writeLabel,"pen-line","primary",writing)}</div></header>
-    <div class="mood-nav"><div class="mood-month"><button data-do="pickMoodMonth" title="选择月份"><b>${month.slice(0,4)} 年 ${Number(month.slice(5))} 月</b>${icon("chevron-down")}</button>
+    <div class="mood-nav">${talk?"<b>心情往来</b>":""}<div class="mood-month" ${talk?"hidden":""}><button data-do="pickMoodMonth" title="选择月份"><b>${month.slice(0,4)} 年 ${Number(month.slice(5))} 月</b>${icon("chevron-down")}</button>
       ${doBtn("moodMonth","上个月","chevron-left","icon",-1)}
       ${month===todayKey().slice(0,7)?`<button class="icon" disabled aria-label="下个月">${icon("chevron-right")}</button>`:doBtn("moodMonth","下个月","chevron-right","icon",1)}
       ${day!==todayKey()?doBtn("moodMonth","今天","","link",0):""}</div>
-      <div class="mood-toggle">${["月历","回顾"].map((label,i)=>`<button data-do="moodTab" data-value="${i}" aria-pressed="${review===!!i}">${label}</button>`).join("")}</div>
+      <div class="mood-toggle">${["月历","回顾","往来"+(waiting?" "+waiting:"")].map((label,i)=>`<button data-do="moodTab" data-value="${i}" aria-pressed="${i===(talk?2:review?1:0)}">${label}</button>`).join("")}</div>
     </div>
-    <div class="mood-spread" id="moodMonth">${review?moodRecap(entries,replies):
+    <div class="mood-spread" id="moodMonth">${talk?moodMailbox(items):review?moodRecap(entries,replies):
       moodCalendar(day,entries,replies)+moodDayNotes(day,entries,replies)}</div></div>`;
 }
 function mountMoods() {
+  const query=$("moodQuery");
+  if (query) {
+    const items=moodMail(moodEntries(),moodReplies());
+    query.oninput=()=>{
+      moodView.query=query.value;
+      moodView.limit=12;
+      $("moodMailList").innerHTML=moodMailList(items);
+      icons();
+    };
+  }
   const grid=$("moodGrid");
   if ($("moodPerson")) $("moodPerson").onchange=e=>{moodView.person=e.target.value;renderBook();};
   if (!grid) return;
@@ -254,14 +298,16 @@ Object.assign(extraActions,{
     await saveTogether("moodseen",{id,rev:reply.rev});
     toast("对方会看到你已收到这份回应。");
   },
-  moodTab:v=>{moodView.review=v==="1";renderBook();enterPage([$("moodMonth")]);},
+  moodScope:scope=>{moodView.scope=scope;moodView.limit=12;renderBook();},
+  moreMoodMail:()=>{moodView.limit+=12;renderBook();},
+  moodTab:v=>{moodView.talk=v==="2";moodView.review=v==="1";renderBook();enterPage([$("moodMonth")]);},
   pickMoodMonth:()=>{
     openEditor("选择月份",inputBox("month","查看哪一个月","month",moodSelection().slice(0,7),
       'required min="1900-01" max="'+todayKey().slice(0,7)+'"'),"查看",({month})=>jumpMoodMonth(month));
     $("modal").dataset.kind="mood";
   },
   moodDay:day=>{
-    moodView.review=false;
+    moodView.talk=moodView.review=false;
     chooseMoodDay(day,true);
     showMoodNotes();
   },

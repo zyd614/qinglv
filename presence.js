@@ -154,7 +154,7 @@ for (const dialog of document.querySelectorAll("dialog")) dialog.addEventListene
 // Build notifications exclusively from the signed-in member's filtered view.
 // An answer sheet, gift contents and private notes never enter a banner.
 const noticeKinds={
-  housework:["room","完成了今天的家务"],homenote:["room","给小屋留了一张便签"],item:["room","给小屋添了新装饰"],
+  housework:["room","完成了今天的家务"],homenote:["room","给小屋留了一张便签"],homereply:["room","回复了冰箱上的便签"],item:["room","给小屋添了新装饰"],
   kiss:["kiss","发来一份想念"],song:["songs","分享了一首歌"],songnote:["songs","写下了听后留言"],
   photobook:["album","新建了一本共同相册"],photocomment:["album","给照片留了评论"],
   littleidea:["hundred","添了一件想一起做的小事"],littledone:["hundred","完成了一件自定义小事"],
@@ -168,6 +168,7 @@ function interactionFeed() {
   const quiet=quietKeys(),rows=state.together.rows,incoming=[];
   const seen=new Set(rows.find(r=>r.kind==="noticed"&&isMe(r))?.ids||[]);
   const start=Date.parse(addDays(todayKey(),-6)+"T00:00:00+08:00");
+  const answeredMoods=new Set(rows.filter(r=>r.kind==="moodreply").map(r=>r.entry));
   const completed=new Set(rows.filter(row=>row.kind==="hundred"||row.kind==="littledone")
     .map(row=>row.kind==="hundred"?String(row.index):row.item));
   const add=(row,key,body,target="",at=row.created)=>{
@@ -201,12 +202,16 @@ function interactionFeed() {
       if (row.status==="pending"&&isMe(row)) reply("coupons","申请兑换，等你确认兑现");
       if (row.status==="used") add(row,"redemptions","确认兑现了约定，可以写回忆了",row.id,row.usedAt||row.updated);
     }
+    if (row.kind==="mood"&&row.mood&&(row.need||row.note)&&!answeredMoods.has(row.id))
+      add(row,"moods","留了一张心情短笺",row.day,row.updated);
+    if (row.kind==="moodreply"&&row.seen) continue;
     const entry=noticeKinds[row.kind];
     if (!entry||isMe(row)||row.kind==="kiss"&&row.reply) continue;
     if (row.kind==="littlewant"&&completed.has(row.item)) continue;
     let target=row.gift||row.ticket||row.idea||row.song||row.id;
     if (entry[0]==="hundred") target=row.kind==="hundred"?String(row.index):row.item||row.id;
-    add(row,...entry,target,["homenote","littlenote"].includes(row.kind)?row.updated:row.created);
+    if (row.kind==="moodreply") target=row.day;
+    add(row,...entry,target,["homenote","homereply","moodreply","littlenote"].includes(row.kind)?row.updated:row.created);
   }
   const radio=state.together.radio;
   if (radio.actor&&!music.joined&&roomIsPlaying())
@@ -223,7 +228,17 @@ function interactionFeed() {
     if (row) add(row,"photo","拍下了每日合拍",p.day,row.createdAt);
   }
   for (const row of state.dailies) if (!pairs.has(row.id)) add(row,"dailies","写了一篇日常",row.id,row.createdAt);
-  for (const row of state.wishes) add(row,"wishes","许下了新心愿",row.id,row.createdAt);
+  for (const row of state.wishes) {
+    add(row,"wishes","许下了新心愿",row.id,row.createdAt);
+    for (const note of row.plan.comments||[]) add(note,"wishes","在心愿下留了言",row.id+"/"+note.id,note.at);
+    if (row.completed) continue;
+    const other=partner().id;
+    if (row.plan.pickedAt?.[other]) add({id:row.id,author:other},"wishes","标记了想先做的心愿",row.id,row.plan.pickedAt[other]);
+    for (const step of row.plan.steps||[]) {
+      if (step.checkedBy&&step.checkedAt) add({id:step.id,author:step.checkedBy},"wishes","完成了一项准备步骤",row.id+"/step/"+step.id,step.checkedAt);
+      else if (step.owner===state.user.id&&step.assignedAt) add(step,"wishes","请你负责一项准备步骤",row.id+"/step/"+step.id,step.assignedAt);
+    }
+  }
   return incoming.sort((a,b)=>b.at-a.at).slice(0,60);
 }
 let previousNotices,noticeTimeout,activeNotice;
@@ -295,8 +310,26 @@ Object.assign(extraActions,{
     if (key==="quiz") quizView.focus=target;
     if (key==="kiss") Object.assign(kissView,{filter:"all",target,limit:Math.max(8,1+rowsOf("kiss").findIndex(r=>r.id===target))});
     if (key==="room") {
+      const event=state.together.rows.find(r=>r.id===target);
       roomView.panel="today";
-      roomView.day=rowsOf("homenote").find(r=>r.id===target)?.day||todayKey();
+      roomView.day=event?.day||todayKey();
+      navigate("room");
+      if (event&&["homenote","homereply"].includes(event.kind))
+        document.querySelector(".fridge")?.scrollIntoView({block:"center"});
+      return;
+    }
+    if (key==="moods") return openMoodDay(target);
+    if (key==="wishes") {
+      const [wish,comment,step]=target.split("/");
+      if (comment==="step"&&step) {
+        viewWish(wish);
+        const row=document.querySelector('[data-step="'+CSS.escape(step)+'"]');
+        row?.scrollIntoView({block:"center"});
+        if (row) enterPage([row],7);
+        return;
+      }
+      if (comment) return revealWishTalk(wish,comment);
+      return viewWish(wish);
     }
     if (key==="dailies") locateDiary(target);
     if (key==="songs"&&findSong(target)&&!music.joined) {music.library=true;music.id=target;}

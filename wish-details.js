@@ -37,7 +37,18 @@ function saveDetail(store,id,plan) {
 }
 function updateWishDetail(store,user,id,body,item,plan,text,dateValue) {
   const me=user.id,action=body.action;
-  if (action==="reflection") {
+  if (action==="comment"||action==="removeComment") {
+    const comments=plan.comments??=[];
+    if (action==="removeComment") {
+      const note=comments.find(r=>r.id===body.comment);
+      if (!note) fail(404,"这条留言已经不存在。");
+      if (note.author!==me) fail(403,"只能删除自己的留言。");
+      plan.comments=comments.filter(r=>r!==note);
+    } else {
+      if (comments.length>=60) fail(400,"每个心愿最多保留 60 条留言。");
+      comments.push({id:randomUUID(),author:me,note:text(body.note,240),at:Date.now()});
+    }
+  } else if (action==="reflection") {
     if (!item.completed) fail(409,"实现心愿后再写下回忆。");
     const note=text(body.note,300,true);
     plan.memories=(plan.memories||[]).filter(m=>m.author!==me);
@@ -47,7 +58,11 @@ function updateWishDetail(store,user,id,body,item,plan,text,dateValue) {
     if (action==="pick") {
       if (typeof body.picked!=="boolean") fail(400,"请选择优先状态。");
       plan.picks=(plan.picks||[]).filter(key=>key!==me);
-      if (body.picked) plan.picks.push(me);
+      const stamps=plan.pickedAt??={};
+      if (body.picked) {
+        plan.picks.push(me);
+        stamps[me]=Date.now();
+      } else delete stamps[me];
     } else {
       const steps=plan.steps??=[];
       const old=steps.find(s=>s.id===body.step);
@@ -56,6 +71,7 @@ function updateWishDetail(store,user,id,body,item,plan,text,dateValue) {
         if (old.owner&&old.owner!==me) fail(403,"这一步由对方勾选。");
         if (typeof body.checked!=="boolean") fail(400,"请选择完成状态。");
         old.checkedBy=body.checked?me:"";
+        old.checkedAt=body.checked?Date.now():0;
       } else {
         if (action!=="addStep"&&old.author!==me) fail(403,"只能修改自己添加的步骤。");
         if (action==="removeStep") plan.steps=steps.filter(s=>s!==old);
@@ -66,9 +82,13 @@ function updateWishDetail(store,user,id,body,item,plan,text,dateValue) {
           const values={owner,title:text(body.title,80),due:body.due?dateValue(body.due,true):""};
           if (action==="addStep") {
             if (steps.length>=30) fail(400,"一项计划最多添加 30 个步骤。");
-            steps.push({id:randomUUID(),author:me,...values,checkedBy:""});
+            steps.push({id:randomUUID(),author:me,...values,checkedBy:"",assignedAt:Date.now()});
           } else {
-            if (values.owner!==old.owner||values.title!==old.title) old.checkedBy="";
+            if (values.owner!==old.owner||values.title!==old.title) {
+              old.checkedBy="";
+              old.checkedAt=0;
+              old.assignedAt=Date.now();
+            } else if (values.due!==old.due&&!old.checkedBy) old.assignedAt=Date.now();
             Object.assign(old,values);
           }
         } else fail(400,"不支持的心愿操作。");
@@ -84,11 +104,12 @@ function personalPlans(wishes,activities,me) {
   const mine=r=>r.author===me;
   const contributions=[];
   for (const w of wishes) {
-    const {year,goal,picks,memories,steps}=w.plan;
+    const {year,goal,picks,memories,steps,comments}=w.plan;
     const plan={picked:!!picks?.includes(me),memories:(memories||[]).filter(mine),
+      comments:(comments||[]).filter(mine),
       steps:(steps||[]).filter(mine).map(s=>({id:s.id,title:s.title,due:s.due,assignedToMe:s.owner===me,checkedByMe:s.checkedBy===me}))};
     if (mine(w)) w.plan={...plan,year,goal:goals.has(goal)?goal:undefined};
-    else if (plan.steps.length||plan.memories.length||plan.picked) contributions.push(plan);
+    else if (plan.steps.length||plan.memories.length||plan.picked||plan.comments.length) contributions.push(plan);
   }
   return contributions;
 }
@@ -97,10 +118,12 @@ function forgetWishContributions(store,me) {
     const plan=JSON.parse(body);
     plan.steps=plan.steps?.filter(s=>s.author!==me);
     for (const step of plan.steps||[]) {
-      if (step.owner===me) step.owner="";
-      if (step.checkedBy===me) step.checkedBy="";
+      if (step.owner===me) {step.owner="";delete step.assignedAt;}
+      if (step.checkedBy===me) {step.checkedBy="";delete step.checkedAt;}
     }
     plan.memories=plan.memories?.filter(r=>r.author!==me);
+    plan.comments=plan.comments?.filter(r=>r.author!==me);
+    if (plan.pickedAt) delete plan.pickedAt[me];
     plan.picks=plan.picks?.filter(id=>id!==me);
     if (plan.goal&&store.one("SELECT 1 FROM together_log WHERE id=? AND author=? UNION ALL SELECT 1 FROM recycle WHERE id=? AND author=?",
       plan.goal,me,plan.goal,me)) delete plan.goal;

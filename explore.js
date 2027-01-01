@@ -16,7 +16,7 @@ const nameOf=id=>esc(state.profiles[id]?.name);
 const isMe=row=>row.author===state.user.id;
 const byline=row=>`${nameOf(row.author)} · ${time(row.created)}`;
 const saveTogether=(kind,body)=>change("together/"+kind,"POST",body);
-const hasLiveDraft=()=>!!document.querySelector("#drawing, #roomDraft, #guessInput, #printView.printing, #littleSearch:focus, #billSearch:focus, #songQuery:focus, #trackQuery:focus");
+const hasLiveDraft=()=>!!document.querySelector("#drawing, #roomDraft, #guessInput, #printView.printing, #littleSearch:focus, #billSearch:focus, #houseQuery:focus, #moodQuery:focus, #wishQuery:focus, #songQuery:focus, #trackQuery:focus");
 function currentPage() {
   const path=location.pathname.replace(/\/index\.html$/,"/").replace(/\/?$/,"/");
   return Object.keys(pageInfo).find(key=>pagePath(key)===path)||"home";

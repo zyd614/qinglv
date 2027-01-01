@@ -438,3 +438,24 @@ test("对方想做包含双方标记，已完成的小事从想做清单移到�
   assert.deepEqual(keys("both"),["0"]);
   assert.deepEqual(keys("done"),["2"]);
 });
+
+test("准备清单按负责人和日期分组，七天含今天，未定、过期和完成不混入",()=>{
+  const ctx=journalContext([]);
+  vm.runInContext(readFileSync(join(__dirname,"wishes.js"),"utf8"),ctx);
+  const items=[
+    {s:{id:"1",due:"2026-06-20",owner:"a"}},
+    {s:{id:"2",due:"2026-06-21",owner:"b"}},
+    {s:{id:"3",due:"2026-06-27",owner:""}},
+    {s:{id:"4",due:"2026-06-28",owner:"a"}},
+    {s:{id:"5",owner:""}},
+    {s:{id:"6",due:"2026-06-26",owner:"b",checkedBy:"b"}}
+  ];
+  const query=(when,who="all")=>Array.from(ctx.planQueue({when,who},items),i=>i.s.id);
+  assert.deepEqual(query("week"),["2","3"]);
+  assert.deepEqual(query("week","shared"),["3"]);
+  assert.deepEqual(query("done","partner"),["6"]);
+  assert.deepEqual(query("undated"),["5"]);
+  assert.deepEqual(query("later"),["4"]);
+  assert.deepEqual(query("late"),["1"]);
+  assert.deepEqual(query("any","me"),["1","4"]);
+});

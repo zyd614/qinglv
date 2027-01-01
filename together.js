@@ -243,8 +243,26 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
       const previous=one("SELECT id,body FROM together_log WHERE space_id=? AND kind='homenote' AND author=? AND tag=?",space,me,me+day);
       if (!note) {
         requireValue(previous&&JSON.parse(previous.body).rev===b.rev,"便签已经更改，请刷新后重试。",409);
-        run("DELETE FROM together_log WHERE id=? AND space_id=?",previous.id,space);
+        run("DELETE FROM together_log WHERE space_id=? AND (id=? OR (kind='homereply' AND tag=?))",space,previous.id,previous.id);
       } else revise(me+day,{day,note});
+      break;
+    }
+    case "homereply": {
+      const parent=get(id(),"homenote");
+      requireValue(parent.author!==me,"只能回复对方的便签。",403);
+      requireValue(parent.rev===b.sourceRev,"便签已经修改，请重新查看。",409);
+      const old=one("SELECT id,author,body FROM together_log WHERE space_id=? AND kind='homereply' AND tag=?",space,parent.id);
+      if (old) mine(old);
+      const rev=old?JSON.parse(old.body).rev:0;
+      requireValue((old?.id||"")===(b.replyId??"")&&rev===b.rev,"这条回复已经更新，请重新查看。",409);
+      if (b.remove===true) {
+        requireValue(old,"这条回复已不存在。",404);
+        run("DELETE FROM together_log WHERE space_id=? AND id=?",space,old.id);
+      } else {
+        const fields={entry:parent.id,day:parent.day,sourceRev:parent.rev,note:text(b.note,120),rev:rev+1};
+        if (old) update(old,fields);
+        else put(kind,fields,parent.id);
+      }
       break;
     }
     case "noticed": {
