@@ -98,3 +98,34 @@
   .duet-fields,.duet-layout {gap:5px;}
   .duet-fields label {font-size:13px;}
 }
+
+.duet-empty .town-picture {width:100%;aspect-ratio:1.78;border-radius:11px;margin:15px 0;}
+.duet-empty b {color:var(--copy);font-size:16px;}
+.duet-empty p {margin-top:6px;line-height:1.9;}
+#modal .duet-paper,.crop-tabs,#modal .crop-pad label {display:flex;align-items:center;gap:12px;}
+#modal .duet-paper {align-items:end;}
+#modal .duet-paper label {margin:0;flex:1;}
+#modal .duet-paper select {width:100%;font-size:14px;}
+#modal .duet-paper button {min-height:46px;margin-bottom:0;}
+#modal .crop-tabs {border-bottom:1px solid var(--line);margin:12px 0;}
+.crop-tabs button {font-size:14px;color:var(--muted);min-height:42px;max-width:35%;overflow-wrap:anywhere;}
+.crop-tabs button[aria-pressed=true] {color:var(--accent);border-bottom:2px solid var(--accent);}
+.crop-tabs button:last-child {margin-left:auto;flex:none;}
+#modal .crop-pad label {font-weight:450;font-size:14px;white-space:nowrap;margin:0;}
+#modal .crop-pad output {min-width:48px;text-align:right;color:var(--muted);}
+#modal .crop-pad input {margin:0;accent-color:var(--accent);cursor:pointer;border:0;outline-offset:-3px;padding:10px 0;}
+#modal .crop-pad input:focus-visible {outline:2px solid var(--accent);}
+#modal[data-kind=duet] .duet-proof:has(#duetCanvas) {position:sticky;top:-18px;z-index:2;padding:8px;min-height:90px;}
+#modal[data-kind=duet] #duetCanvas {max-height:clamp(100px,26dvh,250px);}
+@media(max-height:570px) {#modal[data-kind=duet] .duet-proof:has(#duetCanvas) {position:static;}}
+
+#duetSheet .duet-shot .town-picture {
+  position:absolute;inset:0;z-index:-1;--print:url("/journal-scenes.webp");
+}
+#duetSheet .duet-shot .town-picture::before {width:max(200%,150cqh);background-size:202% 202%;}
+#duetSheet .duet-shot .art-duetLeft::before {background-position:0 100%;left:100%;}
+#duetSheet .duet-shot .art-duetRight::before {background-position:0 100%;left:0;}
+#duetSheet .duet-aim {bottom:6%;flex-direction:row;gap:6px;background:#fffcf2ed;border-radius:20px;min-height:35px;padding:5px 13px;font-size:13px;}
+#duetSheet .duet-aim svg {height:17px;width:17px;padding:0;border:0;background:none;}
+#duetSheet .take .duet-aim {color:var(--accent);}
+.duet-empty b {font-weight:540;}

@@ -465,7 +465,7 @@ $("close").onclick = () => $("modal").close();
 $("modal").onclose = () => {
   const kind=$("modal").dataset.kind;
   if (!$("modal").open&&["duet","choice"].includes(kind)) $("save").disabled=false;
-  if (!$("modal").open&&["post","album","trip","postcard","calendar","ledger","wish","companion","collection","mood","shortcuts","duet","choice","replay","studio","daily","profile"].includes(kind)) {
+  if (!$("modal").open&&["post","album","trip","postcard","calendar","ledger","wish","companion","collection","mood","shortcuts","duet","choice","replay","archiveMail","studio","daily","profile"].includes(kind)) {
     $("fields").replaceChildren();
     $("modal").removeAttribute("data-kind");
     saveAction=null;

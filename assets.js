@@ -68,7 +68,7 @@ const assets = new Map([
   ["/coast.css",["coast.css","text/css"]],
   ["/shore-spring.webp",["shore-spring.webp","image/webp"]],
   ["/town.css",["town.css","text/css"]],
-  ...["season-cats","town-cards","town-journal","town-plans","town-life","town-shops","town-play","town-dates","coast-day","coast-night","coast-home"].map(name=>["/"+name+".webp",[name+".webp","image/webp"]]),
+  ...["journal-scenes","season-cats","town-cards","town-journal","town-plans","town-life","town-shops","town-play","town-dates","coast-day","coast-night","coast-home"].map(name=>["/"+name+".webp",[name+".webp","image/webp"]]),
   ["/shore-summer.webp",["shore-summer.webp","image/webp"]],
   ["/seaside-letter.mp3",["seaside-letter.mp3","audio/mpeg"]],
   ["/seaside.svg",["seaside.svg","image/svg+xml"]],

@@ -443,7 +443,7 @@ function conversation() {
   const sources=items.some(n=>n.replyTo)?new Map(state.messages.map(n=>[n.id,n])):null;
   if (!items.length) {
     const filtered = mailMode !== "all" || mailSearch.trim();
-    return `<div class="empty"><img src="/letters.svg" alt="">
+    return `<div class="empty">${townPicture("printMail")}
       <h3>${filtered?"没有找到这类留言":"写下第一封信"}</h3>
       <p>${filtered?"换个关键词，或者回到所有留言。":"今天的好消息、突然的想念，都可以写在这里。"}</p>
       ${filtered?cmd("allMail","全部留言","rotate-ccw"):cmd("answer","回答今日一问","pen-line")}</div>`;
@@ -477,9 +477,10 @@ function messagePage() {
   return `<div class="mailgrid">
     <aside class="mail-sidebar">
       <div class="mail-illustration paper">
-        <img src="/letters.svg" alt="">
+        ${townPicture("printMail")}
         <h1>两人信箱</h1>
         <p>已交换 <span id="mailTotal">${state.messages.length}</span> 条留言</p>
+        ${doBtn("mailArchive","查找聊天记录","search","link")}
         ${action("mail",state.user.email ? "已开启邮件提醒" : "邮件提醒","bell","link")}
       </div>
       ${promptCard()}
@@ -497,7 +498,7 @@ function messagePage() {
         <div class="mail-query" ${journalUI.mailSearch?"":"hidden"}>
           <input type="search" aria-label="搜索留言" id="mailSearch" placeholder="搜内容、问题或昵称" value="${escapeText(journalUI.mailSearch)}">
           <output for="mailSearch" id="mailMatches" aria-live="polite"></output>
-          ${cmd("closeSearch","收起搜索","x","icon")}
+          ${doBtn("mailArchive","筛选","sliders-horizontal","link")}${cmd("closeSearch","收起搜索","x","icon")}
         </div>
       </div>
       <div class="conversation" id="conversation" role="log" aria-label="双方留言">${conversation()}</div>
@@ -548,7 +549,13 @@ function journalKeys(event) {
 
 function journalInput(event) {
   const field = event.target;
-  if (field.id === "dailyFilter") {
+  if (field.id==="albumMonth") {
+    photoSelection.month=field.value;
+    journalUI.dailyDate="";
+    albumLimit=36;
+    renderBook();
+    $("albumMonth")?.focus({preventScroll:true});
+  } else if (field.id === "dailyFilter") {
     journalUI.dailyFilter = field.value;
     journalUI.dailyPage = 0;
     renderBook();
@@ -653,7 +660,15 @@ function handleJournalClick(button,event) {
     return true;
   }
   if (photo) {
-    if (!retryJournalPhoto(button)) showPhoto(photo);
+    if (retryJournalPhoto(button)) return true;
+    if (tab==="album"&&photoSelection.active&&button.classList.contains("album-tile")) {
+      const picked=photoSelection.ids;
+      if (picked.has(photo)) picked.delete(photo);
+      else if (picked.size<100) picked.add(photo);
+      else {toast("一次最多选择 100 张照片。");return true;}
+      renderBook();
+      document.querySelector('.album-tile[data-photo="'+CSS.escape(photo)+'"]')?.focus({preventScroll:true});
+    } else showPhoto(photo);
     return true;
   }
   if (!command) return false;
@@ -673,7 +688,7 @@ function handleJournalClick(button,event) {
       journalUI.calendarOpen = false;
       break;
     case "calendar": journalUI.calendarOpen=!journalUI.calendarOpen; break;
-    case "resetDiary": resetDailyFilters(); break;
+    case "resetDiary": if (tab==="album") photoSelection.query=photoSelection.month="";resetDailyFilters();break;
     case "album": resetDailyFilters(); navigate("album"); return true;
     case "dailyMode": navigate(value==="album"?"album":"dailies"); return true;
     case "wishMode": journalUI.wishMode=value; break;

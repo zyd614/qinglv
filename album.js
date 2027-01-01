@@ -1,6 +1,60 @@
 "use strict";
 
 let albumLimit=36;
+const photoSelection={active:false,ids:new Set(),month:"",query:""};
+function resetPhotoSelection() {
+  photoSelection.ids.clear();
+  Object.assign(photoSelection,{active:false,month:"",query:""});
+}
+function photoSelectionBar(items) {
+  const {active,ids,query,month}=photoSelection;
+  const months=[...new Set(photos().map(p=>dateKey(p.createdAt).slice(0,7)))];
+  const actions=active?doBtn("stopPicking","取消","","link"):doBtn("startPicking","多选","check-check","link");
+  return `<div class="photo-tools">
+    <button type="button" class="link" data-do="filterPhotos">${icon("search")}${query?"修改关键词":"搜照片"}</button>
+    <select id="albumMonth" aria-label="按月筛选照片">${["",...months].map(m=>`<option value="${m}" ${m===month?"selected":""}>${m||"全部月份"}</option>`).join("")}</select>
+    ${actions}</div>
+    ${query||month?`<div class="photo-match">${items.length} 张${query?" · "+esc(query):""} ${doBtn("clearPhotoFind","清除筛选","x","link")}</div>`:""}
+    ${active?`<div class="photo-batch">
+      <span role="status">已选 ${ids.size} / 100</span>
+      ${doBtn("pickShown","选本页","","link")}
+      <button class="primary" data-do="keepPicked" ${!ids.size?"disabled":""}>${icon("book-plus")}放入相册</button>
+    </div>`:""}`;
+}
+function batchAlbum() {
+  const chosen=[...photoSelection.ids];
+  if (!chosen.length) return;
+  const books=rowsOf("photobook");
+  const byId=new Map(photos().map(p=>[p.id,p]));
+  const options=[["","新建共同相册"],...books.map(b=>[b.id,b.title+" · "+b.photos.length+" 张"])];
+  albumEditor("收好这 "+chosen.length+" 张照片",`<div class="batch-film">${chosen.map(id=>{
+    const p=byId.get(id);
+    return p?`<img alt="" src="${esc(p.image)}">`:"";
+  }).join("")}</div>
+    ${selectBox("album","放到哪里",options,"")}
+    ${inputBox("title","新相册名","text","","required maxlength=60 placeholder='这次一起去的地方'")}
+    <p id="batchInfo" class="sub"></p>`,"保存",async data=>{
+      const previous=new Set(books.map(b=>b.id));
+      if (data.album) {
+        const book=bookById(data.album);
+        if (!book) throw new Error("这本相册已经不可用。");
+        const photos=chosen.filter(id=>!book.photos.includes(id));
+        if (!photos.length) throw new Error("选中的照片都在这本相册里了。");
+        await saveTogether("bookadd",{id:book.id,photos});
+      } else await saveTogether("photobook",{title:data.title,photos:chosen});
+      if (tab!=="album"||!state?.space) return;
+      const id=data.album||rowsOf("photobook").find(r=>isMe(r)&&!previous.has(r.id))?.id;
+      selectAlbum("books",id);
+    });
+  const {album,title}=$("editor").elements;
+  album.onchange=()=>{
+    const book=bookById(album.value);
+    title.closest("label").hidden=title.disabled=!!book;
+    const count=chosen.filter(id=>book?.photos.includes(id)).length;
+    $("batchInfo").textContent=book?"将添加 "+(chosen.length-count)+" 张，跳过 "+count+" 张已有照片。":"按选择顺序排版，第一张用作封面。两个人都能看到。";
+  };
+  album.onchange();
+}
 const bookById=id=>rowsOf("photobook").find(book=>book.id===id);
 function albumRoute() {
   const query=new URLSearchParams(location.search);
@@ -8,11 +62,13 @@ function albumRoute() {
   return {mode:mode==="timeline"||mode==="books"?mode:"wall",book:mode==="books"&&bookById(query.get("book"))};
 }
 function resetAlbum() {
+  resetPhotoSelection();
   albumLimit=36;
   if ($("viewer").open) $("viewer").close();
   if ($("modal").open&&$("modal").dataset.kind==="album") $("modal").close();
 }
 function selectAlbum(mode,book="",replace=false) {
+  if (mode==="books") resetPhotoSelection();
   const path=pagePath("album")+(mode==="wall"?"":"?view="+mode)+(book?"&book="+encodeURIComponent(book):"");
   if (path!==location.pathname+location.search) history[replace?"replaceState":"pushState"](null,"",path);
   albumLimit=36;
@@ -27,7 +83,14 @@ function bookItems(book) {
   return book.photos.map(id=>index.get(id)).filter(Boolean);
 }
 function albumItems(book) {
-  return book?bookItems(book):filteredDays().filter(p=>p.image);
+  if (book) return bookItems(book);
+  const {month,query}=photoSelection,words=query.trim().normalize("NFKC").toLowerCase().split(/\s+/).filter(Boolean);
+  return filteredDays().filter(p=>{
+    if (!p.image||month&&!dateKey(p.createdAt).startsWith(month)) return false;
+    if (!words.length) return true;
+    const text=[p.content,state.profiles[p.author]?.name,dateKey(p.createdAt)].join(" ").normalize("NFKC").toLowerCase();
+    return words.every(word=>text.includes(word));
+  });
 }
 function albumPage() {
   const saved=history.state?.gallery;
@@ -38,12 +101,17 @@ function albumPage() {
     journalUI.dailyMonth=saved.month;
   }
   const {mode,book}=albumRoute(),all=photos(),books=rowsOf("photobook");
+  if (photoSelection.ids.size) {
+    const valid=new Set(all.map(p=>p.id));
+    for (const id of photoSelection.ids) if (!valid.has(id)) photoSelection.ids.delete(id);
+  }
+  if (!all.length) resetPhotoSelection();
   const items=albumItems(book);
   const count=book?`${items.length} 张照片　·　${nameOf(book.author)} 创建`:
     `${all.length} 张照片　·　${books.length} 本共同相册`;
   const header=`<header class="album-head">
     <div><h1>${book?esc(book.title):"双人相册"}</h1><p>${count}</p></div>
-    <div class="album-actions">${book?doBtn("albumAdd","选入照片","images","outline",book.id):
+    <div class="album-actions" ${photoSelection.active?"hidden":""}>${book?doBtn("albumAdd","选入照片","images","outline",book.id):
       doBtn("albumCreate","新建相册","book-plus","outline")}
       ${doBtn("albumUpload","上传照片","upload","primary",book?.id||"")}</div>
   </header>`;
@@ -62,6 +130,7 @@ function albumPage() {
     ${header}
     ${book?.note?`<p class="book-note">${esc(book.note)}</p>`:""}
     <div class="album-bar">${tools}</div>
+    ${mode!=="books"&&all.length?photoSelectionBar(items):""}
     ${journalUI.dailyDate&&mode!=="books"?cmd("day",journalUI.dailyDate.replaceAll("-","."),"x","soft clear-date",""):""}
     <div class="album-body">${empty?albumBlank(mode,book,all.length):mode==="books"&&!book?
       albumShelf(books,all):albumGrid(items,mode,book)}</div>
@@ -82,7 +151,7 @@ function albumBlank(mode,book,total) {
     text=journalUI.dailyFilter==="stars"?"看大图时点星标就能收藏，只有自己能看到收藏标记。":"试试换个日期或作者。";
     button=cmd("resetDiary","查看全部照片","rotate-ccw","link");
   }
-  return `<div class="album-empty"><img src="/camera.svg" alt=""><h2>${heading}</h2><p>${text}</p>${button}</div>`;
+  return `<div class="album-empty">${townPicture("printAlbum")}<h2>${heading}</h2><p>${text}</p>${button}</div>`;
 }
 function albumShelf(books,all) {
   const index=new Map(all.map(p=>[p.id,p]));
@@ -96,11 +165,15 @@ function albumShelf(books,all) {
 }
 function albumGrid(items,mode,book) {
   const counts=new Map(),slice=items.slice(0,albumLimit);
+  const order=new Map([...photoSelection.ids].map((id,i)=>[id,i]));
   for (const r of rowsOf("photocomment")) counts.set(r.photo,(counts.get(r.photo)||0)+1);
   function tile(p) {
     const count=counts.get(p.id);
-    return `<button class="album-tile" data-photo="${p.id}" aria-label="查看${nameOf(p.author)}的照片，${dateKey(p.createdAt)}${count?`，${count} 条评论`:""}">
+    const picking=photoSelection.active&&!book;
+    const position=picking?(order.get(p.id)??-1):-1;
+    return `<button class="album-tile" data-photo="${p.id}" ${picking?`aria-pressed="${position>=0}"`:""} aria-label="${picking?"选择":"查看"}${nameOf(p.author)}的照片，${dateKey(p.createdAt)}${count?`，${count} 条评论`:""}">
       ${journalPhoto(p,"album-tile")}
+      ${picking?`<span class="photo-number">${position>=0?position+1:""}</span>`:""}
       ${book?.cover===p.id?'<span class="book-mark">封面</span>':""}
       <span class="tile-info"><span>${nameOf(p.author)}</span><time>${dateKey(p.createdAt).slice(5).replace("-",".")}</time>
         ${p.starred?icon("star"):""}${count?icon("message-circle")+count:""}</span>
@@ -305,16 +378,36 @@ function uploadAlbum(album) {
 Object.assign(extraActions,{
   albumNews:id=>{
     const row=state.together.rows.find(r=>r.id===id);
-    if (!row) return;
+    if (!row) return toast("这条相册动态已不可用。");
     if (row.kind==="photobook") {
       history.pushState(null,"",pagePath("album")+"?view=books&book="+encodeURIComponent(id));
       navigate("album",true);
     } else if (row.kind==="photocomment") {
-      navigate("album");
+      resetDailyFilters();
+      resetPhotoSelection();
+      if (tab==="album") selectAlbum("wall");
+      else navigate("album");
       showPhoto(row.photo);
       if ($("viewer").open) setPhotoThread(true);
     }
   },
+  startPicking:()=>{photoSelection.active=true;renderBook();},
+  stopPicking:()=>{photoSelection.active=false;photoSelection.ids.clear();renderBook();},
+  pickShown:()=>{
+    for (const photo of albumItems().slice(0,albumLimit)) {
+      if (photoSelection.ids.size>=100) break;
+      photoSelection.ids.add(photo.id);
+    }
+    renderBook();
+    if (photoSelection.ids.size===100) toast("本次最多选 100 张。");
+  },
+  filterPhotos:()=>albumEditor("搜照片",inputBox("query","照片文字、昵称或日期","search",photoSelection.query,"maxlength=80 placeholder='例如 杭州 日落'"),"查找",data=>{
+    photoSelection.query=data.query.trim();
+    albumLimit=36;
+    renderBook();
+  }),
+  clearPhotoFind:()=>{photoSelection.query=photoSelection.month="";resetDailyFilters();albumLimit=36;renderBook();},
+  keepPicked:batchAlbum,
   albumView:mode=>selectAlbum(mode),
   albumOpen:id=>selectAlbum("books",id),
   albumMore:()=>{albumLimit+=36;renderBook();},

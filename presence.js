@@ -156,6 +156,9 @@ for (const dialog of document.querySelectorAll("dialog")) dialog.addEventListene
 const noticeKinds={
   housework:["room","完成了今天的家务"],homenote:["room","给小屋留了一张便签"],item:["room","给小屋添了新装饰"],
   kiss:["kiss","发来一份想念"],song:["songs","分享了一首歌"],songnote:["songs","写下了听后留言"],
+  photobook:["album","新建了一本共同相册"],photocomment:["album","给照片留了评论"],
+  littleidea:["hundred","添了一件想一起做的小事"],littledone:["hundred","完成了一件自定义小事"],
+  littlewant:["hundred","标记了一件想一起做的小事"],littlenote:["hundred","写下了完成小事的感想"],
   dateidea:["datebox","添了一个约会点子"],ideavote:["datebox","标记了想去的约会点子"],
   checkin:["companion","写下了今天的打卡留言"],goodnight:["companion","留了一句晚安"],
   couponmemo:["redemptions","写下了兑换回忆"],hundred:["hundred","完成了一件小事"],
@@ -165,6 +168,8 @@ function interactionFeed() {
   const quiet=quietKeys(),rows=state.together.rows,incoming=[];
   const seen=new Set(rows.find(r=>r.kind==="noticed"&&isMe(r))?.ids||[]);
   const start=Date.parse(addDays(todayKey(),-6)+"T00:00:00+08:00");
+  const completed=new Set(rows.filter(row=>row.kind==="hundred"||row.kind==="littledone")
+    .map(row=>row.kind==="hundred"?String(row.index):row.item));
   const add=(row,key,body,target="",at=row.created)=>{
     if (isMe(row)||quiet.has(key)||!at||at<start) return;
     const id=row.id+":"+at;
@@ -198,7 +203,10 @@ function interactionFeed() {
     }
     const entry=noticeKinds[row.kind];
     if (!entry||isMe(row)||row.kind==="kiss"&&row.reply) continue;
-    add(row,...entry,row.gift||row.ticket||row.idea||row.song||row.id,row.kind==="homenote"?row.updated:row.created);
+    if (row.kind==="littlewant"&&completed.has(row.item)) continue;
+    let target=row.gift||row.ticket||row.idea||row.song||row.id;
+    if (entry[0]==="hundred") target=row.kind==="hundred"?String(row.index):row.item||row.id;
+    add(row,...entry,target,["homenote","littlenote"].includes(row.kind)?row.updated:row.created);
   }
   const radio=state.together.radio;
   if (radio.actor&&!music.joined&&roomIsPlaying())
@@ -292,6 +300,16 @@ Object.assign(extraActions,{
     }
     if (key==="dailies") locateDiary(target);
     if (key==="songs"&&findSong(target)&&!music.joined) {music.library=true;music.id=target;}
+    if (key==="album") return extraActions.albumNews(target);
+    if (key==="photo") return openDuet(target);
+    if (key==="hundred"&&littleByKey(target)) {
+      resetHundred();
+      const item=littleByKey(target);
+      littleView.group=item.group;
+      littleView.key=target;
+      littleView.page=Math.max(0,Math.floor(matchingLittle(littleItems()).findIndex(i=>i.key===target)/10));
+      return navigate("hundred");
+    }
     if (key==="dates") return extraActions.openDate(target);
     if (key==="gifts") return openGift(target);
     if (key==="letters") resetPostView();

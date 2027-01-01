@@ -26,35 +26,18 @@ function littleItems() {
 const littleByKey=key=>littleItems().find(item=>item.key===key);
 const littlePhoto=item=>item.notes.map(n=>n.photo&&state.dailies.find(p=>p.id===n.photo&&p.image)).find(Boolean);
 
-function littleSea() {
-  return `<svg class="little-sea" aria-hidden="true" viewBox="0 0 400 216" preserveAspectRatio="xMaxYMax slice">
-    <defs>
-      <linearGradient id="morningSky" x2="0" y2="1"><stop class="sky-top"/><stop offset="1" stop-color="#ffe7b4"/></linearGradient>
-      <linearGradient id="openSea" x2="0" y2="1"><stop stop-color="#70bbc1"/><stop offset="1" stop-color="#357790"/></linearGradient>
-    </defs>
-    <path fill="url(#morningSky)" d="M0 0H400V160H0z"/>
-    <circle cx="307" cy="125" r="47" fill="#fff6ca"/>
-    <g fill="#fffcf0" opacity=".69">
-      <path d="M317 60q10-7 27-6c12-13 28-5 29-3q15-8 28-3v14zM195 93q13-5 22-4 13-8 19 0 21-3 27 3z"/>
-      <path d="M0 100q21-9 41-3 21-17 40-1 15-5 29 4z"/>
-    </g>
-    <path d="M211 55q9-3 15 4 2-7 13-9M251 42q4-2 9 2 2-5 8-5M243 69l6 2 5-4" fill="none" stroke="#4e5153" stroke-linecap="round"/>
-    <path d="M0 140l75-9 46 3 39-10 38 1 35 10 23-1 32 8h112v17H0z" fill="#90aba7"/>
-    <path d="M400 98l-12 2-10 16-8 2-15 14-21 5-17 7h83z" fill="#5e858a"/>
-    <path d="M0 140H400V216H0z" fill="url(#openSea)"/>
-    <path d="M0 140h400M286 144h47m-61 5h45m-37 5h56m-31 6h37m-56 6h34m-54 5h38m-18 10h43m-11 8h26" stroke="#fff8d2" fill="none" stroke-width="3"/>
-    <path d="M0 161q52 3 121-5t104-1M22 181q50-8 93 0m25-12h44m-54 24h68m167-30h35m-155 42q37-7 57-3m-302 5l63-7" stroke="#daeddd" fill="none" opacity=".6"/>
-    <g class="paper-boats">
-      <path d="M170 168l51 4 41-22-17 28-42 7z" fill="#fffcdf"/>
-      <path d="M187 169l19-28 22 27-19 7z" fill="#faf3db"/>
-      <path d="M206 141l7 32 16-5zM197 171l8 7 18-6z" fill="#d2a782"/>
-      <path d="M170 168l36 10 15-6-18 13z" fill="#e67352"/>
-      <path d="M304 177l21-21 18 23z" fill="#ffdc91"/><path d="M325 156l5 24 12-1z" fill="#ed8c63"/>
-      <path d="M292 171l37 9 30-15-17 25-29 1z" fill="#fffcdf"/><path d="M292 171l38 10-17 10z" fill="#ef956a"/>
-    </g>
-    <path d="M191 188l54-6m70 12l31-1" stroke="#245e71" stroke-linecap="round" opacity=".6"/>
-  </svg>`;
+function littleProgress(items) {
+  const tiles=hundredGroups.map(([title],i)=>{
+    const entries=items.filter(r=>r.group===title&&r.number),count=entries.filter(r=>r.done).length;
+    const wants=entries.filter(r=>!r.done&&r.mine&&r.other).length;
+    return `<button type="button" data-do="littleChapter" data-value="${i}">
+      <span><b>${title}</b><small>${count} / ${entries.length}</small></span>
+      <progress max="${entries.length}" value="${count}" aria-label="${title}"></progress>
+      <small>${count===entries.length?"全部完成":wants?wants+" 件都想做":"还剩 "+(entries.length-count)+" 件"}</small></button>`;
+  });
+  return `<div class="little-tally">${tiles.join("")}</div>`;
 }
+const chapterPrints=["coupons","dates","kiss","quiz","gomoku","sketch","trips","hundred","printMail","printFireworks"];
 function littleCover(item) {
   if (!item) return "";
   const {key,done,notes,dates,mine,other}=item;
@@ -63,7 +46,7 @@ function littleCover(item) {
   const status=mine&&other?"两个人都想做":other?nameOf(partner().id)+" 想和你一起做":mine?"放进了我的想做清单":"下一次，和你一起";
   return `<div class="little-postcard">
     <div class="little-art ${photo?"has-photo":""}${item.title.length>9?" long-title":""}">
-      ${photo?imageButton(photo,"little-print"):littleSea()}
+      ${photo?imageButton(photo,"little-print"):townPicture(chapterPrints[hundredGroups.findIndex(([group])=>group===item.group)]||"printFireworks")}
       <div class="little-caption"><span>${item.number?"№ "+item.number+"　·　":""}${item.group}</span><h2>${esc(item.title)}</h2></div>
       ${done?`<span class="little-stamp">${icon("check")} 已完成</span>`:doBtn("shuffleLittle","换一件","shuffle","little-shuffle")}
     </div>
@@ -85,13 +68,13 @@ function littleCover(item) {
     </div></div>`;
 }
 
-const littleModes=[["all","全部"],["mine","我想做"],["both","都想做"],["done","已完成"]];
+const littleModes=[["all","全部"],["mine","我想做"],["partner","对方想做"],["both","都想做"],["done","已完成"]];
 function matchingLittle(items) {
   const {group,query,mode}=littleView;
   const text=query.trim().toLowerCase();
   const filtered=items.filter(i=>(group?group===i.group:i.number||text||mode!=="all")&&
     (!text||i.title.toLowerCase().includes(text)||i.number?.includes(text)||i.group.includes(text))&&
-    (mode==="all"||(mode==="done"?i.done:!i.done&&i.mine&&(mode==="mine"||i.other))));
+    (mode==="all"||(mode==="done"?i.done:!i.done&&(mode==="partner"?i.other:i.mine&&(mode==="mine"||i.other)))));
   if (mode==="done") filtered.sort((a,b)=>b.done.created-a.done.created);
   return filtered;
 }
@@ -126,8 +109,12 @@ function hundredPage() {
     items.find(i=>!i.done&&i.other)||items[10];
   littleView.key=pick.key;
   return `<section class="little-page">
-    <div class="little-heading"><h1>恋爱 100 件事</h1><div><b>${count}</b> / 100</div></div>
+    <div class="little-heading"><h1>恋爱 100 件事</h1><button class="link little-meter" data-do="littleProgress" title="查看分类进度"><b>${count}</b> / 100 ${icon("chevron-down")}</button></div>
     <progress class="little-progress" value="${count}" max="100" aria-label="共同完成进度"></progress>
+    <div class="little-summary">
+      <button type="button" data-do="littleQueue" data-value="partner">${nameOf(partner().id)} 想做 <b>${items.filter(i=>i.other&&!i.done).length}</b></button>
+      <button type="button" data-do="littleQueue" data-value="both">两人都想做 <b>${items.filter(i=>i.other&&i.mine&&!i.done).length}</b></button>
+      ${doBtn("littleProgress","分类进度","list-checks","link")}</div>
     <div class="little-desk"><div id="littleFeature">${littleCover(pick)}</div>
     <div class="little-catalog">
       <div class="little-tools"><div>${icon("search")}<input id="littleSearch" type="search" value="${esc(littleView.query)}" maxlength="60" placeholder="搜小事或编号" aria-label="搜索小事或编号"></div>
@@ -165,6 +152,7 @@ function pickFilteredLittle() {
 function openLittle(key) {
   littleView.key=key;
   if (tab!=="hundred") return navigate("hundred");
+  if (!littleByKey(key)) return;
   $("littleFeature").innerHTML=littleCover(littleByKey(key));
   updateShelf();
   enterPage([$("littleFeature")],6);
@@ -198,6 +186,23 @@ function editLittleNote(key) {
 Object.assign(extraActions,{
   openLittle,noteLittle:editLittleNote,
   inviteLittle:key=>inviteEditor({title:littleByKey(key).title,item:key}),
+  littleProgress:()=>{
+    openEditor("十个主题 · 两人的进度",littleProgress(littleItems())+'<p class="sub">点一个主题查看清单。自己添加的小事单独记录。</p>');
+    $("modal").dataset.kind="collection";
+  },
+  littleChapter:index=>{
+    $("modal").close();
+    resetHundred();
+    littleView.group=hundredGroups[+index][0];
+    pickFilteredLittle();
+    document.querySelector(".little-desk").scrollIntoView({block:"start"});
+  },
+  littleQueue:mode=>{
+    resetHundred();
+    littleView.mode=mode;
+    pickFilteredLittle();
+    if (!matchingLittle(littleItems()).length) $("littleShelf").scrollIntoView({block:"center"});
+  },
   wantLittle:key=>saveTogether("littlewant",{item:key,wanted:!littleByKey(key).mine}),
   shuffleLittle:()=>{
     const options=matchingLittle(littleItems()).filter(i=>i.key!==littleView.key);

@@ -172,3 +172,64 @@ Object.assign(extraActions,{
   choosePicture:()=>{if (!mailDraft.sending) $("mailPhoto").click();},
   clearPicture:()=>{if (!mailDraft.sending) {discardPicture();refreshMailExtras();}}
 });
+
+// Search a read-only list. Only opening the original conversation can issue a read receipt.
+function archiveMatches(notes,filters) {
+  const words=filters.query.normalize("NFKC").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return notes.filter(n=>{
+    if (filters.from&&filters.from!==n.author) return false;
+    if (filters.day&&dateKey(n.createdAt)!==filters.day) return false;
+    if (filters.kind==="pictures"&&!n.image||filters.kind==="voices"&&!n.voice||
+        filters.kind==="answers"&&!n.question||filters.kind==="stars"&&!n.starred||
+        filters.kind==="replies"&&!n.replyTo) return false;
+    const haystack=[n.content,n.question,state.profiles[n.author]?.name,dateKey(n.createdAt)].join(" ").normalize("NFKC").toLowerCase();
+    return words.every(w=>haystack.includes(w));
+  });
+}
+function searchMailArchive() {
+  const who=[["","两个人"],[state.user.id,"我发送的"],[partner().id,"对方发送的"]];
+  const kinds=[["all","全部类型"],["pictures","图片"],["voices","语音"],["answers","每日问答"],["replies","引用回复"],["stars","星标"]];
+  openEditor("查找聊天记录",`<div class="archive-filters">
+    <label class="archive-input">${icon("search")}<input name="query" type="search" value="${esc(journalUI.mailSearch)}"
+      placeholder="关键词、问题或昵称" aria-label="查找聊天内容" maxlength="100" autocomplete="off"></label>
+    ${selectBox("from","发送人",who)}${selectBox("kind","消息类型",kinds,journalUI.mailMode)}
+    <div class="archive-date"><input name="day" type="date" aria-label="指定日期"><button type="button" class="link" id="resetArchive">清空条件</button></div>
+    </div><div id="archiveHits"></div>`);
+  $("modal").dataset.kind="archiveMail";
+  const results=$("archiveHits"),form=$("editor"),filters=form.querySelector(".archive-filters");
+  let limit=20,found=[];
+  function display() {
+    results.innerHTML=`<p class="sub" role="status">${found.length?"共 "+found.length+" 条，点开查看上下文。":"没有匹配的留言，换个条件试试。"}</p>
+      ${found.slice(0,limit).map(n=>`<button type="button" class="archive-hit" data-message="${n.id}">
+        ${n.image?`<img src="${esc(n.image)}" alt="" loading="lazy">`:icon(n.voice?"mic":n.question?"messages-square":n.replyTo?"reply":"mail")}
+        <span><small>${nameOf(n.author)} · ${dateKey(n.createdAt)}　${clockText(n.createdAt)}${n.starred?" · 星标":""}</small>
+          <b>${esc(n.voice?"语音留言":n.content||"图片留言")}</b>${n.question?`<small>${esc(n.question)}</small>`:""}</span>${icon("chevron-right")}</button>`).join("")}
+      ${found.length>limit?'<button type="button" id="moreArchive" class="link">再看 20 条</button>':""}`;
+    icons();
+  }
+  const apply=()=>{
+    found=archiveMatches(state.messages,Object.fromEntries(new FormData(form)));
+    limit=20;
+    display();
+  };
+  filters.oninput=apply;
+  filters.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing&&e.target.name==="query") e.preventDefault();};
+  $("resetArchive").onclick=()=>{
+    for (const [name,value] of Object.entries({from:"",query:"",kind:"all",day:""})) form.elements[name].value=value;
+    apply();
+  };
+  results.onclick=e=>{
+    if (e.target.closest("#moreArchive")) {
+      limit+=20;
+      display();
+      results.querySelectorAll(".archive-hit")[limit-20]?.focus();
+      return;
+    }
+    const id=e.target.closest("[data-message]")?.dataset.message;
+    if (!id) return;
+    $("modal").close();
+    originalNote(id);
+  };
+  apply();
+}
+extraActions.mailArchive=searchMailArchive;

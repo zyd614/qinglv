@@ -9,39 +9,10 @@ const duetPair=(day,data=state)=>data.together.photos.filter(p=>p.day===day);
 const duetPost=id=>state.dailies.find(p=>p.id===id&&p.image);
 const duetNote=post=>post.content.replace(/^合拍 · [^\n]*(?:\n|$)/,"").trim();
 
-// Two adjoining windows on the same coast. Each one disappears under the
-// corresponding photo, so the other side still has its own scene.
-function coastWindow(left) {
-  return `<svg class="duet-coast" aria-hidden="true" viewBox="${left?0:180} 0 180 224" preserveAspectRatio="xMidYMax slice">
-    <path d="M0 0h360v224H0z" fill="url(#coast${+left})"/>
-    <defs><linearGradient id="coast${+left}" x2="0" y2="1">
-      <stop stop-color="${left?"#e9a591":"#8ac2da"}"/><stop offset=".66" stop-color="${left?"#ffdcad":"#ffe3c6"}"/>
-    </linearGradient></defs>
-    <g fill="#fff9ed" opacity=".68"><path d="M0 38q9-8 23-6c12-13 30-5 33 1 5-2 19-1 30 6H0M135 21q16-6 29-5 17-8 34 1 17-2 30 4M259 47q10-6 20-5c11-11 21-9 30-3q19-7 51 7z"/></g>
-    <circle cx="147" cy="143" r="22" fill="#fff5c0"/>
-    <path d="M0 159l33-22 33 7 36-3 32 13 32-2 20-7 26 6 17-9 33-6 15 2 49-20 34 3v70H0z" fill="#94b6b2"/>
-    <path d="M0 154h360v70H0z" fill="#5ca8b0"/>
-    <path d="M0 177l56 6 88-11 103 6 113-13v59H0z" fill="#36869b"/>
-    <path d="M78 163h46m5-5h31m-15 6h24m-40 8h16m-30 7h44m-27 6h8m54-22h24m27 10h47m-79 14h43M86 198h34m23 12h39m30-11h21m-42 17h57" stroke="#ffebc5" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>
-    <path d="M0 160q31-11 54 5l25 7 14 9-93 17M248 184l22-12 27-7 29-16 34 7v26z" fill="#456f70"/>
-    <g transform="translate(36 119)"><path d="M2 45L5 5h12l5 40z" fill="#fff7e3"/><path fill="#c04e36" d="M4 15h14l1 9H3zM0 5l11-9 11 9zM2 34h19v9H2z"/>
-      <path d="M6 6h10v6H6zM10 28h3v4h-3z" fill="#435865"/><path d="M1 13h20M11 0v-9" stroke="#435865"/></g>
-    <path d="M0 197l26-5 18 4 18 10 24-3 26 13 44 8H0M234 224l23-22 54-12 49-39v73z" fill="#274e56"/>
-    <g transform="translate(261 143) rotate(-7)">
-      <path d="M0 28V2Q0-3 5-3h98v34H0z" fill="#ca593e"/>
-      <path d="M0 16h104v6H0z" fill="#ffddae"/><path d="M4 1h18v12H4zM26 1h15v12H26zM45 1h15v12H45zM64 1h15v12H64zM83 1h15v12H83z" fill="#f9e9c9"/>
-      <path d="M5-4h97M18-5l-5-9h16l-6 9M-8 32h120M5 32v25m27-25v20m27-20v20" stroke="#384c51" fill="none" stroke-width="3"/>
-      <circle cx="8" cy="25" r="2" fill="#ffefba"/>
-    </g>
-    <g fill="none" stroke="#365b6b" stroke-linecap="round" stroke-width="1.5">
-      <path d="M114 43q5-1 10 4 1-5 7-7m4-8q3 0 5 3 2-4 6-4M210 54q6 0 9 4 2-6 7-8m9-14q3 0 5 2 1-4 5-4"/>
-    </g>
-  </svg>`;
-}
 function duetFrame(person,entry,left,today) {
   const post=entry&&duetPost(entry.id),mine=person.id===state.user.id;
   const label=mine?"拍下今天":today?"等你入镜":"这格留白";
-  const art=coastWindow(left);
+  const art=townPicture(left?"duetLeft":"duetRight");
   const button=today&&mine&&!post;
   const empty=`${art}<span class="duet-aim">${icon(button?"camera":"heart")}<span>${label}</span></span>`;
   return `<figure>
@@ -111,7 +82,7 @@ function photoPage() {
             return entry?`<img alt="" loading="lazy" src="/api/photos/${entry.id}">`:`<i>${icon("camera")}</i>`;
           }).join("")}</span><b>${esc(pairs[d][0].subject)}</b>
           <time>${d===today?"今天":dayLabel(d)} · ${pairs[d].length===2?"已合拍":"单张"}</time></button>`).join("")}</div>
-        ${dates.length?"":`<p class="duet-empty">拍下第一张，就能在这里按月回看。</p>`}
+        ${dates.length?"":`<section class="duet-empty"><b>一人一张，拼成一页</b><p>两张都到齐后，可以调整取景和版式，把合照下载到自己的设备。</p></section>`}
       </aside>
     </div></div>`;
 }
@@ -218,6 +189,10 @@ Object.assign(extraActions,{
 });
 // Draw the preview and the downloaded PNG on the same canvas. Hidden fields
 // are omitted from the pixels, including the date in the filename.
+function duetCrop(width,height,zoom=100,x=50,y=50) {
+  const size=Math.min(width,height)*100/Math.max(100,Math.min(250,zoom));
+  return [(width-size)*x/100,(height-size)*y/100,size,size];
+}
 function drawDuet(canvas,frames,options) {
   const vertical=options.layout==="strip",side=vertical?960:660;
   const gap=24,pad=52,top=options.text?148:pad;
@@ -225,18 +200,20 @@ function drawDuet(canvas,frames,options) {
   const width=canvas.width=pad*2+(vertical?side:side*2+gap);
   const height=canvas.height=top+(vertical?slot*2+gap:slot)+(options.date?106:pad);
   const ctx=canvas.getContext("2d"),style=getComputedStyle(document.body);
-  ctx.fillStyle=style.getPropertyValue("--bg");
+  const stock={cream:["#fff5df","#483228","#a85633"],night:["#19283d","#fff4df","#edd39e"]}[options.paper];
+  ctx.fillStyle=stock?.[0]||style.getPropertyValue("--bg");
   ctx.fillRect(0,0,width,height);
   ctx.textAlign="center";
-  ctx.fillStyle=style.getPropertyValue("--ink");
+  ctx.fillStyle=stock?.[1]||style.getPropertyValue("--ink");
   if (options.text) {
     ctx.font="bold 57px serif";
-    ctx.fillText(frames[0].subject,width/2,98,width-pad*2);
+    ctx.fillText(options.heading?.trim()||frames[0].subject,width/2,98,width-pad*2);
   }
   for (const [i,frame] of frames.entries()) {
     const x=pad+(vertical?0:i*(side+gap)),y=top+(vertical?i*(slot+gap):0);
-    const img=frame.img,size=Math.min(img.naturalWidth,img.naturalHeight);
-    ctx.drawImage(img,(img.naturalWidth-size)/2,(img.naturalHeight-size)/2,size,size,x,y,side,side);
+    const img=frame.img,id=frame.order;
+    const crop=duetCrop(img.naturalWidth,img.naturalHeight,options["zoom"+id],options["x"+id],options["y"+id]);
+    ctx.drawImage(img,...crop,x,y,side,side);
     if (options.names) {
       ctx.font="38px sans-serif";
       ctx.fillText(frame.name,x+side/2,y+side+60,side-18);
@@ -244,7 +221,7 @@ function drawDuet(canvas,frames,options) {
   }
   if (options.date) {
     ctx.font="italic 36px Georgia,serif";
-    ctx.fillStyle=style.getPropertyValue("--accent");
+    ctx.fillStyle=stock?.[2]||style.getPropertyValue("--accent");
     ctx.fillText(duetDate(frames[0].day),width/2,height-47);
   }
 }
@@ -260,7 +237,16 @@ function previewDuet(day) {
     <div class="duet-layout"><label><input type="radio" name="layout" value="wide" checked>横向并排</label>
       <label><input type="radio" name="layout" value="strip">竖向相纸</label></div>
     <div class="duet-fields">${choices.map(([name,label])=>`<label><input type="checkbox" name="${name}" checked>${label}</label>`).join("")}</div>
-    <p class="sub">合照只在这台设备上生成，不会再次上传。</p>`,"下载合照",async data=>{
+    <div class="duet-paper">
+      ${selectBox("paper","相纸",[["auto","跟随主题"],["cream","暖白相纸"],["night","午夜蓝"]],"auto")}
+      <button type="button" id="swapFrames" class="outline" aria-pressed="false">${icon("repeat")}交换位置</button>
+    </div>
+    ${inputBox("heading","合照标题","text",frames[0].subject,"maxlength=32")}
+    <section class="crop-controls"><div class="crop-tabs">${frames.map((f,i)=>`<button type="button" aria-pressed="${!i}" data-crop="${i}">${nameOf(f.author)}</button>`).join("")}
+      <button type="button" class="link" id="restoreCrop">重置取景</button></div>
+      ${frames.map((f,i)=>`<div class="crop-pad" data-frame="${i}" ${i?"hidden":""}>${[["zoom","放大",100,250,100],["x","左右",0,100,50],["y","上下",0,100,50]].map(([key,title,min,max,value])=>`<label>${title}<input type="range" name="${key}${i}" min="${min}" max="${max}" value="${value}"><output>${value}%</output></label>`).join("")}</div>`).join("")}
+      <p class="sub">放大后可以上下左右取景。合照在本机生成，不会再次上传。</p>
+    </section>`,"下载合照",async data=>{
       if (!ready) throw new Error(missing);
       const latest=await api("state");
       if (!canvas.isConnected||!$("modal").open) return;
@@ -281,16 +267,42 @@ function previewDuet(day) {
     });
   $("modal").dataset.kind="duet";
   const canvas=$("duetCanvas"),loading=$("duetLoading");
-  const loaded=frames.map(p=>{
+  const loaded=frames.map((p,order)=>{
     const img=new Image();
     img.src=duetPost(p.id).image;
-    return {...p,img,name:state.profiles[p.author].name};
+    return {...p,img,order,name:state.profiles[p.author].name};
   });
   const renderProof=()=>{
     if (ready) drawDuet(canvas,loaded,Object.fromEntries(new FormData($("editor"))));
   };
   $("save").disabled=true;
-  for (const field of $("fields").querySelectorAll("input")) field.onchange=renderProof;
+  let active=0;
+  const tabs=[...$("fields").querySelectorAll("[data-crop]")];
+  const pads=[...$("fields").querySelectorAll("[data-frame]")];
+  for (const button of tabs) button.onclick=()=>{
+    active=Number(button.dataset.crop);
+    for (const tab of tabs) tab.setAttribute("aria-pressed",String(tab===button));
+    pads.forEach((pad,i)=>pad.hidden=i!==active);
+  };
+  $("restoreCrop").onclick=()=>{
+    for (const input of pads[active].querySelectorAll("input")) {
+      input.value=input.defaultValue;
+      input.nextElementSibling.textContent=input.value+"%";
+    }
+    renderProof();
+  };
+  $("swapFrames").onclick=()=>{
+    loaded.reverse();
+    $("swapFrames").setAttribute("aria-pressed",String(loaded[0].order===1));
+    const parent=tabs[0].parentElement;
+    for (const frame of loaded) parent.insertBefore(tabs[frame.order],$("restoreCrop"));
+    renderProof();
+  };
+  for (const field of $("fields").querySelectorAll("input,select")) field.oninput=()=>{
+    if (field.type==="range") field.nextElementSibling.textContent=field.value+"%";
+    $("editor").elements.heading.closest("label").hidden=!$("editor").elements.text.checked;
+    renderProof();
+  };
   Promise.all(loaded.map(frame=>frame.img.decode())).then(()=>{
     if (!canvas.isConnected||!$("modal").open) return;
     ready=true;

@@ -114,3 +114,36 @@ body[data-theme=lilac] .little-art .sky-top {stop-color:#beaeda;}
   #littleGroup,#littleSearch {font-size:13px;}
   .little-caption {max-width:67%;}
 }
+
+.little-art .town-picture {position:absolute;inset:0;z-index:-1;}
+.little-art .town-picture::after {position:absolute;inset:0;content:"";background:linear-gradient(135deg,#142646cc,transparent 68%);}
+.little-art:has(.town-picture) .little-caption {color:#fffaf2;text-shadow:1px 1px 4px #12294b52;}
+#signed .little-art .little-shuffle {background:#ffffffe0;}
+.little-summary,.little-tally button span {display:flex;justify-content:space-between;align-items:center;gap:10px;}
+.little-summary {margin:0 0 22px;justify-content:flex-start;gap:8px 24px;flex-wrap:wrap;}
+.little-summary button {min-height:38px;overflow-wrap:anywhere;font-size:14px;color:var(--copy);}
+.little-summary button b {color:var(--accent);}
+.little-summary .link {margin-left:auto;}
+.little-summary button:hover {color:var(--accent);}
+.little-desk {scroll-margin-top:85px;}
+.little-meter {font-size:15px;gap:5px;white-space:nowrap;}
+.little-tally {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:15px;}
+.little-tally button {display:grid;gap:10px;text-align:left;padding:14px;border-radius:11px;background:var(--wash);justify-content:stretch;}
+.little-tally button:hover {outline:1px solid var(--accent);}
+.little-tally b {font-size:14px;}
+.little-tally small {font-size:12px;color:var(--muted);}
+.little-tally progress {width:100%;height:6px;accent-color:var(--accent);}
+@media(max-width:680px) {
+  .little-summary {gap:1px 13px;margin-bottom:10px;}
+  #signed .little-summary button {font-size:13px;gap:4px;}
+  .little-summary button:first-child {max-width:49%;}
+  .little-summary button:last-child svg {display:none;}
+  #signed .little-tabs button {font-size:13px;min-width:0;}
+  #signed .little-tabs button:nth-child(3) {flex:1.4;}
+  .little-tally button {padding:11px;}
+  .little-tally button span {flex-wrap:wrap;gap:3px 8px;}
+}
+
+.little-art:has(.town-picture) .little-caption {text-shadow:0 1px 5px #101d31b3;}
+.little-art .town-picture::after {background:linear-gradient(127deg,#11223bbd,#14263e4d 51%,transparent 85%);}
+#signed .little-art .little-shuffle {color:#533d34;}

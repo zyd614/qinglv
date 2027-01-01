@@ -383,3 +383,58 @@ test("账本搜索可组合付款人和地点，导出保留分摊精度并保�
   assert.ok(csv.includes('"41.01","阿川","20.51","20.50","待结算","上海"'));
   assert.equal(ctx.billMatches(entries,{pending:true},trips,{query:"",payer:"me"}).length,0);
 });
+
+test("照片墙组合筛选保留选择顺序，新页面与退出清除临时选择",()=>{
+  const ctx=journalContext([]);
+  ctx.document={addEventListener(){}};
+  ctx.$=()=>({open:false});
+  for (const file of ["journal.js","album.js"])
+    vm.runInContext(readFileSync(join(__dirname,file),"utf8"),ctx);
+  const time=new Date(2026,6,4,12).getTime();
+  ctx.model.dailies=[
+    {author:"a",content:"一起看日落",id:"a1",image:"1",createdAt:time},
+    {author:"b",content:"日落",id:"b1",image:"2",createdAt:time},
+    {author:"b",content:"日落",id:"b2",image:"3",createdAt:time-15*86400000},
+    {author:"a",content:"没有照片",id:"a2",image:"",createdAt:time}
+  ];
+  vm.runInContext('photoSelection.month="2026-07";photoSelection.query="阿川  日落";photoSelection.ids.add("b2");photoSelection.ids.add("a1")',ctx);
+  assert.deepEqual(Array.from(ctx.albumItems(),p=>p.id),["b1"]);
+  assert.deepEqual(Array.from(vm.runInContext("photoSelection.ids",ctx)),["b2","a1"]);
+  ctx.resetAlbum();
+  assert.equal(ctx.albumItems().length,3);
+  assert.equal(vm.runInContext("photoSelection.ids.size",ctx),0);
+});
+
+test("聊天记录按发送人、日期、消息类型与文字组合检索，不改变已读状态",()=>{
+  const ctx=journalContext([]);
+  ctx.document=ctx.window={addEventListener(){}};
+  for (const file of ["journal.js","chat.js"]) vm.runInContext(readFileSync(join(__dirname,file),"utf8"),ctx);
+  const createdAt=new Date(2026,5,4,11).getTime();
+  const notes=[{author:"b",createdAt,seen:0,content:"海边",voice:"clip"},{author:"a",createdAt,content:"去海边"}];
+  const filters={kind:"voices",day:"2026-06-04",from:"b",query:"阿川 海边"};
+  assert.equal(ctx.archiveMatches(notes,filters).length,1);
+  assert.equal(ctx.archiveMatches(notes,{...filters,day:"2026-06-05"}).length,0);
+  assert.equal(ctx.archiveMatches(notes,{...filters,from:"a"}).length,0);
+  assert.equal(notes[0].seen,0);
+});
+
+test("合照取景保持正方形，横竖照片可以独立移动、放大和居中",()=>{
+  const ctx=journalContext([]);
+  vm.runInContext(readFileSync(join(__dirname,"duet.js"),"utf8"),ctx);
+  assert.deepEqual(Array.from(ctx.duetCrop(800,600)),[100,0,600,600]);
+  assert.deepEqual(Array.from(ctx.duetCrop(600,800,200,0,100)),[0,500,300,300]);
+  assert.deepEqual(Array.from(ctx.duetCrop(800,600,150,100,0)),[400,0,400,400]);
+});
+
+test("对方想做包含双方标记，已完成的小事从想做清单移到纪念墙",()=>{
+  const ctx=journalContext([
+    {kind:"littlewant",author:"b",item:"0"},{kind:"littlewant",author:"a",item:"0"},
+    {kind:"littlewant",author:"b",item:"1"},{kind:"littlewant",author:"b",item:"2"},
+    {kind:"hundred",author:"a",index:2,day:"2026-06-21"}
+  ]);
+  vm.runInContext(readFileSync(join(__dirname,"play.js"),"utf8"),ctx);
+  const keys=mode=>Array.from(vm.runInContext('littleView.mode="'+mode+'";matchingLittle(littleItems())',ctx),i=>i.key);
+  assert.deepEqual(keys("partner"),["0","1"]);
+  assert.deepEqual(keys("both"),["0"]);
+  assert.deepEqual(keys("done"),["2"]);
+});
