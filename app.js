@@ -607,6 +607,7 @@ function navigate(target,historyMove=false) {
   if ($("modal").open) $("modal").close();
   if ($("viewer").open) $("viewer").close();
   routeTo(target,historyMove);
+  if (historyMove) returnToInbox();
   window.scrollTo(0,0);
   renderCommunity();
   renderJournal();

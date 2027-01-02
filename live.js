@@ -14,6 +14,7 @@ function liveUpdates(store) {
     const room=rooms.get(space);
     if (room) {
       room.cursor=randomUUID();
+      delete room.nextReveal;
       wake(room);
     }
   }
@@ -43,6 +44,13 @@ function liveUpdates(store) {
     const room=rooms.get(space) || {cursor:randomUUID(),tabs:new Map(),waiters:new Map()};
     room.expires=now+60000;
     rooms.set(space,room);
+    // Do not send an upcoming deadline to either browser. Wake the existing
+    // long poll with a fresh opaque cursor when a delivery becomes due.
+    if (room.nextReveal&&room.nextReveal<=now) changed(space);
+    if (room.nextReveal===undefined) {
+      room.nextReveal=store.one(`SELECT min(json_extract(body,'$.at')) AS due FROM together_log
+        WHERE space_id=? AND kind='surprise' AND json_extract(body,'$.at')>?`,space,now)?.due||0;
+    }
     const key=user.id+"/"+body.tab;
     room.waiters.get(key)?.();
     if (body.leave) {
@@ -63,7 +71,10 @@ function liveUpdates(store) {
           room.waiters.delete(key);
           resolve();
         };
-        const timer=setTimeout(finish,20000);
+        const timer=setTimeout(()=>{
+          if (room.nextReveal&&room.nextReveal<=Date.now()) changed(space);
+          else finish();
+        },room.nextReveal?Math.min(20000,Math.max(1,room.nextReveal-Date.now()+15)):20000);
         room.waiters.set(key,finish);
       });
     }

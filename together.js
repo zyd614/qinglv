@@ -5,7 +5,7 @@ const calendarRules=require("./schedule");
 const {bumpWish}=require("./wish-details");
 const companion=require("./companion-rules");
 const {currentRoom,controlRoom,licensedSong}=require("./listening");
-const {acceptMedia,checkSpace,unpack}=require("./media");
+const {acceptMedia,checkSpace,retire,unpack}=require("./media");
 
 const chinaDay = (now=Date.now()) => new Date(now+28800000).toISOString().slice(0,10);
 const rotation = (day,bank) => (Date.parse(day)/86400000)%bank.length;
@@ -59,12 +59,22 @@ const expiredCoupon=(row,day)=>row.status==="issued"&&row.expires&&row.expires<d
 
 function togetherState(store,data) {
   const space=data.space.id, day=data.prompt.day;
+  const now=Date.now(),favorites=new Set();
+  // Both the full response and incremental sync use this projection. A recipient
+  // cannot tell which surprise is waiting. A sender can only cancel by ID.
   const rows=store.all(`SELECT id,author,kind,body,created,updated FROM together_log
-    WHERE space_id=? ORDER BY created DESC,rowid DESC`,space)
-    .map(({body,...fields})=>({...fields,...JSON.parse(body)}));
+    WHERE space_id=? AND (kind<>'surprise' OR author=? OR json_extract(body,'$.at')<=?)
+    ORDER BY created DESC,rowid DESC`,space,data.user.id,now)
+    .map(({body,...fields})=>{
+      const record=JSON.parse(body);
+      if (fields.kind==="surprise") {
+        if (record.at>now) return {...fields,at:record.at,sealed:true};
+        if (record.photo) record.image="/api/reveals/"+fields.id;
+      }
+      return {...fields,...record};
+    });
   const answered=new Set();
   const quizKey=row=>row.kind==="quiz"?row.day:row.kind==="duelanswer"?row.challenge:null;
-  const now=Date.now(),favorites=new Set();
   const albumPhotos=new Set(data.dailies.filter(entry=>entry.image).map(entry=>entry.id));
   const diaryIds=new Set(data.dailies.map(entry=>entry.id));
   const tracks=new Set(store.all("SELECT id FROM track_files WHERE space_id=?",space).map(r=>r.id));
@@ -225,6 +235,40 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
     else put(kind,{...fields,rev:1},tag);
   }
   switch(kind) {
+    case "surprise": {
+      const at=integer(b.at,now+1,now+3660*86400000);
+      const format=choice(b.format,["note","photo","cover"]);
+      const note=text(b.note,600,format!=="note");
+      requireValue(format==="note"?!uploaded:!!uploaded,"请检查照片和惊喜类型。");
+      if (format==="cover") {
+        requireValue(chinaDay(at)>day,"封面从明天起生效。");
+        requireValue(!one(`SELECT 1 FROM together_log WHERE space_id=? AND kind='surprise' AND author=?
+          AND json_extract(body,'$.format')='cover' AND json_extract(body,'$.day')=?`,space,me,chinaDay(at)),
+          "那天的封面已经准备好了。",409);
+      }
+      const key=put(kind,{at,day:chinaDay(at),format,note,photo:!!uploaded});
+      if (uploaded) {
+        checkSpace(store,space,unpack(uploaded).size);
+        acceptMedia(store,uploaded);
+        run("INSERT INTO reveal_files VALUES(?,?,?)",key,space,uploaded);
+      }
+      break;
+    }
+    case "cancelreveal": {
+      const r=get(id(),"surprise");
+      mine(r);
+      requireValue(now<r.at,"惊喜已送达，不能再撤回。",409);
+      retire(store,one("SELECT image FROM reveal_files WHERE id=? AND space_id=?",r.id,space)?.image);
+      run("DELETE FROM together_log WHERE id=? AND space_id=?",r.id,space);
+      break;
+    }
+    case "surprisereply": {
+      const row=get(id(),"surprise");
+      requireValue(row.at<=now,"惊喜尚未送达。",404);
+      requireValue(row.author!==me,"只能回应对方送来的惊喜。",403);
+      put(kind,{parent:row.id,note:text(b.note,240)},row.id);
+      break;
+    }
     case "layout": {
       const positions={};
       requireValue(b.positions&&typeof b.positions==="object"&&!Array.isArray(b.positions));
@@ -515,7 +559,10 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
     case "quietprefs": {
       requireValue(Array.isArray(b.muted)&&b.muted.length<=Object.keys(catalog.quietOptions).length&&
         b.muted.every(key=>typeof key==="string"&&Object.hasOwn(catalog.quietOptions,key)));
-      revise(me,{muted:[...new Set(b.muted)]});
+      const start=b.start||"",end=b.end||"";
+      const clock=v=>typeof v==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+      requireValue((!start&&!end)||(clock(start)&&clock(end)&&start!==end),"请设置不同的起止时间。");
+      revise(me,{muted:[...new Set(b.muted)],...(start?{start,end}:{}),...(b.pulse===true?{pulse:true}:{})});
       break;
     }
     case "withdraw": {

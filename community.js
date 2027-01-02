@@ -1,27 +1,44 @@
 "use strict";
 
+const edition=(()=>{
+  const requested=new URLSearchParams(location.search).get("design");
+  let key=document.documentElement.dataset.edition;
+  try {
+    if (requested==="a"||requested==="b") sessionStorage.setItem("encounter-look",requested);
+    const preview=sessionStorage.getItem("encounter-look");
+    if (preview==="a"||preview==="b") key=preview;
+  } catch {}
+  document.documentElement.dataset.edition=key;
+  for (const el of document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]'))
+    el.href=el.getAttribute("href").replace("/mark-a-","/mark-"+key+"-");
+  return key;
+})();
+
 function applyBrand(site) {
   if (!site) return;
   document.title = state?.space ? pageInfo[tab][0]+" · "+site.title : site.title + " · 两个人的生活手记";
-  const illustrated=!site.logo&&site.title==="相遇";
+  const custom=!!site.logo;
   for (const mark of document.querySelectorAll(".wordmark")) {
     const title=mark.querySelector("span"),image=mark.querySelector("img");
-    mark.classList.toggle("illustrated",illustrated);
-    title.hidden=illustrated;
+    mark.classList.toggle("custom",custom);
+    title.hidden=false;
     title.textContent=site.title;
-    image.alt=illustrated?site.title:"";
-    const src=site.logo||(illustrated?"/xiangyu.webp":"/cats-icon.png");
+    image.alt="";
+    const src=site.logo||"/encounter-"+edition+".svg";
     if (image.getAttribute("src")!==src) image.src=src;
   }
   const cover=document.querySelector(".cover-scene");
   if (site.cover) {
     cover.src=site.cover;
     cover.alt=site.title+"封面";
+  } else if (edition==="b") {
+    cover.src="/crossing.svg";
+    cover.alt="两个人沿海边的步道相遇";
   } else if (cover.getAttribute("src")!=="/seawall.webp") {
     cover.src="/seawall.webp";
     cover.alt="海边并排停着两辆自行车";
   }
-  document.querySelector(".cover-copy p:last-child").textContent=site.tagline;
+  document.querySelector(".cover-copy p:last-child").textContent=site.tagline==="把照片、悄悄话和小小心愿，留在两个人的书里。"? "两个人的生活手记":site.tagline;
   $("toRegister").disabled=!site.registration || site.maintenance;
   if ($("toRegister").disabled) {
     if (signingUp) setAuthMode(false);

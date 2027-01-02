@@ -10,13 +10,16 @@ const sizeSQL=`CASE WHEN image='' THEN 0 WHEN image LIKE 'r2:%' THEN CAST(substr
 const allImages=`SELECT image FROM entries WHERE image<>'' UNION ALL SELECT image FROM users WHERE image<>''
   UNION ALL SELECT image FROM appearance WHERE image<>''
   UNION ALL SELECT image FROM track_files
+  UNION ALL SELECT image FROM reveal_files
   UNION ALL SELECT image FROM recycle WHERE image<>''`;
-function usage(store,space) {
+function usage(store,space,visibleAt=null) {
   const row=store.one(`SELECT coalesce(sum(${sizeSQL}),0) AS used,count(CASE WHEN kind='dailies' OR photo=1 THEN 1 END) AS count,
     count(CASE WHEN kind='messages' AND coalesce(photo,0)=0 THEN 1 END) AS voices
     FROM entries LEFT JOIN message_links ON entries.id=message_links.entry_id WHERE space_id=? AND image<>''`,space);
   const tracks=store.one(`SELECT coalesce(sum(${sizeSQL}),0) AS bytes,count(*) AS count FROM track_files WHERE space_id=?`,space);
-  return {...row,used:row.used+tracks.bytes,tracks:tracks.count,
+  const sealed=store.one(`SELECT coalesce(sum(${sizeSQL}),0) AS bytes,count(*) AS count FROM reveal_files
+    WHERE space_id=? AND (? IS NULL OR id IN (SELECT id FROM together_log WHERE space_id=? AND kind='surprise' AND json_extract(body,'$.at')<=?))`,space,visibleAt,space,visibleAt);
+  return {...row,count:row.count+sealed.count,used:row.used+tracks.bytes+sealed.bytes,tracks:tracks.count,
     limit:store.one("SELECT capacity FROM space_limits WHERE space_id=?",space)?.capacity??DEFAULT_MB*MIB};
 }
 function checkSpace(store,space,bytes) {
@@ -63,7 +66,7 @@ function storageStats(store) {
     coalesce(t.n,0) AS count, x.archived FROM spaces s LEFT JOIN space_limits l ON s.id=l.space_id
     LEFT JOIN separations x ON s.id=x.space_id LEFT JOIN
     (SELECT space_id,count(*) AS n,sum(${sizeSQL}) AS used FROM
-      (SELECT space_id,image FROM entries WHERE image<>'' UNION ALL SELECT space_id,image FROM track_files) GROUP BY space_id) t
+      (SELECT space_id,image FROM entries WHERE image<>'' UNION ALL SELECT space_id,image FROM track_files UNION ALL SELECT space_id,image FROM reveal_files) GROUP BY space_id) t
     ON s.id=t.space_id ORDER BY used DESC,s.created_at DESC`,DEFAULT_MB*MIB);
   return {images,spaces,defaultMiB:DEFAULT_MB,objects:!!(store.media&&store.vault),
     jobs:store.all("SELECT * FROM storage_jobs"),
@@ -137,7 +140,7 @@ function acceptMedia(store,image) {
 async function migrateImages(store,max=12) {
   if (!store.media||!store.vault) fail(409,"当前没有连接两份对象存储。");
   let moved=0;
-  for (const table of ["users","entries","recycle","appearance","track_files"]) {
+  for (const table of ["users","entries","recycle","appearance","track_files","reveal_files"]) {
     const ids=store.all(`SELECT id FROM ${table} WHERE image LIKE 'data:%' LIMIT ?`,max-moved);
     for (const {id} of ids) {
       const before=store.one(`SELECT image FROM ${table} WHERE id=?`,id)?.image;

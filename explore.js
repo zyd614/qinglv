@@ -126,6 +126,11 @@ function partnerNews(active=[]) {
 function ourUpdates(agenda=upcoming()) {
   // Keep the home feature and the inbox on the same ordered set of targets.
   const replies=[],due=[],other=[];
+  const answers=new Set(rowsOf("surprisereply").map(r=>r.parent));
+  if (!quietKeys().has("surprise")) for (const r of rowsOf("surprise")) {
+    if (!r.sealed&&!isMe(r)&&!answers.has(r.id)) replies.push({key:"inbox",reveal:r.id,
+      label:partner().name+" 给你留了惊喜",cta:"打开",hint:"刚好送到",detail:"打开后可以直接回应"});
+  }
   const tickets=rowsOf("meet").filter(activeDate);
   const ticketIds=new Set();
   const addTicket=(group,t,slot,hint,cta)=>{
@@ -185,6 +190,7 @@ function ourUpdates(agenda=upcoming()) {
   return [...replies.map(item=>({...item,section:"reply"})),...due,...other].filter(item=>!muted.has(item.key));
 }
 function reminderTarget(item,content,style) {
+  if (item.reveal) return `<button class="${style}" data-do="showReveal" data-value="${item.reveal}">${content}</button>`;
   if (item.gift) return `<button type="button" class="${style}" data-do="openGift" data-value="${esc(item.gift)}">${content}</button>`;
   const {key,day,ticket,kiss}=item;
   const action=ticket?"openDate":kiss?"hug":key==="messages"?"jumpUnread":"";
@@ -213,7 +219,9 @@ function renderSection(updates,agenda) {
   if (group&&!$(group).dataset.ready) return loadScreen(tab,group);
   const [title,,parent,detail]=pageInfo[tab];
   if (!parent) return directory(tab,agenda);
-  const crumb=`<div class="crumb">${recallView.source===tab?doBtn("backToRecall","返回搜索结果","arrow-left","link"):goPage(parent,pageInfo[parent][0],"link","arrow-left")}</div>`;
+  const crumb=noticeReturn&&samePlanSpace(noticeReturn)&&tab!=="inbox"?
+    `<div class="crumb">${doBtn("returnNotice","返回消息","arrow-left","link")}</div>`:
+    `<div class="crumb">${recallView.source===tab?doBtn("backToRecall","返回搜索结果","arrow-left","link"):goPage(parent,pageInfo[parent][0],"link","arrow-left")}</div>`;
   if (tab==="recall") return crumb+recallPage();
   if (group==="gameScripts"||tab==="companion") return extraPages[tab]();
   if (group==="reportScripts"||group==="scrapbookScripts"||tab==="songs") return crumb+extraPages[tab]();
@@ -340,6 +348,8 @@ function inboxPage(updates) {
   const notices=[...state.notices.map(n=>[n.title,n.body]),...state.tickets.map(t=>[t.body,t.reply||"等待回复"])];
   return `<section class="post-center">
     <header><h1>消息与提醒</h1>${doBtn("quietSettings","提醒设置","sliders-horizontal","link")}</header>
+    <div class="inbox-overview"><div><b>${groups[0][2].length}</b> 待回应</div><div><b>${interactionFeed().filter(r=>!r.seen).length}</b> 未读互动</div>
+      ${doBtn("revealHistory","双人惊喜","gift","link")}</div>
     <div class="post-columns">
       <section class="inbox-list">
         <div class="inbox-tabs">${groups.map(([k,name,list])=>`<button type="button" data-do="inboxFilter" data-value="${k}" aria-pressed="${k===key}">${name}<span>${list.length}</span></button>`).join("")}</div>
@@ -363,10 +373,13 @@ extraActions.quietSettings=()=>{
   const previous=rowsOf("quietprefs").find(isMe);
   const quiet=quietKeys();
   openEditor("提醒设置",`<p class="sub">勾选想静音的互动。它们不会再出现在你的首页提醒和站内待办里，仍可在原页面查看。另一半的设置不变。</p>
+    <div class="shore-split">${inputBox("start","免打扰开始","time",previous?.start||"","")}${inputBox("end","结束（北京）","time",previous?.end||"","")}</div>
+    <p class="sub">留空两个时间可关闭免打扰。静默时段保留消息和待办，暂停横幅与振动。</p>
+    <label class="consent-check"><input type="checkbox" name="pulse" ${previous?.pulse?"checked":""}>收到互动时轻振一下（需设备支持）</label>
     <div class="post-checks">${Object.entries(togetherCatalog.quietOptions).map(([key,label])=>
       `<label><input type="checkbox" name="${key}" ${quiet.has(key)?"checked":""}>${esc(label)}</label>`).join("")}</div>
     <p class="sub">约会邀请、信箱和账号通知不受影响。</p>`,"保存设置",async data=>{
-      await saveTogether("quietprefs",{rev:previous?.rev||0,muted:Object.keys(data)});
+      await saveTogether("quietprefs",{rev:previous?.rev||0,muted:Object.keys(togetherCatalog.quietOptions).filter(k=>data[k]),start:data.start,end:data.end,pulse:!!data.pulse});
       toast("已保存你的提醒设置。");
     });
 };

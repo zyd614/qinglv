@@ -25,7 +25,7 @@ extraPages.install=()=>{
     ["电脑","在 Chrome 或 Edge 的地址栏或浏览器菜单中选择安装此应用。"]
   ];
   if (!ios) devices.unshift(devices.splice(/Android/.test(navigator.userAgent)?1:2,1)[0]);
-  return `<section class="install-page"><h1>添加到桌面</h1><div class="duo-grid"><div class="app-preview"><img src="/app-192.png" alt="">
+  return `<section class="install-page"><h1>添加到桌面</h1><div class="duo-grid"><div class="app-preview"><img src="/mark-${edition}-192.png" alt="">
     <div><h2>${here?"已从桌面打开":"把相遇放在手边"}</h2>
     <p>轻点图标，回到你们的空间。登录状态取决于浏览器设置。</p></div>
     ${!here&&installRequest?doBtn("installApp","安装相遇","download","primary"):""}</div>

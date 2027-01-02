@@ -50,6 +50,7 @@ function renderBook() {
   $("journal").dataset.page = tab;
   document.title=pageInfo[tab][0]+" · "+state.site.title;
   const agenda=upcoming(),updates=ourUpdates(agenda);
+  if (tab==="home") $("homeGreeting").innerHTML=shoreGreeting(agenda);
   renderJournalContent(renderSection(updates,agenda),arriving);
   observeDailyText();
   afterSection(updates.length);
@@ -268,7 +269,8 @@ function homePage(updates,agenda) {
   const next=pending.filter(w=>w.due).sort((a,b)=>a.due.localeCompare(b.due))[0]||pending[0];
   const birthdays=[user,other].filter(p=>p.birthday);
   // The first diary can feature above the shortcuts. Never repeat that entry in the feed.
-  const recent=dailies.slice(updates.length||interactionFeed().some(r=>!r.seen)?0:1,3);
+  const covered=$("coverPhoto").dataset.photoId;
+  const recent=dailies.filter((r,i)=>r.id!==covered&&(i!==0||covered||updates.length||interactionFeed().some(item=>!item.seen))).slice(0,3);
   const diary=recent.length?`<section class="home-diary">
     <div class="paper-head"><h2>日常片段</h2>${tabLink("dailies","全部日常")}</div>
     ${recent.map(r=>postCard(r,true)).join("")}</section>`:"";

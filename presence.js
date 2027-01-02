@@ -13,6 +13,10 @@ function updateSignals() {
     el.dataset.presence=channel?.online?"online":"away";
     el.textContent=!channel?.ready?(navigator.onLine?"连接中":"网络已断开"):channel.online?"在线":"暂离";
   }
+  for (const item of document.querySelectorAll("[data-together]")) {
+    item.hidden=!channel?.online;
+    item.textContent=channel?.online?"两个人都在":"";
+  }
   const jump=$("unreadJump");
   if (jump) {
     jump.hidden=!total;
@@ -213,6 +217,10 @@ function interactionFeed() {
     if (row.kind==="moodreply") target=row.day;
     add(row,...entry,target,["homenote","homereply","moodreply","littlenote"].includes(row.kind)?row.updated:row.created);
   }
+  if (!quiet.has("surprise")) for (const row of rows) {
+    if (row.kind==="surprise"&&!row.sealed) add(row,"inbox","送来一份惊喜",row.id,row.at);
+    if (row.kind==="surprisereply") add(row,"inbox","回应了你的惊喜",row.parent);
+  }
   const radio=state.together.radio;
   if (radio.actor&&!music.joined&&roomIsPlaying())
     add({id:radio.actor,author:radio.actor,created:radio.changed},"songs","邀请你一起听歌",radio.song);
@@ -267,14 +275,23 @@ function updateInteractions() {
   const fresh=previousNotices!==undefined;
   previousNotices=new Set(feed.map(r=>r.id));
   if (!arrival||hasLiveDraft()||$("modal").open||$("viewer").open||tab==="inbox") return;
+  const prefs=rowsOf("quietprefs").find(isMe);
+  if (quietNow(prefs)) return;
+  presentOnce(arrival.id,()=>{
+    if (!state?.space||document.hidden||$("modal").open||$("viewer").open||tab==="inbox"||!interactionFeed().some(i=>i.id===arrival.id&&!i.seen)) return;
+    if (prefs?.pulse&&fresh&&typeof navigator.vibrate==="function") navigator.vibrate(30);
+    showInteraction(arrival,!fresh&&pending.length>1?pending.length:0);
+  });
+}
+function showInteraction(arrival,count) {
   const bar=$("partnerAlert");
   activeNotice=arrival.id;
   clearTimeout(noticeTimeout);
   bar.hidden=false;
-  const summary=!fresh&&pending.length>1;
+  const summary=count>1;
   bar.firstElementChild.innerHTML=avatar(partner())+`<span><b>${esc(partner().name)}</b><small>${esc(arrival.body)}</small></span>`;
   const button=bar.querySelector(".alert-open");
-  button.textContent=summary?"查看 "+pending.length+" 条":arrival.key==="quiz"?"去看看":"查看";
+  button.textContent=summary?"查看 "+count+" 条":arrival.key==="quiz"?"去看看":"查看";
   button.dataset.value=summary?"all":arrival.id;
   if (motionEnabled()) bar.animate([{opacity:0,transform:"translate(-50%,-8px)"},{opacity:1,transform:"translate(-50%,0)"}],{duration:260,easing:paperEase});
   noticeTimeout=setTimeout(()=>{if (!bar.matches(":focus-within")) dismissInteraction();},7500);
@@ -307,6 +324,8 @@ Object.assign(extraActions,{
     if (!item.seen) await saveTogether("noticed",{ids:[id]});
     if (user!==state?.user.id||space!==state?.space?.id) return;
     const {key,target}=item;
+    if (tab==="inbox"&&key!=="inbox") rememberNoticePosition(id);
+    if (key==="inbox") return showReveal(target);
     if (key==="quiz") quizView.focus=target;
     if (key==="kiss") Object.assign(kissView,{filter:"all",target,limit:Math.max(8,1+rowsOf("kiss").findIndex(r=>r.id===target))});
     if (key==="room") {

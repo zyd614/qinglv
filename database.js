@@ -145,6 +145,12 @@ function createStore({ exec, one, all, run, transaction, close, externalVersion=
       space_id TEXT NOT NULL REFERENCES spaces(id), image TEXT NOT NULL
     ) STRICT;
     CREATE INDEX IF NOT EXISTS track_space ON track_files(space_id);
+    CREATE TABLE IF NOT EXISTS reveal_files (
+      id TEXT PRIMARY KEY REFERENCES together_log(id) ON DELETE CASCADE,
+      space_id TEXT NOT NULL REFERENCES spaces(id), image TEXT NOT NULL
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS reveal_space ON reveal_files(space_id);
+    CREATE INDEX IF NOT EXISTS surprise_clock ON together_log(space_id,kind,created);
     CREATE TABLE IF NOT EXISTS music_rooms (
       space_id TEXT PRIMARY KEY REFERENCES spaces(id), song TEXT NOT NULL, rev INTEGER NOT NULL,
       playing INTEGER NOT NULL, position REAL NOT NULL, changed INTEGER NOT NULL, actor TEXT NOT NULL

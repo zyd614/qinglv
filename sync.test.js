@@ -164,3 +164,22 @@ test("旧页面仍读 JSON，错版本、切换账号、权限变更和禁用都
   store.setDisabled(a.user.id,true);
   assert.equal((await a.request("state",null,{[header]:a.token})).status,401);
 });
+
+test("定时惊喜发出后不进入对方的增量记录，时间到了即使没有写入也能收到",async t=>{
+  const {a,b}=await pair(t);
+  await b.sync();
+  const real=Date.now,at=real()+600000;
+  const text="日出之后的天空";
+  const wire=await a.sync("together/surprise",{at,format:"note",note:text});
+  assert.ok(!wire.includes(text));
+  const sent=a.data.together.rows.find(r=>r.kind==="surprise");
+  const before=await b.sync();
+  assert.ok(!before.includes(text)&&!before.includes(sent.id));
+  assert.ok(!b.data.together.rows.some(r=>r.kind==="surprise"));
+  try {
+    Date.now=()=>at+100;
+    const after=await b.sync();
+    assert.ok(after.includes(text));
+    assert.equal(b.data.together.rows.find(r=>r.kind==="surprise").note,text);
+  } finally {Date.now=real;}
+});

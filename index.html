@@ -1,18 +1,19 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-edition="a">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#fcf8f6">
   <title>相遇 · 两个人的生活手记</title>
-  <link rel="icon" type="image/png" sizes="64x64" href="/cats-icon.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/mark-a-16.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/mark-a-32.png">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="apple-touch-icon" href="/app-192.png">
+  <link rel="apple-touch-icon" href="/mark-a-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="相遇">
   <link rel="stylesheet" href="/styles.css">
-  <link rel="stylesheet" href="/journal.css">
   <template id="memberStyles">
+    <link rel="stylesheet" href="/journal.css">
     <link rel="stylesheet" href="/admin.css">
     <link rel="stylesheet" href="/explore.css">
     <link rel="stylesheet" href="/space.css">
@@ -29,6 +30,7 @@
     <link rel="stylesheet" href="/coupons.css">
   </template>
   <link rel="stylesheet" href="/journal-look.css">
+  <link rel="stylesheet" href="/edition.css">
   <template id="chapterStyles">
     <link rel="stylesheet" href="/coast.css">
     <link rel="stylesheet" href="/album.css">
@@ -40,6 +42,7 @@
     <link rel="stylesheet" href="/collection.css">
     <link rel="stylesheet" href="/moods.css">
     <link rel="stylesheet" href="/town.css">
+    <link rel="stylesheet" href="/shore.css">
   </template>
   <template id="memberScripts">
     <script src="/schedule.js"></script>
@@ -75,6 +78,7 @@
     <script src="/yearbook.js"></script>
     <script src="/recall.js"></script>
     <script src="/badges.js"></script>
+    <script src="/shore.js"></script>
   </template>
   <template id="adminScripts">
     <script src="/admin.js"></script>
@@ -111,9 +115,9 @@
 <body>
   <main id="auth" class="auth-shell">
     <section class="cover">
-      <h1 class="wordmark illustrated"><img alt="相遇" src="/xiangyu.webp"><span hidden>相遇</span></h1>
+      <h1 class="wordmark"><img alt="" src="/encounter-a.svg"><span>相遇</span></h1>
       <figure class="cover-print">
-        <img class="cover-scene" src="/seawall.webp" fetchpriority="high" alt="海边并排停着两辆自行车，车筐里放着一束小雏菊">
+        <img class="cover-scene" src="/seawall.webp" fetchpriority="high" alt="海边并排停着两辆自行车，面向大海">
         <figcaption class="cover-copy"><p>把照片、悄悄话和小小心愿，留在两个人的书里。</p></figcaption>
       </figure>
     </section>
@@ -154,7 +158,7 @@
   <div id="signed" hidden>
     <img id="wallpaper" alt="" hidden>
     <header class="top"><div class="wrap top-inner">
-      <button class="wordmark illustrated" id="home"><img src="/xiangyu.webp" alt="相遇"><span hidden>相遇</span></button>
+      <button class="wordmark" id="home"><img src="/encounter-a.svg" alt=""><span>相遇</span></button>
       <nav id="nav" aria-label="空间导航" hidden>
         <button data-tab="home"><i data-lucide="house"></i>首页</button>
         <button data-tab="record"><i data-lucide="book-open"></i>记录</button>
@@ -211,11 +215,12 @@
     </main>
     <main id="journal" class="wrap journal" hidden>
       <section id="welcome" class="hero">
-        <div class="journal-intro">
-          <div id="coverPhoto"></div>
-          <h1><span>在一起的第</span><strong id="days"></strong> 天</h1>
-          <button id="editDate"><span id="since"></span><i data-lucide="pencil"></i></button>
-        </div>
+        <header class="home-date">
+          <div id="homeGreeting"></div>
+          <button type="button" id="editDate"><span>相伴第 <strong id="days"></strong> 天</span><i data-lucide="pencil"></i><small id="since"></small></button>
+        </header>
+        <div class="journal-intro"><div id="coverPhoto"></div></div>
+        <div id="coverLine"></div>
         <div id="couple"></div>
         <div id="heartActions"></div>
       </section>

@@ -3,7 +3,7 @@
 // This catalog is also used by the static page builder and the server's input validators.
 const togetherCatalog = {
   homeShortcuts:["photo","quiz","calendar","room"],
-  quietOptions:{album:"相册与评论",hundred:"恋爱百件事",room:"小屋动态",photo:"每日合拍",dailies:"日常更新",wishes:"心愿与计划",moods:"心情往来",gifts:"礼盒",kiss:"想你一下",quiz:"默契挑战",songs:"一起听歌",memories:"往年今日",
+  quietOptions:{surprise:"首页惊喜",album:"相册与评论",hundred:"恋爱百件事",room:"小屋动态",photo:"每日合拍",dailies:"日常更新",wishes:"心愿与计划",moods:"心情往来",gifts:"礼盒",kiss:"想你一下",quiz:"默契挑战",songs:"一起听歌",memories:"往年今日",
     datebox:"约会盲盒",companion:"陪伴时光",letters:"时光邮局",coupons:"兑换券",redemptions:"兑换纪念册",
     memory:"翻牌配对",sketch:"你画我猜",gomoku:"五子棋"},
   hundredGroups:[

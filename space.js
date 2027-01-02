@@ -210,7 +210,7 @@ function todayFeature(item) {
   if (kiss) return `<a class="today-feature" href="${pagePath("kiss")}" data-page="kiss">
     ${avatar(partner())}${copy("想念往来",kiss.reply||kiss.message,"","回看")}</a>`;
   return `<button type="button" class="today-feature first-entry" data-action="post">
-    <img src="/camera.svg" alt="">${copy("第一篇日常","今天拍了什么？","","去写")}</button>`;
+    <span class="focus-icon">${icon("camera")}</span>${copy("第一篇日常","今天拍了什么？","","去写")}</button>`;
 }
 function homeInteractions(pending) {
   if (!pending.length) return "";
@@ -231,10 +231,10 @@ function todayTogether(updates,agenda) {
   return `<section class="today-page" aria-label="今天">
     <div class="today-heading">
       <h2>今天 <time datetime="${today}">${today.slice(5).replace("-"," / ")}　周${week}</time></h2>
-      ${goPage("inbox",updates.length?"全部提醒 · "+updates.length:"提醒","link","bell")}
+      ${goPage("inbox","待回应 "+updates.filter(r=>r.section==="reply").length+" · 未读 "+pending.length,"link","bell")}
     </div>
-    ${homeInteractions(pending)}
-    ${!pending.length||updates.some(r=>r.key!==pending[0].key)?todayFeature(updates.find(r=>r.key!==pending[0]?.key)):""}
+    ${shoreFocus(updates,pending)}
+    <div class="surprise-strip">${doBtn("composeReveal","准备惊喜","gift","link")}${doBtn("revealHistory","查看往来","history","link")}</div>
     <div class="today-heading"><h2>常用</h2>${doBtn("editShortcuts","调整","sliders-horizontal","link")}</div>
     <div class="today-topics">${homeShortcuts().map(key=>shortcutLink(key,next)).join("")}</div>
   </section>`;

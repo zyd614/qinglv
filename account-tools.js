@@ -114,7 +114,7 @@ async function downloadPersonal(data) {
     entry.push(bytes,true);
     if (error) throw error;
   };
-  const media=[pack.profile,pack.profile.appearance,...pack.album,...pack.messages,...pack.activities.filter(r=>r.track)]
+  const media=[pack.profile,pack.profile.appearance,...pack.album,...pack.messages,...pack.activities.filter(r=>r.track||r.kind==="surprise"&&r.image)]
     .filter(row=>row?.image||row?.voice||row?.track);
   const headers={"X-Encounter-User":me};
   if (pack.space) headers["X-Encounter-Space"]=pack.space.id;

@@ -10,17 +10,25 @@ function renderCover(direction=0) {
   const frame=$("coverPhoto"),list=coverPhotos();
   const pos=Math.max(0,list.findIndex(p=>p.id===coverSelection)),item=list[pos];
   const view=item?[item.id,pos,list.length,item.content,stampDay(item.createdAt),state.profiles[item.author].name]:[document.body.dataset.scene,todayKey()];
-  const key=JSON.stringify([state.space.id,...view]);
+  const surprise=surpriseCover();
+  const key=JSON.stringify([state.space.id,surprise,revealAnswer(deliveredCover()?.id)?.id,...view]);
   if (coverKey===key) return;
   coverKey=key;
-  frame.dataset.photoId=item?.id||"";
+  const plain=(!state.user.appearance.decor||state.user.appearance.decor==="auto")&&!item&&!surprise;
+  frame.dataset.photoId=surprise?"":item?.id||"";
+  frame.dataset.cover=surprise?"surprise":plain?"opening":item?"photo":"chosen";
+  const caption=$("coverLine");
+  caption.hidden=!item&&!surprise;
+  caption.innerHTML=surprise?`<b>${nameOf(partner().id)} 为你换上了今日封面</b>${doBtn("showReveal",revealAnswer(deliveredCover().id)?"回看":"回应","reply","link",deliveredCover().id)}`:
+    item?`<button type="button" data-do="recentDay" data-value="${dateKey(item.createdAt)}"><b>${esc(item.content||"看当天的日常")}</b><small>${nameOf(item.author)}　${dateKey(item.createdAt).replaceAll("-",".")}</small></button>`:"";
+  if (surprise) {frame.innerHTML=surprise;return;}
   if (document.body.dataset.scene==="none") {
     frame.replaceChildren();
     return;
   }
   const prev=doBtn("flipCover","上一张","chevron-left","icon","-1");
   const next=doBtn("flipCover","下一张","chevron-right","icon","1");
-  frame.innerHTML=`${item?imageButton(item,"cover-shot"):'<span class="cover-shot"><span class="hero-art"></span></span>'}
+  frame.innerHTML=`${plain?`<span class="cover-shot first-cover"><img src="${edition==="b"?"/crossing.svg":"/tandem.svg"}" alt=""></span>`:item?imageButton(item,"cover-shot"):'<span class="cover-shot"><span class="hero-art"></span></span>'}
     <div class="print-caption">${list.length>1?`${prev}<span aria-live="polite">${pos+1} / ${list.length}</span>${next}`:""}
     ${item?goPage("album","相册","link","images"):doBtn("theme","换封面","image","link")}</div>`;
   if (direction) {
@@ -114,7 +122,8 @@ function lifeSummary(agenda) {
   };
 }
 function townPicture(key) {
-  return `<span class="town-picture art-${key}" aria-hidden="true"></span>`;
+  const graphic=displayBrandArt(key);
+  return `<span class="town-picture art-${key}${graphic?" has-symbol":""}" aria-hidden="true">${graphic}</span>`;
 }
 function mineSummary() {
   const {album,recycle}=state.privacy,muted=quietKeys().size,req=state.separation;

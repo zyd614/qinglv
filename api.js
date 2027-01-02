@@ -305,7 +305,7 @@ function createApi(store, config, sendMail, waitUntil) {
     }
     if (entering) throttle(ip + route, route === "/api/register" ? 12 : 40);
     if (!entering && route !== "/api/logout" && !auth.current(req)) fail(401, "请先登录。");
-    const payload = await bodyOf(req, ["/api/messages","/api/dailies","/api/together/song","/api/profile","/api/appearance","/api/admin/settings"].includes(route) ?
+    const payload = await bodyOf(req, ["/api/messages","/api/dailies","/api/together/song","/api/together/surprise","/api/profile","/api/appearance","/api/admin/settings"].includes(route) ?
       6 * 1024 * 1024 : route==="/api/game/sketch" ? 128*1024 : 16384);
     const settings=ops.settings();
     if (route==="/api/register" && (!settings.registration || settings.maintenance)) fail(403,"暂未开放注册。");
@@ -352,10 +352,13 @@ function createApi(store, config, sendMail, waitUntil) {
       throttle("library:"+user.id,120);
       return serveLibrary(store,config.LICENSED_MUSIC,route.slice("/api/library/".length),res,req.headers.range,recheck);
     }
-    const media = route.match(/^\/api\/(avatars|photos|backgrounds|voices|tracks)\/([a-f0-9-]+)$/);
+    const media = route.match(/^\/api\/(avatars|photos|backgrounds|voices|tracks|reveals)\/([a-f0-9-]+)$/);
     if (method === "GET" && media) {
       const staffReport=user.tier && ["photos","voices"].includes(media[1]) && store.one("SELECT 1 FROM reports WHERE entry_id=?",media[2]);
-      const authorized=()=>media[1]==="tracks"?
+      const authorized=()=>media[1]==="reveals"?
+        user.space_id&&store.one(`SELECT f.image FROM reveal_files f JOIN together_log t ON t.id=f.id AND t.space_id=f.space_id
+          WHERE f.space_id=? AND f.id=? AND t.kind='surprise' AND json_extract(t.body,'$.at')<=?`,user.space_id,media[2],Date.now())?.image:
+        media[1]==="tracks"?
         user.space_id&&store.one("SELECT image FROM track_files WHERE id=? AND space_id=?",media[2],user.space_id)?.image:
         store.picture(staffReport ? {admin:true} : user, media[1], media[2]);
       const image=authorized();
@@ -429,7 +432,7 @@ function createApi(store, config, sendMail, waitUntil) {
         // Check before R2 writes and again in the transaction if moderation raced the upload.
         if (payload.image!==undefined||payload.voice!==undefined) checkReply(store,user.space_id,payload);
       }
-      if (!replay && payload.image!==undefined && (isProfile || isAppearance || isMessage || isDaily)) {
+      if (!replay && payload.image!==undefined && (isProfile || isAppearance || isMessage || isDaily || route==="/api/together/surprise"&&method==="POST")) {
         const raw=imageValue(payload.image,(isProfile?1:isAppearance?2:4)*1024*1024);
         if (raw) {
           throttle("upload:"+user.id,20);

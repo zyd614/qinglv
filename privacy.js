@@ -8,7 +8,7 @@ const {listRecycle}=require("./recycling");
 const {personalPlans,forgetWishContributions}=require("./wish-details");
 
 function privateStatus(store,user) {
-  return {album:user.space_id?usage(store,user.space_id):null,recycle:listRecycle(store,user)};
+  return {album:user.space_id?usage(store,user.space_id,Date.now()):null,recycle:listRecycle(store,user)};
 }
 function personalExport(store,user) {
   const data=store.state(user.id);
@@ -32,7 +32,7 @@ function personalExport(store,user) {
     const shared=togetherState(store,data);
     result.duets=shared.photos.filter(p=>mine(p)&&ownPhotos.has(p.id));
     const ownEntries=new Set(result.album.map(r=>r.id));
-    const activities=shared.rows.filter(row=>mine(row)&&row.kind!=="noticed");
+    const activities=shared.rows.filter(row=>mine(row)&&row.kind!=="noticed"&&!row.sealed);
     result.yearbookContributions=[];
     for (const row of shared.rows) {
       if (row.kind!=="chapter"&&row.kind!=="edition") continue;
@@ -68,6 +68,7 @@ function personalExport(store,user) {
           !/^\d{1,2}$/.test(row.item)&&!ownActivities.has(row.item)) delete row.item;
       // Do not package another person's reply or a link to their photograph.
       if (row.kind==="kiss") delete row.reply;
+      if (row.kind==="surprisereply") delete row.parent;
       if (row.kind==="giftreply") delete row.gift;
       if (row.kind==="homereply") delete row.entry;
       if (row.kind==="moodreply") {
@@ -147,6 +148,10 @@ function closeAccount(store,user) {
   for (const table of ["sessions","staff","visits"]) run(`DELETE FROM ${table} WHERE user_id=?`,user.id);
   run("DELETE FROM reports WHERE reporter=?",user.id);
   run("DELETE FROM heart_log WHERE author=?",user.id);
+  for (const row of all(`SELECT f.image FROM reveal_files f JOIN together_log t ON t.id=f.id WHERE t.author=?`,user.id))
+    retire(store,row.image);
+  run(`DELETE FROM together_log WHERE kind='surprisereply' AND tag IN
+    (SELECT id FROM together_log WHERE kind='surprise' AND author=?)`,user.id);
   for (const row of all(`SELECT f.image FROM track_files f JOIN together_log t ON t.id=f.id WHERE t.author=?`,user.id))
     retire(store,row.image);
   run("DELETE FROM music_rooms WHERE space_id IN (SELECT space_id FROM members WHERE user_id=?)",user.id);

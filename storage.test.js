@@ -673,10 +673,11 @@ test("装扮独立同步，背景照片仅本人可读，导出、清理和备�
   assert.equal(restoreArchive(snapshot,dir,target).files,1);
   // v2 contains appearance and receipts. v1 predates both.
   const [header,...rows]=fs.readFileSync(snapshot,"utf8").trimEnd().split("\n").map(line=>JSON.parse(line));
-  assert.equal(header.format,"xiangyu-v6");
+  assert.equal(header.format,"xiangyu-v7");
   const previous=header.tables.slice(0,header.tables.indexOf("message_links"));
-  for (const version of ["v2","v3","v4","v5"]) {
-    const schema=version==="v5"?header.tables.slice(0,header.tables.indexOf("wish_details")):
+  for (const version of ["v2","v3","v4","v5","v6"]) {
+    const schema=version==="v6"?header.tables.slice(0,header.tables.indexOf("reveal_files")):
+      version==="v5"?header.tables.slice(0,header.tables.indexOf("wish_details")):
       version==="v4"?header.tables.slice(0,header.tables.indexOf("track_files")):previous;
     const text=[{...header,tables:schema,format:"xiangyu-"+version},...rows.filter(([t])=>schema.includes(t))]
       .map(row=>JSON.stringify(row)+"\n").join("");
@@ -2485,4 +2486,73 @@ test("心愿讨论有独立署名，按版本删除自己的话，个人导出�
   await change(a,7,"trash");
   const restored=(await a("privacy/restore",{id})).wishes.find(w=>w.id===id);
   assert.equal(restored.plan.comments[0].note,theirs.note);
+});
+
+test("一日封面撤回后释放当天名额和照片占用，重约不再使用旧文件",async t=>{
+  const {a,b,store,space}=await platform(t);
+  const data={format:"cover",at:Date.now()+DAY,image:picture,note:"一起去看海"};
+  const book=async()=> (await a("together/surprise",data)).together.rows.find(r=>r.kind==="surprise");
+  const first=await book();
+  assert.equal(first.sealed,true);
+  const original=store.one("SELECT image FROM reveal_files WHERE id=?",first.id).image;
+  await a("together/surprise",data,409);
+  await b("together/cancelreveal",{id:first.id},403);
+  assert.equal(usage(store,space).used,png.length);
+  await a("together/cancelreveal",{id:first.id});
+  assert.equal(usage(store,space).used,0);
+  assert.equal(store.one("SELECT count(*) AS n FROM reveal_files WHERE id=?",first.id).n,0);
+  assert.ok(store.one("SELECT 1 FROM media_cleanup WHERE ref=?",original));
+  const next=await book();
+  assert.notEqual(next.id,first.id);
+  assert.notEqual(store.one("SELECT image FROM reveal_files WHERE id=?",next.id).image,original);
+  await a("together/cancelreveal",{id:first.id},404);
+  assert.equal(usage(store,space).used,png.length);
+  assert.ok(!(await b("state")).together.rows.some(r=>r.kind==="surprise"));
+});
+
+test("定时照片在两端不可提前读取，准时开放给原空间，回应与导出按作者隔离",async t=>{
+  const {a,b,c,session,store,space}=await platform(t),d=session();
+  await d("register",{username:"secondhouse",password},201);
+  await c("join",{code:(await d("invites",{})).invite.code});
+  const at=Date.now()+3600000,note="只在日出后打开";
+  const shared=(data,kind)=>data.together.rows.find(r=>r.kind===kind);
+  await a("together/surprise",{at:Date.now()-1,format:"note",note},400);
+  await a("together/surprise",{at,format:"photo",note},400);
+  const sent=await a("together/surprise",{at,format:"photo",note,image:picture});
+  const row=shared(sent,"surprise"),url="reveals/"+row.id;
+  assert.equal(row.sealed,true);
+  assert.equal(row.note,undefined);
+  assert.equal(shared(await b("state"),"surprise"),undefined);
+  assert.equal(usage(store,space).used,png.length);
+  for(const user of [a,b,c]){
+    await user(url,null,404);
+    const exported=JSON.stringify(await user("privacy/export",{password}));
+    assert.ok(!exported.includes(note)&&!exported.includes(row.id));
+  }
+  await b("together/surprisereply",{id:row.id,note:"抢先"},404);
+  store.run("UPDATE together_log SET body=json_set(body,'$.at',?) WHERE id=?",Date.now()-1,row.id);
+  assert.equal(shared(await b("state"),"surprise").note,note);
+  assert.deepEqual(await b(url),png);
+  await c(url,null,404);
+  await a("together/cancelreveal",{id:row.id},409);
+  await a("together/surprisereply",{id:row.id,note:"自答"},403);
+  await c("together/surprisereply",{id:row.id,note:"跨空间"},404);
+  const reply={id:row.id,note:"等你回来一起看海"};
+  await b("together/surprisereply",reply);
+  await b("together/surprisereply",reply,409);
+  assert.equal(shared(await a("state"),"surprisereply").note,reply.note);
+  const own=JSON.stringify(await a("privacy/export",{password}));
+  const theirs=JSON.stringify(await b("privacy/export",{password}));
+  assert.ok(own.includes(note)&&!own.includes(reply.note));
+  assert.ok(theirs.includes(reply.note)&&!theirs.includes(note));
+});
+
+test("免打扰支持跨午夜时段和可选反馈，仅自己的账号能读取",async t=>{
+  const {a,b}=await platform(t);
+  const args={rev:0,muted:[],start:"23:00",end:"08:00",pulse:true};
+  await a("together/quietprefs",{...args,start:"25:00"},400);
+  await a("together/quietprefs",{...args,end:""},400);
+  await a("together/quietprefs",args);
+  assert.ok((await a("state")).together.rows.find(r=>r.kind==="quietprefs").pulse);
+  assert.ok(!(await b("state")).together.rows.some(r=>r.kind==="quietprefs"));
 });
