@@ -71,6 +71,15 @@ function personalExport(store,user) {
       if (row.kind==="surprisereply") delete row.parent;
       if (row.kind==="giftreply") delete row.gift;
       if (row.kind==="homereply") delete row.entry;
+      if (row.kind==="pairpage"||row.kind==="pairleaf") {
+        if (!ownEntries.has(row.entry)) delete row.entry;
+        if (!ownActivities.has(row.event)) delete row.event;
+        delete row.parent;delete row.kept;
+      }
+      if (row.kind==="gallerywall") {
+        row.photos=row.photos.filter(id=>ownPhotos.has(id));
+        if (!ownActivities.has(row.souvenir)) delete row.souvenir;
+      }
       if (row.kind==="moodreply") {
         delete row.entry;
         delete row.seen;
@@ -131,6 +140,8 @@ function closeAccount(store,user) {
     run("UPDATE recycle SET payload=? WHERE id=?",JSON.stringify(data),row.id);
   }
   run("DELETE FROM appearance WHERE id=?",user.id);
+  run(`DELETE FROM together_log WHERE kind='pairleaf' AND tag IN
+    (SELECT id FROM together_log WHERE kind='pairpage' AND author=?)`,user.id);
   run(`DELETE FROM together_log WHERE kind='homereply' AND tag IN
     (SELECT id FROM together_log WHERE kind='homenote' AND author=?)`,user.id);
   run(`DELETE FROM together_log WHERE kind='ideavote' AND json_extract(body,'$.idea') IN

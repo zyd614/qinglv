@@ -213,3 +213,13 @@ body[data-theme=ocean] :is(.occasion-print,.meeting-print):before {background-im
   #signed .planner .cal-legend button {min-height:40px;}
   #signed .planner .planner-foot {row-gap:2px;flex-wrap:wrap;}
 }
+.moment-picker {display:grid;grid-template-columns:minmax(0,1fr);gap:9px;min-width:0;}
+.moment-picker select,.moment-picker input {min-width:0;width:100%;text-overflow:ellipsis;}
+#momentStrip {display:flex;overflow-x:auto;gap:6px;scroll-snap-type:x proximity;scrollbar-width:thin;overscroll-behavior-x:contain;}
+#momentStrip:empty,#momentPreview:empty {display:none;}
+#momentStrip button {flex:0 0 72px;display:grid;gap:3px;scroll-snap-align:start;padding:4px;border:2px solid transparent;border-radius:8px;color:var(--muted);}
+#momentStrip button[aria-pressed=true] {border-color:var(--accent);color:var(--accent);}
+#momentStrip button:focus-visible {outline-offset:-3px;}
+#momentStrip img {width:60px;height:60px;object-fit:cover;border-radius:3px;}
+#momentStrip time {font:12px/1.3 Georgia,serif;font-variant-numeric:tabular-nums;}
+#momentPreview p {max-height:7em;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;}

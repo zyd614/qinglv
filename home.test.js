@@ -231,6 +231,16 @@ function reminders(rows) {
   return vm.runInContext("ourUpdates().map(reminderLink)",context);
 }
 
+test("双人纪念页仅提醒尚未提交的另一方，揭晓后在已处理里直达原页",()=>{
+  const page={kind:"pairpage",id:"ours",author:"b",format:"moment",label:"相伴周年",day:"2026-06-21",at:0,sealed:true,paired:false};
+  assert.match(reminders([page])[0],/data-do="pairBook" data-value="ours"/);
+  assert.equal(reminders([{...page,author:"a"}]).length,0);
+  assert.equal(reminders([page,{kind:"quietprefs",author:"a",muted:["events"]}]).length,0);
+  const rows=[{...page,paired:true,sealed:false},{kind:"pairleaf",author:"a",parent:page.id,created:123}];
+  assert.equal(reminders(rows).length,0);
+  assert.match(vm.runInContext("handledUpdates().map(reminderLink)[0]",journalContext(rows)),/data-value="ours"/);
+});
+
 test("共同日历跨年查找下次见面，改期确认前保留原时间",()=>{
   const slot=(day,time="12:00")=>({day,time,start:Date.parse(day+"T"+time+":00+08:00"),place:"海边"});
   const date={kind:"meet",id:"next",status:"accepted",slot:slot("2027-01-02"),offer:slot("2026-12-31")};

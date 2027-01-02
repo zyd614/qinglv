@@ -31,7 +31,20 @@ function companionScene() {
     return i%8?`<circle cx="${x}" cy="${y}" r="${i%4===1?1.45:.85}" opacity="${.34+(i%6)*.1}"/>`:
       `<path class="sea-twinkle" transform="translate(${x},${y})" d="M0 -6Q.8 0 4.5 0Q.8 .2 0 6Q-.8 .2 -4.5 0Q-.8 0 0 -6"/>`;
   }).join("");
-  return `${townPicture("companion")}<svg class="companion-scene" viewBox="0 0 800 350" aria-hidden="true">
+  const sent=rowsOf("kiss").filter(r=>r.effect==="star"&&stampDay(r.created)===todayKey()).slice().reverse();
+  const dots=sent.map((r,i)=>[15+(i*79+Number(r.id.charCodeAt(0)))%364,22+Math.round(75+58*Math.sin(i*4.5))]);
+  return `${townPicture("companion")}<svg class="shared-sky" viewBox="0 0 400 280" aria-hidden="true">
+    <path fill="#ffebc1" d="M283 49a23 23 0 1 1-24 34 21 21 0 0 0 24-34Z"/>
+    <path d="M0 194L75 143 143 175 269 134 400 184V280H0Z" fill="#294664"/>
+    <path d="M0 195Q160 171 400 184V280H0" fill="#345879"/>
+    <path d="M257 197h46m-15 7h32m-64 5h25m4 8h17m-33 8h51m-62 12h34" stroke="#ffe0ae" opacity=".67" stroke-width="2.5"/>
+    <path d="M0 172l49-14 91 47 38 4 65 71H0zm400 14-21-31-72 34 42 13-50 39-19 39h120" fill="#172e49"/>
+    <g fill="#fff4c0">${Array.from({length:19},(_,i)=>`<circle cx="${8+i*7}" cy="${179+Math.floor(i*1.7)+i%4*2}" r="1.4"/>`).join("")}</g>
+    <path d="M330 176l4-38h10l6 38Z" fill="#eee0c7"/><path d="M333 149h12l1 9h-14zm-2-12 7-9 9 9z" fill="#dc7152"/>
+    <circle cx="339" cy="139" r="5" fill="#ffdc92"/>
+    <g class="sky-trace"><polyline points="${dots.slice(-15).map(p=>p.join(",")).join(" ")}" fill="none" stroke="#fff4bd" stroke-opacity=".48" stroke-dasharray="3 4"/>
+    ${dots.slice(-15).map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3" fill="#ffe3a9"/>`).join("")}</g>
+    </svg><svg class="companion-scene" viewBox="0 0 800 350" aria-hidden="true">
     <defs>
       <linearGradient id="meteorTrail"><stop stop-color="#ffe1b2" stop-opacity="0"/><stop offset="1" stop-color="#ffe1b2"/></linearGradient>
     </defs>
@@ -70,7 +83,7 @@ function companionStage() {
     ${companionScene()}
     <div class="sky-copy"><div class="sky-person">${avatar(other)}<b>${nameOf(other.id)}</b>
       <span data-presence></span>${signal?`<span class="sky-status">· ${esc(signal.signal)}</span>`:""}</div>
-      <h2>${title}</h2><p>${sub}</p><div class="sky-actions">${actions}</div>
+      <h2>${title}</h2><p>${sub}</p><div class="sky-actions">${actions}</div>${sharedStars()}
     </div><div class="sky-diary">
       ${doBtn("pairCheck",companionEntry("checkin",state.user.id)?"改留言":"今天打卡","check","link")}
       ${doBtn("pairNight",companionEntry("goodnight",state.user.id)?"改晚安":companionEntry("goodnight",other.id)?"回晚安":"写晚安","moon","link")}
@@ -164,6 +177,7 @@ function mountCompanion() {
     },Math.max(50,Math.min(...deadlines)-now+30));
   }
   if (tab!=="companion") return;
+  animateTouch();
   const clock=$("pairClock");
   if (clock&&until) {
     const tick=()=>{

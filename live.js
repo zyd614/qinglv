@@ -49,7 +49,7 @@ function liveUpdates(store) {
     if (room.nextReveal&&room.nextReveal<=now) changed(space);
     if (room.nextReveal===undefined) {
       room.nextReveal=store.one(`SELECT min(json_extract(body,'$.at')) AS due FROM together_log
-        WHERE space_id=? AND kind='surprise' AND json_extract(body,'$.at')>?`,space,now)?.due||0;
+        WHERE space_id=? AND kind IN ('surprise','pairpage') AND json_extract(body,'$.at')>?`,space,now)?.due||0;
     }
     const key=user.id+"/"+body.tab;
     room.waiters.get(key)?.();
@@ -59,12 +59,15 @@ function liveUpdates(store) {
     }
     if ([...room.waiters.keys()].filter(k=>k.startsWith(user.id+"/")).length>=6) fail(429,"同时打开的页面过多。");
     const visible=store.one("SELECT visible FROM appearance WHERE id=?",user.id)?.visible!==0;
+    const scene=visible&&["room","companion"].includes(body.scene)?body.scene:"";
+    const sameScene=()=>!!scene&&[...room.tabs.values()].some(t=>t.id!==user.id&&t.scene===scene&&t.until>Date.now());
     if (visible) {
+      const previousScene=room.tabs.get(key)?.scene;
       const first=![...room.tabs.values()].some(t=>t.id===user.id && t.until>now);
-      room.tabs.set(key,{id:user.id,until:now+40000});
-      if (first) wake(room);
+      room.tabs.set(key,{id:user.id,until:now+40000,scene});
+      if (first||scene!==(previousScene||"")) wake(room);
     }
-    if (body.cursor===room.cursor && body.online===online(room,user.id)) {
+    if (body.cursor===room.cursor && body.online===online(room,user.id) && !!body.together===sameScene()) {
       await new Promise(resolve=>{
         const finish=()=>{
           clearTimeout(timer);
@@ -79,7 +82,8 @@ function liveUpdates(store) {
       });
     }
     recheck();
-    return {cursor:room.cursor,online:online(room,user.id)};
+    const stillVisible=scene&&store.one("SELECT visible FROM appearance WHERE id=?",user.id)?.visible!==0;
+    return {cursor:room.cursor,online:online(room,user.id),...(scene?{together:!!stillVisible&&sameScene()}:{})};
   }
   return {poll,changed,hide};
 }

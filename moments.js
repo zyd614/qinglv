@@ -67,6 +67,7 @@ function giftPage() {
     return `<article class="parcel-stage" data-gift="${g.id}">
       <div class="parcel-meta"><span>${from(g)}</span><time>${g.day.replaceAll("-",".")} 拆封</time></div>
       ${giftArt(g.wrap,!!g.opened)}
+      ${g.opened?personalStar(g):""}
       <h2>${esc(title(g))}</h2>
       ${hidden(g)?`<p>${g.day>today?`再等 ${daysFrom(g.day)} 天，就能拆开这份礼物。`:"礼物已经到了，亲手拆开吧。"}</p>`:
         `<p class="parcel-letter">${esc(g.content)}</p>`}
@@ -78,6 +79,7 @@ function giftPage() {
   }
   return `<div class="post-center">
     <header><h1>惊喜礼盒</h1>${gifts.length?doBtn("gift","送礼物","plus","primary"):goPage("events","看纪念日","link","calendar-days")}</header>
+    <div class="quick">${doBtn("myKeepsakes","我的珍藏","bookmark","link")}${doBtn("startSecret","交换秘密","mail","link","secret")}${doBtn("startSecret","埋下胶囊","clock","link","capsule")}</div>
     <div class="post-columns${gifts.length||id?"":" first-parcel"}">
       ${feature(selected)}
       ${!gifts.length&&!id?`<section class="dispatch"><h2>选个拆礼物的日子</h2>
@@ -125,6 +127,8 @@ async function unwrapGift(id) {
     {delay:110,duration:360,fill:"backwards",easing:paperEase});
 }
 function giftEditor(day) {
+  const draft=pageDrafts.get("gift");
+  day=day||draft?.day;
   const occasions=upcoming().filter(e=>e.diff>=0&&e.type==="event").slice(0,12);
   const presets=[["","自己选日期"],...occasions.map(e=>[e.target,e.title+" · "+e.target])];
   openEditor("准备惊喜",`${inputBox("title","礼物名称")}
@@ -138,9 +142,19 @@ function giftEditor(day) {
       await saveTogether("gift",{title,content,wrap,day});
       const created=rowsOf("gift").find(g=>isMe(g)&&!previous.has(g.id));
       if (created&&tab==="gifts") openGift(created.id);
-      toast("礼盒已送出。");
+      pageDrafts.delete("gift");toast("礼盒已送出。");
     });
   const fields=$("editor").elements;
+  if (draft) {
+    fields.title.value=draft.title;
+    fields.content.value=draft.content;
+    fields.wrap.value=draft.wrap;
+  }
+  $("modal").dataset.kind="collection";
+  const keep=()=>pageDrafts.set("gift",Object.fromEntries(new FormData($("editor"))));
+  $("fields").insertAdjacentHTML("beforeend",'<div class="paper-head"><small>草稿仅留在当前标签页。</small><button type="button" class="link" id="dropGiftDraft">丢弃草稿</button></div>');
+  $("dropGiftDraft").onclick=()=>{pageDrafts.delete("gift");$("modal").close();};
+  for (const field of [fields.title,fields.content,fields.day]) field.addEventListener("input",keep);
   const preview=document.createElement("div");
   preview.className="wrap-picker";
   fields.wrap.closest("label").hidden=true;
@@ -155,7 +169,7 @@ function giftEditor(day) {
   preview.onclick=event=>{
     const key=event.target.closest("button[data-wrap]")?.dataset.wrap;
     if (!key) return;
-    fields.wrap.value=key;
+    fields.wrap.value=key;keep();
     paint();
     preview.querySelector("[aria-pressed=true]").focus({preventScroll:true});
   };

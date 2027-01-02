@@ -71,6 +71,7 @@ const assets = new Map([
   ...["encounter-a","encounter-b","crossing","tandem"].map(k=>["/"+k+".svg",[k+".svg","image/svg+xml"]]),
   ...["a","b"].flatMap(k=>[16,32,192,512].map(n=>["/mark-"+k+"-"+n+".png",["mark-"+k+"-"+n+".png","image/png"]])),
   ["/shore.css",["shore.css","text/css"]],
+  ["/pair-pages.js",["pair-pages.js","text/javascript"]],
   ["/shore.js",["shore.js","text/javascript"]],
   ["/town.css",["town.css","text/css"]],
   ...["life-scenes","journal-scenes","season-cats","town-cards","town-journal","town-plans","town-life","town-shops","town-play","town-dates","coast-day","coast-night","coast-home"].map(name=>["/"+name+".webp",[name+".webp","image/webp"]]),

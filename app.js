@@ -229,6 +229,7 @@ function render(next) {
     resetInteractions();
     $("page").replaceChildren();
     clearPostOffice();
+    pageDrafts.clear();
     resetQuiz();
     resetDateBox();
     resetCoupons();
@@ -295,13 +296,22 @@ async function refresh() {
   const result = await api("state");
   if (!state&&startingVersion===version) await loadMember(result.user);
   const listening=tab==="songs"&&music.joined&&state?.space?.id===result.space?.id;
-  if (startingVersion === version && (listening||!$("modal").open) && (!$("viewer").open||tab==="album") && !hasLiveDraft()) {
+  const waiting=$("modal").open&&$("fields").querySelector("[data-waiting-page]")?.dataset.waitingPage;
+  if (startingVersion === version && (waiting||listening||!$("modal").open) && (!$("viewer").open||tab==="album") && !hasLiveDraft()) {
     if (state && state.user.id !== result.user.id) return location.reload();
     if (result===state || (!memberVersions.has(result) && JSON.stringify(result)===JSON.stringify(state))) return;
-    if (state?.space && result.space?.id===state.space.id && tab==="messages" && $("conversation") &&
+    if (!waiting && state?.space && result.space?.id===state.space.id && tab==="messages" && $("conversation") &&
         JSON.stringify(state.user)===JSON.stringify(result.user)) return syncMail(result);
     const paired = state && !state.space && result.space;
+    const before=waiting&&pairedById(waiting);
     render(result);
+    if (waiting&&$("modal").open) {
+      const after=state.space&&pairedById(waiting);
+      if (!after) {
+        $("modal").close();
+        toast("这一页已经撤回。");
+      } else if (before?.paired!==after.paired||!after.sealed) showPairPage(waiting);
+    }
     if (paired) toast("配对成功");
   }
 }
@@ -465,7 +475,7 @@ $("close").onclick = () => $("modal").close();
 $("modal").onclose = () => {
   const kind=$("modal").dataset.kind;
   if (!$("modal").open&&["duet","choice"].includes(kind)) $("save").disabled=false;
-  if (!$("modal").open&&["post","album","trip","postcard","calendar","ledger","wish","companion","collection","mood","shortcuts","duet","choice","replay","archiveMail","studio","daily","profile"].includes(kind)) {
+  if (!$("modal").open&&["post","album","trip","postcard","calendar","ledger","wish","companion","collection","mood","shortcuts","duet","choice","replay","paired","archiveMail","studio","daily","profile"].includes(kind)) {
     $("fields").replaceChildren();
     $("modal").removeAttribute("data-kind");
     saveAction=null;
@@ -611,6 +621,7 @@ function navigate(target,historyMove=false) {
   window.scrollTo(0,0);
   renderCommunity();
   renderJournal();
+  connectChannel();
   icons();
   refresh().catch(error => toast(error.message));
 }

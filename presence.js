@@ -17,6 +17,9 @@ function updateSignals() {
     item.hidden=!channel?.online;
     item.textContent=channel?.online?"两个人都在":"";
   }
+  for (const el of document.querySelectorAll("[data-shared-scene]")) {
+    el.hidden=!(channel?.together&&channel.scene===tab&&state.user.appearance.visible);
+  }
   const jump=$("unreadJump");
   if (jump) {
     jump.hidden=!total;
@@ -34,11 +37,12 @@ function stopChannel() {
 }
 function connectChannel() {
   if (!state?.space || document.hidden || !navigator.onLine) return stopChannel();
-  const key=state.space.id+"/"+state.user.id+"/"+state.user.appearance.visible;
+  const scene=state.user.appearance.visible&&["room","companion"].includes(tab)?tab:"";
+  const key=state.space.id+"/"+state.user.id+"/"+state.user.appearance.visible+"/"+scene;
   if (channel?.key===key) return;
   stopChannel();
   const id=crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(18)),n=>n.toString(16).padStart(2,"0")).join("");
-  channel={key,id,headers:{"Content-Type":"application/json",
+  channel={key,id,scene,headers:{"Content-Type":"application/json",
     "X-Encounter-Space":state.space.id,"X-Encounter-User":state.user.id},abort:new AbortController()};
   listenForUpdates(channel);
 }
@@ -47,7 +51,7 @@ async function listenForUpdates(link) {
   while (channel===link) {
     try {
       const res=await fetch("/api/live",{method:"POST",headers:link.headers,signal:link.abort.signal,
-        body:JSON.stringify({tab:link.id,cursor:link.cursor,online:link.online})});
+        body:JSON.stringify({tab:link.id,cursor:link.cursor,online:link.online,scene:link.scene,together:link.together})});
       if (channel!==link) break;
       if ([401,412].includes(res.status)) return signOut();
       if (!res.ok) throw new Error("连接暂不可用");
@@ -56,6 +60,7 @@ async function listenForUpdates(link) {
       const sync=!link.ready || link.cursor!==event.cursor;
       link.ready=true;
       link.online=event.online;
+      link.together=event.together;
       updateSignals();
       if (sync) {
         const latest=state.messages[0]?.id;
@@ -221,6 +226,18 @@ function interactionFeed() {
     if (row.kind==="surprise"&&!row.sealed) add(row,"inbox","送来一份惊喜",row.id,row.at);
     if (row.kind==="surprisereply") add(row,"inbox","回应了你的惊喜",row.parent);
   }
+  for (const r of rows) {
+    if (r.kind==="pairpage") {
+      const key=r.format==="moment"?"events":"letters";
+      if (!r.paired) add(r,key,"邀请你一起写一页",r.id);
+      else if (!r.sealed) {
+        const leaf=rows.find(i=>i.kind==="pairleaf"&&i.parent===r.id);
+        if (leaf) add({author:partner().id,id:leaf.id},key,"你们的两页已揭晓",r.id,Math.max(r.at,leaf.created));
+      }
+    }
+    if (r.kind==="gardenseed") add(r,"room","在花园里种下了一棵植物",r.id);
+    if (r.kind==="gardenwater") add(r,"room","照料了你们的花园",r.id);
+  }
   const radio=state.together.radio;
   if (radio.actor&&!music.joined&&roomIsPlaying())
     add({id:radio.actor,author:radio.actor,created:radio.changed},"songs","邀请你一起听歌",radio.song);
@@ -326,11 +343,15 @@ Object.assign(extraActions,{
     const {key,target}=item;
     if (tab==="inbox"&&key!=="inbox") rememberNoticePosition(id);
     if (key==="inbox") return showReveal(target);
+    if ((key==="letters"||key==="events")&&pairedById(target)) {
+      noticeReturn=null;
+      return showPairPage(target);
+    }
     if (key==="quiz") quizView.focus=target;
     if (key==="kiss") Object.assign(kissView,{filter:"all",target,limit:Math.max(8,1+rowsOf("kiss").findIndex(r=>r.id===target))});
     if (key==="room") {
       const event=state.together.rows.find(r=>r.id===target);
-      roomView.panel="today";
+      roomView.panel=event?.kind.startsWith("garden")?"garden":"today";
       roomView.day=event?.day||todayKey();
       navigate("room");
       if (event&&["homenote","homereply"].includes(event.kind))

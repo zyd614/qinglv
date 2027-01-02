@@ -164,6 +164,12 @@ function ourUpdates(agenda=upcoming()) {
   const mail=rowsOf("letter").filter(waitingToOpen);
   if (mail.length) due.push({key:"letters",label:`有 ${mail.length} 封信等你拆开`});
   const gifts=rowsOf("gift").filter(r=>!isMe(r)&&!r.opened&&r.day<=todayKey());
+  for (const r of rowsOf("pairpage")) {
+    if (isMe(r)||r.paired) continue;
+    const moment=r.format==="moment";
+    replies.push({key:moment?"events":"letters",pair:r.id,day:r.day,label:r.label,
+      hint:partner().name+" 留下了第一页",cta:moment?"挑一个瞬间":"写下我的话"});
+  }
   for (const gift of gifts) due.push({key:"gifts",gift:gift.id,day:gift.day,
     label:"有一份礼物可以拆开了",detail:gift.day+" · 收到的礼盒",cta:"去拆开"});
   const soon=coupons.filter(r=>r.status==="issued"&&!isMe(r)&&r.expires&&daysFrom(r.expires)>=0&&daysFrom(r.expires)<=3);
@@ -190,6 +196,7 @@ function ourUpdates(agenda=upcoming()) {
   return [...replies.map(item=>({...item,section:"reply"})),...due,...other].filter(item=>!muted.has(item.key));
 }
 function reminderTarget(item,content,style) {
+  if (item.pair) return `<button type="button" class="${style}" data-do="pairBook" data-value="${esc(item.pair)}">${content}</button>`;
   if (item.reveal) return `<button class="${style}" data-do="showReveal" data-value="${item.reveal}">${content}</button>`;
   if (item.gift) return `<button type="button" class="${style}" data-do="openGift" data-value="${esc(item.gift)}">${content}</button>`;
   const {key,day,ticket,kiss}=item;
@@ -288,9 +295,13 @@ function resetMailCenter() {
 }
 function handledUpdates() {
   const answers=new Map(rowsOf("giftreply").map(r=>[r.gift,r]));
+  const leaves=new Map(rowsOf("pairleaf").map(r=>[r.parent,r.created]));
   const history=[];
   for (const r of state.together.rows) {
-    if (r.kind==="gift"&&r.opened) {
+    if (r.kind==="pairpage"&&!r.sealed&&leaves.has(r.id)) {
+      history.push({key:r.format==="moment"?"events":"letters",pair:r.id,at:Math.max(r.at,leaves.get(r.id)),
+        label:r.label,detail:"两页已揭晓"});
+    } else if (r.kind==="gift"&&r.opened) {
       const reply=answers.get(r.id);
       history.push({key:"gifts",gift:r.id,at:reply?.created||r.opened,label:r.title,
         detail:reply?(isMe(reply)?"已寄出回信":"收到了回信"):"已拆开礼物"});

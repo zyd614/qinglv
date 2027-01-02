@@ -17,7 +17,7 @@ function anniversaryIn(date,year) {
 function occasions() {
   return [
     {title:"相伴周年",day:state.space.since,annual:true,lead:7,anniversary:true},
-    ...Object.values(state.profiles).filter(p=>p.birthday).map(p=>({title:p.name+"的生日",day:p.birthday,annual:true,lead:7})),
+    ...Object.values(state.profiles).filter(p=>p.birthday).map(p=>({title:p.name+"的生日",day:p.birthday,annual:true,lead:7,birthdayOf:p.id})),
     ...rowsOf("event")
   ].map(r=>({...r,type:"event"}));
 }
@@ -250,10 +250,12 @@ function eventPage() {
   return `<div class="planner"><header class="planner-head">
     <div><h1>纪念日</h1><p>从 ${memoryDate(state.space.since)} 起 · 相伴 ${daysTogether()} 天</p></div>
     <div>${goPage("calendar","共同日历","outline","calendar-days")}${addBtn("event","新增纪念日")}</div></header>
+    ${pairPageShelf(true)}
     <div class="planner-layout occasion-layout"><section class="occasion-list">${events.map(r=>`<article>
       <time><b>${r.target.slice(8)}</b>${+r.target.slice(5,7)} 月</time>
       <div><h3>${esc(r.title)}</h3><p>${r.target.slice(0,4)} 年 · ${r.annual?"每年":"单次"} · ${leadLabel(r.lead)}</p>
         <div class="agenda-links">${scheduleLink(r.target,"看日历","calendar-days")}
+          <button type="button" data-do="startMoment" data-event="${esc(r.birthdayOf?"birthday:"+r.birthdayOf:r.id||"")}" data-label="${esc(r.title)}" data-value="${r.target}" class="link">${icon("book-open")}双人纪念页</button>
           ${r.diff>=0?doBtn("occasionDate","约会","ticket","link",r.target)+doBtn("gift","准备礼物","gift","link",r.target):""}</div></div>
       <div class="occasion-actions"><b>${r.when}</b><div>${r.id&&isMe(r)?doBtn("editOccasion","编辑纪念日","pencil","icon",r.id)+
         doBtn("removeOccasion","删除纪念日","trash-2","icon",r.id):r.anniversary?doBtn("since","修改相伴日期","pencil","icon"):""}</div></div>

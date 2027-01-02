@@ -77,6 +77,9 @@ function togetherState(store,data) {
   const quizKey=row=>row.kind==="quiz"?row.day:row.kind==="duelanswer"?row.challenge:null;
   const albumPhotos=new Set(data.dailies.filter(entry=>entry.image).map(entry=>entry.id));
   const diaryIds=new Set(data.dailies.map(entry=>entry.id));
+  const leaves=new Map(rows.filter(r=>r.kind==="pairleaf").map(r=>[r.parent,r]));
+  const paired=new Set(rows.filter(r=>r.kind==="pairpage"&&leaves.has(r.id)&&r.at<=now).map(r=>r.id));
+  const saved=new Set(rows.filter(r=>r.kind==="kept"&&r.author===data.user.id).map(r=>r.target));
   const tracks=new Set(store.all("SELECT id FROM track_files WHERE space_id=?",space).map(r=>r.id));
   for (const row of rows) {
     if (row.kind==="letterstar"&&row.author===data.user.id) favorites.add(row.letter);
@@ -84,6 +87,15 @@ function togetherState(store,data) {
     if (row.author===data.user.id&&quizKey(row)) answered.add(quizKey(row));
   }
   for (const row of rows) {
+    if (row.kind==="pairpage"||row.kind==="pairleaf") {
+      const parent=row.parent||row.id;
+      row.sealed=!paired.has(parent);
+      row.paired=leaves.has(parent);
+      if (row.sealed) { delete row.entry;delete row.note; }
+      else if (row.entry&&!diaryIds.has(row.entry)) row.entry="";
+    }
+    if (row.kind==="gallerywall") row.photos=row.photos.filter(id=>albumPhotos.has(id));
+    if (row.kind==="gift"||row.kind==="pairpage") row.kept=saved.has(row.id);
     if (row.kind==="focus") row.status=companion.phase(row,now);
     if (row.kind==="edition"&&!albumPhotos.has(row.cover)) row.cover="";
     if (row.kind==="chapter") {
@@ -134,7 +146,7 @@ function togetherState(store,data) {
     AND json_extract(data,'$.turn')=?`,space,data.user.id).map(row=>row.kind);
   const library=[...(store.library?.values()||[])].filter(s=>s.expires>now);
   const songs=new Set([catalog.themeSong.id,...library.map(s=>s.id),...rows.filter(r=>r.kind==="song").map(r=>r.id)]);
-  return {rows:rows.filter(r=>r.kind!=="letterstar"&&(r.kind!=="availability"||r.expires>now)&&
+  return {rows:rows.filter(r=>r.kind!=="kept"&&r.kind!=="letterstar"&&(r.kind!=="availability"||r.expires>now)&&
       (!["quietprefs","noticed"].includes(r.kind)||r.author===data.user.id)&&
       (r.kind!=="pairlink"||(completed.has(r.target)&&r.photos.every(id=>photoDays.get(id)===r.day)))&&
       (r.kind!=="photocomment"||albumPhotos.has(r.photo))&&
@@ -267,6 +279,87 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
       requireValue(row.at<=now,"惊喜尚未送达。",404);
       requireValue(row.author!==me,"只能回应对方送来的惊喜。",403);
       put(kind,{parent:row.id,note:text(b.note,240)},row.id);
+      break;
+    }
+    case "pairpage":
+    case "pairleaf": {
+      const root=kind==="pairleaf"?get(id(),"pairpage"):null;
+      if (root) requireValue(root.author!==me,"请等对方留下另一页。",403);
+      const format=root?.format||choice(b.format,["moment","secret","capsule"]);
+      const entry=text(b.entry,48,format!=="moment");
+      if (entry) requireValue(one("SELECT id FROM entries WHERE id=? AND space_id=? AND kind='dailies'",entry,space),"日常已不可用。",404);
+      const note=text(b.note,480,format==="moment");
+      if (root) {
+        requireValue(!one("SELECT id FROM together_log WHERE space_id=? AND kind='pairleaf' AND tag=?",space,root.id),"对方已经提交。",409);
+        if (format==="moment") requireValue(one("SELECT 1 FROM entries WHERE id=? AND space_id=? AND kind='dailies'",root.entry,space),
+          "对方选的日常已不可用，请等对方恢复日常或撤回重选。",409);
+        put(kind,{entry,note,parent:root.id},root.id);
+      } else {
+        const at=format==="capsule"?integer(b.at,now+1,now+3660*86400000):0;
+        const label=format==="moment"?text(b.label,100):format==="secret"?"双向秘密":"时光胶囊";
+        const target=format==="moment"?date(b.day):chinaDay(at||now);
+        const page={format,at,label,day:target,entry,note};
+        // The two browsers can start from the same empty shelf. Keep one
+        // invitation per occurrence, never publish a competing draft as a reply.
+        if (format==="moment"&&b.event) {
+          const key=text(b.event,48);
+          const event=key.startsWith("birthday:")?one(`SELECT u.name||'的生日' AS title,u.birthday AS day,1 AS annual
+            FROM members m JOIN users u ON m.user_id=u.id
+            WHERE m.space_id=? AND m.active=1 AND u.id=? AND u.birthday<>''`,space,key.slice(9)):get(key,"event");
+          requireValue(event&&event.title===label&&calendarRules.matches({...event,repeat:event.annual?"yearly":"none"},target),
+            "纪念日已更改，请重新选择。",409);
+          page.event=key;
+        }
+        put(kind,page,format==="moment"?target+"/"+(page.event?"event/"+page.event:"label/"+label):null);
+      }
+      break;
+    }
+    case "unsealwithdraw": {
+      const r=get(id(),"pairpage");
+      const other=one("SELECT id,author FROM together_log WHERE space_id=? AND kind='pairleaf' AND tag=?",space,r.id);
+      requireValue(!other||r.at>now,"已经揭晓，不能再撤回。",409);
+      if (other?.author===me) run("DELETE FROM together_log WHERE space_id=? AND id=?",space,other.id);
+      else {
+        mine(r);
+        run("DELETE FROM together_log WHERE space_id=? AND (id=? OR (kind='pairleaf' AND tag=?))",space,r.id,r.id);
+      }
+      break;
+    }
+    case "kept": {
+      const r=get(id());
+      requireValue(r.kind==="gift"&&r.opened||r.kind==="pairpage"&&r.at<=now&&
+        one("SELECT 1 FROM together_log WHERE space_id=? AND kind='pairleaf' AND tag=?",space,r.id),"请先打开再珍藏。",409);
+      const tag=me+":"+r.id;
+      if (b.save===true) {
+        if (!one("SELECT 1 FROM together_log WHERE space_id=? AND kind='kept' AND tag=?",space,tag)) put(kind,{target:r.id},tag);
+      } else {
+        requireValue(b.save===false);
+        run("DELETE FROM together_log WHERE space_id=? AND kind='kept' AND tag=? AND author=?",space,tag,me);
+      }
+      break;
+    }
+    case "gallerywall": {
+      const photos=selectedPhotos(b.photos,true);
+      requireValue(photos.length<=6,"照片墙最多放六张。");
+      const style=choice(b.style,["oak","blue","clay"]);
+      const souvenir=text(b.souvenir,48,true);
+      if (souvenir) {
+        const r=get(souvenir);
+        requireValue(r.kind==="gift"&&r.opened||r.kind==="meet"&&r.status==="done"||r.kind==="coupon"&&r.status==="used","请选择已完成的纪念品。",409);
+      }
+      revise("shared",{photos,style,souvenir});
+      break;
+    }
+    case "gardenseed": {
+      const previous=one("SELECT id FROM together_log WHERE space_id=? AND kind='gardenseed' ORDER BY created DESC,rowid DESC LIMIT 1",space);
+      if (previous) requireValue(one("SELECT count(*) AS n FROM together_log WHERE space_id=? AND kind='gardenwater' AND json_extract(body,'$.seed')=?",space,previous.id).n>=6,"这棵植物还在长大。",409);
+      put(kind,{name:text(b.name,16),species:choice(b.species,["柠檬","番茄","薄荷"]),day});
+      break;
+    }
+    case "gardenwater": {
+      const seed=get(id(),"gardenseed");
+      requireValue(one("SELECT count(*) AS n FROM together_log WHERE space_id=? AND kind='gardenwater' AND json_extract(body,'$.seed')=?",space,seed.id).n<6,"已经成熟，可以种下一棵了。",409);
+      put(kind,{seed:seed.id,day},seed.id+me+day);
       break;
     }
     case "layout": {
@@ -475,7 +568,7 @@ function togetherAction(store,user,kind,b,{text,dateValue,uploaded,song}) {
       break;
     }
     case "kiss":
-      put(kind,b.effect==="star"?{effect:"star",message:"给你摘了一颗星星",reply:""}:{message:optional(b.message)||"想你了",reply:""});
+      put(kind,b.effect==="touch"?{effect:"touch",message:"轻轻碰了碰你",reply:""}:b.effect==="star"?{effect:"star",message:"给你摘了一颗星星",reply:""}:{message:optional(b.message)||"想你了",reply:""});
       task(kind);
       break;
     case "hug": {

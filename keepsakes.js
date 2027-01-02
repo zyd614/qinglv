@@ -20,8 +20,9 @@ function milestonesPage() {
       <h2>相伴第 <strong>${num}</strong> 天</h2><time datetime="${day}">${memoryDate(day)}</time>
       <p>${reached?({100:"一百次早安，故事才刚开始。",365:"从春到冬，四季都有你。",520:"把这一天，读作我爱你。",1314:"一生一世，从这些平常的日子里长出来。"})[num]:memoryCountdown(num-count)}</p>
       <div class="no-print">${scheduleLink(day,"看日历","calendar-days")}
+        <button data-do="startMoment" data-label="相伴第 ${num} 天" data-value="${day}" class="link">${icon("book-open")}双人纪念页</button>
         ${reached?doBtn("print","保存纪念页","download","soft"):doBtn("letterDay","写给那天的我们","mail","soft",day)}</div>
-    </div></div>`;
+    </div>${pairPageShelf(true)}</div>`;
 }
 async function printPages() {
   const view=$("printView");

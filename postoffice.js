@@ -121,7 +121,7 @@ function postHero(letters) {
     "选一张信纸，约好它抵达的时间。";
   const drafts=Array.from(officeMail.drafts.keys()).filter(id=>!id||postById(id));
   return `<section class="post-hero town-banner">${townPicture("letters")}
-    <div class="post-intro"><div class="post-kicker">${icon("mailbox")} XIANGYU　POST</div>
+    <div class="post-intro"><div class="post-kicker">${icon("mailbox")} ${todayKey().replaceAll("-",".")}</div>
       <h2>${intro}</h2><p>${tip}</p>
       <div class="post-buttons">${doBtn("letter",drafts.includes("")?"继续写信":"写一封信","feather","primary")}
         ${pending.length?doBtn("openPost","拆开来信","mail-open","outline",pending[0].id):""}</div></div>
@@ -142,7 +142,7 @@ function lettersPage() {
   const selected=groups.find(g=>g[0]===officeMail.filter)||groups[0];
   const list=sorted.filter(selected[2]);
   const anniversary=upcoming().find(r=>r.anniversary&&r.target>todayKey());
-  const hero=postHero(sorted);
+  const hero=postHero(sorted)+pairPageShelf()+doBtn("myKeepsakes","我的珍藏","bookmark","link");
   if (!source.length) return `<div class="stack post-office">${hero}
     <section class="dispatch"><h2>哪天送到？</h2><div>${dispatchDates("letterDay",[
       [addDays(todayKey(),1),"明天的信"],[addDays(todayKey(),7),"一周后读"],

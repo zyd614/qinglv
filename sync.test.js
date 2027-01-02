@@ -183,3 +183,57 @@ test("定时惊喜发出后不进入对方的增量记录，时间到了即使�
     assert.equal(b.data.together.rows.find(r=>r.kind==="surprise").note,text);
   } finally {Date.now=real;}
 });
+
+test("双向纪念页在两人选好前隐藏原文关联，揭晓后同步两页，原日常移除后同步失效",async t=>{
+  const {a,b,store,restart}=await pair(t);
+  await a.sync("dailies",{content:"末班车"});
+  await b.sync("dailies",{content:"海边"});
+  await a.sync();
+  const [sea,bus]=a.data.dailies.map(r=>r.id);
+  const first={format:"moment",label:"相伴第 100 天",day:a.data.prompt.day,entry:bus,note:"记得那天的雨"};
+  const sent=await a.sync("together/pairpage",first);
+  const {id}=a.data.together.rows.find(r=>r.kind==="pairpage");
+  const received=await b.sync();
+  for (const wire of [sent,received]) {
+    assert.ok(wire.includes(id)&&!wire.includes(bus)&&!wire.includes(first.note));
+  }
+  restart();
+  assert.equal(await b.sync(),"");
+  const second={id,entry:sea,note:"那时海风好大"};
+  await b.sync("together/pairleaf",second);
+  await a.sync();
+  for (const client of [a,b]) {
+    const pages=client.data.together.rows.filter(r=>r.id===id||r.parent===id);
+    assert.deepEqual(pages.map(r=>[r.entry,r.note,r.sealed]),[[sea,second.note,false],[bus,first.note,false]]);
+    assert.deepEqual(client.data,await client.full());
+  }
+  store.run("DELETE FROM entries WHERE id=?",bus);
+  await b.sync();
+  assert.equal(b.data.together.rows.find(r=>r.id===id).entry,"");
+  assert.deepEqual(b.data,await b.full());
+});
+
+test("胶囊到点前隐藏两份文字，撤回一页后不会单方面打开，补齐后两端同时可读",async t=>{
+  const {a,b}=await pair(t);
+  const real=Date.now,at=real()+600000;
+  const first="去看蓝冰",second="坐第一班车";
+  await a.sync("together/pairpage",{format:"capsule",at,note:first});
+  const {id}=a.data.together.rows.find(r=>r.kind==="pairpage");
+  await b.sync("together/pairleaf",{id,note:second});
+  const wire=await a.sync();
+  assert.ok(!wire.includes(first)&&!wire.includes(second));
+  assert.ok(b.data.together.rows.filter(r=>r.id===id||r.parent===id).every(r=>r.sealed&&!r.note));
+  await b.sync("together/unsealwithdraw",{id});
+  try {
+    Date.now=()=>at+1;
+    await a.sync();
+    assert.equal(a.data.together.rows.find(r=>r.id===id).sealed,true);
+    await b.sync("together/pairleaf",{id,note:"等雪停"});
+    await a.sync();
+    for (const client of [a,b]) {
+      assert.equal(client.data.together.rows.find(r=>r.id===id).note,first);
+      assert.equal(client.data.together.rows.find(r=>r.parent===id).note,"等雪停");
+      assert.deepEqual(client.data,await client.full());
+    }
+  } finally {Date.now=real;}
+});

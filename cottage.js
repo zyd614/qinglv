@@ -240,22 +240,22 @@ function roomPage() {
   const days=Object.values(counts).filter(n=>n===2).length;
   const {season,period}=roomTime(),layout=rowsOf("layout")[0];
   const pos=draft?.positions||roomPositions(layout?.positions);
-  const aside=draft?roomEditor():panel==="today"?roomChores({days,counts}):
+  const aside=draft?roomEditor():panel==="garden"?catGarden():panel==="today"?roomChores({days,counts}):
     panel==="history"?houseArchive():panel==="ledger"?roomLedger():panel==="pet"?roomPet(hasCat):panel==="shop"?roomStore(season):roomTasks(hasCat,complete);
-  return `<div class="house-page"><header class="pair-heading"><h1>相遇小屋</h1>${doBtn("roomPanel",balance+" 颗爱心","heart","room-balance","ledger")}</header>
+  return `<div class="house-page"><header class="pair-heading"><h1>相遇小屋</h1><span class="at-home" data-shared-scene hidden>两个人都在家</span>${doBtn("roomPanel",balance+" 颗爱心","heart","room-balance","ledger")}</header>
     <div class="house-spread"><section>
-      <div class="room-top">${draft?"<b>布置客厅</b>":`<div class="room-tabs">${["客厅","庭院"].map((label,i)=>doBtn("roomZone",label,"",yard===!!i?"current":"",i)).join("")}</div>`}
+      <div class="room-top">${draft?"<b>布置客厅</b>":`<div class="room-tabs">${["客厅","庭院","照片墙"].map((label,i)=>doBtn("roomZone",label,"",(roomView.wall?2:Number(yard))===i?"current":"",i)).join("")}</div>`}
       <div class="room-weather"><span>${togetherCatalog.items[season][0]}</span>
       <select aria-label="预览光线" id="roomLight">${["","白天","黄昏","夜晚"].map(x=>`<option value="${x}" ${x===light?"selected":""}>${x?"预览"+x:"自动 · "+period}</option>`).join("")}</select></div></div>
       <div class="sky-scene ${draft?"moving":""}" ${draft?'id="roomDraft" tabindex="0" aria-label="用方向键移动所选家具"':""}>
-      ${yard?`${cottageScene()}<button type="button" class="sky-tap ${period==="黄昏"?"dusk":""}" data-do="starlight" aria-label="轻点天空，寻找彩蛋"></button>`:livingScene(pos,period,season,days)}
+      ${roomView.wall?houseWall():yard?`${cottageScene()}<button type="button" class="sky-tap ${period==="黄昏"?"dusk":""}" data-do="starlight" aria-label="轻点天空，寻找彩蛋"></button>`:livingScene(pos,period,season,days)}
       </div>
       ${roomView.preview?`<div class="room-preview"><span>正在预览 · ${esc(togetherCatalog.items[roomView.preview][0])}</span>${doBtn("tryItem","结束预览","x","link",roomView.preview)}</div>`:""}
-      ${draft?"":`<div class="room-under"><p class="sub">${yard?`一起浇水 ${growth.water||0} 次${state.festival?" · "+esc(state.festival)+"亮起了小灯":""}`:roomHas("cat")?"点一下，摸摸"+esc(petName()):layout?"布置于 "+stampDay(layout.updated):"六件家具，等你们放到喜欢的位置"}</p>
+      ${draft?"":roomView.wall?`<div class="room-under"><p class="sub">两人共同布置</p>${doBtn("editHouseWall","布置照片墙","images","primary")}</div>`:`<div class="room-under"><p class="sub">${yard?`一起浇水 ${growth.water||0} 次${state.festival?" · "+esc(state.festival)+"亮起了小灯":""}`:roomHas("cat")?"点一下，摸摸"+esc(petName()):layout?"布置于 "+stampDay(layout.updated):"六件家具，等你们放到喜欢的位置"}</p>
       <div class="quick">${!yard?doBtn("editLayout","布置家具","move","primary"):""}${complete("water")?"<span>已浇水</span>":doBtn("water","浇水","droplets","soft")}</div></div>
       ${yard?`<p class="sub">${rowsOf("starlight").length?"你们的星章已经挂在天空。":"两人今天都浇过水后，试试轻点天上的太阳或月亮。"}</p>`:""}`}
     </section>
-    <aside>${draft?"":`<div class="room-tabs">${Object.entries({today:"日常",history:"手记",pet:"猫咪",shop:"商店",tasks:"任务"}).map(([k,v])=>doBtn("roomPanel",v,"",panel===k?"current":"",k)).join("")}</div>`}
+    <aside>${draft?"":`<div class="room-tabs">${Object.entries({today:"日常",history:"手记",garden:"花园",pet:"猫咪",shop:"商店",tasks:"任务"}).map(([k,v])=>doBtn("roomPanel",v,"",panel===k?"current":"",k)).join("")}</div>`}
       <div class="room-details">${aside}</div></aside></div></div>`;
 }
 extraPages.room=roomPage;
@@ -375,11 +375,12 @@ Object.assign(extraActions,{
     roomTransition();
     if (key==="ledger") document.querySelector(".room-details").scrollIntoView({block:"nearest"});
   },
-  roomZone:n=>{roomView.yard=!!Number(n);roomView.preview="";roomTransition(".sky-scene");},
+  roomZone:n=>{roomView.wall=n==="2";roomView.yard=n==="1";roomView.preview="";roomTransition(".sky-scene");},
   roomDay:day=>{roomView.day=day;roomTransition();},
   toggleTasks:()=>{roomView.unclaimed=!roomView.unclaimed;roomTransition();},
   shopGroup:key=>{roomView.shelf=key;roomView.preview="";roomTransition();},
   tryItem:key=>{
+    roomView.wall=false;
     roomView.preview=roomView.preview===key?"":key;
     roomView.yard=shopGroups.庭院.includes(key)||seasons.includes(key);
     roomTransition(".sky-scene");

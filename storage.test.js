@@ -2556,3 +2556,86 @@ test("免打扰支持跨午夜时段和可选反馈，仅自己的账号能读�
   assert.ok((await a("state")).together.rows.find(r=>r.kind==="quietprefs").pulse);
   assert.ok(!(await b("state")).together.rows.some(r=>r.kind==="quietprefs"));
 });
+
+test("纪念页按来源和年份分开，生日兼容闰日，失效日常不能触发揭晓",async t=>{
+  const {a,b,alice,bob,store}=await platform(t);
+  for (const member of [a,b]) await member("profile",{name:"阿青",birthday:"2000-02-29"},200,"PATCH");
+  const entry=(await a("dailies",{content:"世界的尽头"},201)).dailies[0].id;
+  const other=(await b("dailies",{content:"沿路的小店"},201)).dailies[0].id;
+  const form={format:"moment",day:"2027-02-28",label:"阿青的生日",entry,event:"birthday:"+alice};
+  const path="together/pairpage";
+  await a(path,{...form,day:"2027-03-01"},409);
+  const {id}=(await a(path,form)).together.rows.find(r=>r.kind==="pairpage");
+  await b(path,{...form,entry:other},409);
+  await a(path,{...form,day:"2028-02-29"});
+  await a(path,{...form,event:"birthday:"+bob});
+  const event=(await b("together/event",{title:form.label,day:form.day,annual:false,lead:0})).together.rows.find(r=>r.kind==="event");
+  await a(path,{...form,event:event.id,day:"2028-02-28"},409);
+  const pages=(await a(path,{...form,event:event.id})).together.rows.filter(r=>r.kind==="pairpage");
+  assert.equal(pages.length,4);
+  store.run("DELETE FROM entries WHERE id=?",entry);
+  await b("together/pairleaf",{id,entry:other},409);
+  await a("together/unsealwithdraw",{id});
+  await b(path,{...form,entry:other});
+});
+
+test("双人页对双方隐藏选择，拒绝自己代写、跨空间提交和提前珍藏，只有本人能导出自己的寄语",async t=>{
+  const {a,b,c,session}=await platform(t),d=session();
+  await d("register",{username:"booktester",password},201);
+  await c("join",{code:(await d("invites",{})).invite.code});
+  const first=(await a("dailies",{content:"灯塔"},201)).dailies[0].id;
+  const second=(await b("dailies",{content:"海边"},201)).dailies[0].id;
+  const foreign=(await c("dailies",{content:"独立空间"},201)).dailies[0].id;
+  const form={format:"moment",day:"2027-04-02",label:"相遇纪念日",entry:first,note:"甲的寄语"};
+  const page=data=>data.together.rows.find(r=>r.kind==="pairpage");
+  await a("together/pairpage",{...form,entry:foreign},404);
+  const {id}=page(await a("together/pairpage",form));
+  assert.ok(!JSON.stringify(await a("privacy/export",{password})).includes("甲的寄语"));
+  const row=page(await b("state"));
+  assert.ok(row.sealed&&!row.note&&!row.entry);
+  await b("together/pairpage",{...form,entry:second},409);
+  const reply={id,entry:second,note:"乙的寄语"};
+  await a("together/pairleaf",reply,403);
+  await c("together/pairleaf",reply,404);
+  await b("together/kept",{id,save:true},409);
+  await b("together/pairleaf",reply);
+  await b("together/pairleaf",reply,409);
+  await a("together/unsealwithdraw",{id},409);
+  assert.ok(page(await a("together/kept",{id,save:true})).kept);
+  assert.ok(!page(await b("state")).kept);
+  for (const [who,mine,other] of [[a,"甲","乙"],[b,"乙","甲"]]) {
+    const pack=JSON.stringify(await who("privacy/export",{password}));
+    assert.ok(pack.includes(mine+"的寄语")&&!pack.includes(other+"的寄语"));
+  }
+});
+test("小屋墙面核对照片、共享版本与纪念品，花园双方每日各照料一次",async t=>{
+  const {a,b,c,session,store}=await platform(t),d=session();
+  await d("register",{username:"gallerytester",password},201);
+  await c("join",{code:(await d("invites",{})).invite.code});
+  const mine=(await a("dailies",{image:picture},201)).dailies[0].id;
+  const foreign=(await c("dailies",{image:picture},201)).dailies[0].id;
+  const path="together/gallerywall",wall={photos:[mine],style:"oak",rev:0};
+  await b(path,{...wall,photos:[foreign]},404);
+  await b(path,wall);
+  await a(path,wall,409);
+  const seed=(await a("together/gardenseed",{species:"柠檬",name:"小柠"})).together.rows.find(r=>r.kind==="gardenseed");
+  const water="together/gardenwater";
+  await c(water,{id:seed.id},404);
+  await b(water,{id:seed.id});
+  await b(water,{id:seed.id},409);
+  await a(water,{id:seed.id});
+  await b("together/gardenseed",{species:"薄荷",name:"薄荷"},409);
+  assert.equal(store.one("SELECT count(*) AS n FROM together_log WHERE kind='gardenwater'").n,2);
+});
+test("只有在同一场景且双方未隐藏时才返回共处状态",async t=>{
+  const {a,b}=await platform(t);
+  const x={tab:randomUUID(),scene:"room"},y={tab:randomUUID(),scene:"companion"};
+  assert.equal((await a("live",x)).together,false);
+  assert.equal((await b("live",y)).together,false);
+  y.scene="room";
+  assert.equal((await b("live",y)).together,true);
+  assert.equal((await a("live",x)).together,true);
+  await b("appearance",{visible:false},200,"PATCH");
+  assert.equal((await a("live",x)).together,false);
+  assert.ok(!(await b("live",y)).together);
+});
